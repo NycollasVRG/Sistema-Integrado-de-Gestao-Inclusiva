@@ -79,6 +79,7 @@ export const InicioProfessor: React.FC<InicioProfessorProps> = ({ onAbrirProntua
         carregando={carregando}
         erro={erro}
         mostrarBuscaLocal
+        mensagemVazio="Nenhum estudante vinculado ao seu perfil no momento. Solicite à Coordenação da CLAI o vínculo dos estudantes sob sua responsabilidade."
         onAbrirProntuario={onAbrirProntuario}
       />
     </div>

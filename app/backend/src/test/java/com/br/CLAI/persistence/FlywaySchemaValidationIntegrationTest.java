@@ -42,7 +42,7 @@ class FlywaySchemaValidationIntegrationTest {
     private UsuarioRepository usuarioRepository;
 
     @Test
-    @DisplayName("Perfil dev: Flyway aplica V1 a V15 e seeds R__01..03 e Hibernate validate passa")
+    @DisplayName("Perfil dev: Flyway aplica V1 a V16 e seeds R__01..04 e Hibernate validate passa")
     void deveExecutarMigrationsESeedsDevEValidarSchemaJpa() {
         List<String> scriptsAplicados = Arrays.stream(flyway.info().applied())
                 .map(MigrationInfo::getScript)
@@ -65,17 +65,19 @@ class FlywaySchemaValidationIntegrationTest {
                 "V13__create_alerta_pedagogico.sql",
                 "V14__alinhamento_anexos_oficiais_clai.sql",
                 "V15__create_cargo.sql",
+                "V16__create_vinculo_estudante_profissional.sql",
                 "R__01_seed_us11_rbac.sql",
                 "R__02_seed_us02_estudo_caso.sql",
-                "R__03_seed_us03_planejamento_pedagogico.sql"
+                "R__03_seed_us03_planejamento_pedagogico.sql",
+                "R__04_seed_vinculos_estudantes.sql"
         ), scriptsAplicados);
 
         Integer totalTabelasSigi = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'sigi' AND table_type = 'BASE TABLE'",
                 Integer.class
         );
-        assertEquals(26, totalTabelasSigi,
-                "25 tabelas de domínio (incluindo audit_log, alerta_pedagogico, rai_habilidade e cargo) + flyway_schema_history no schema sigi.");
+        assertEquals(27, totalTabelasSigi,
+                "26 tabelas de domínio (incluindo audit_log, alerta_pedagogico, rai_habilidade, cargo e vinculo_estudante_profissional) + flyway_schema_history no schema sigi.");
 
         Integer indiceEstudoAtivo = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM pg_indexes WHERE schemaname = 'sigi' AND indexname = 'idx_estudo_caso_ativo'",
@@ -125,7 +127,8 @@ class FlywaySchemaValidationIntegrationTest {
                 "V12__create_audit_log.sql",
                 "V13__create_alerta_pedagogico.sql",
                 "V14__alinhamento_anexos_oficiais_clai.sql",
-                "V15__create_cargo.sql"
+                "V15__create_cargo.sql",
+                "V16__create_vinculo_estudante_profissional.sql"
         ), scriptsPrd);
 
         try (Connection prdConn = DriverManager.getConnection(prdUrl, postgres.getUsername(), postgres.getPassword());

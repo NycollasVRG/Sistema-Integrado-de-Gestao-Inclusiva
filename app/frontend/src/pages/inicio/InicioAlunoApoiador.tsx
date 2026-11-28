@@ -71,6 +71,7 @@ export const InicioAlunoApoiador: React.FC<InicioAlunoApoiadorProps> = ({
         carregando={carregando}
         erro={erro}
         mostrarBuscaLocal
+        mensagemVazio="Nenhum estudante vinculado ao seu perfil no momento. Solicite à Coordenação da CLAI o vínculo dos estudantes acompanhados."
         onAbrirProntuario={onAbrirProntuario}
       />
     </div>

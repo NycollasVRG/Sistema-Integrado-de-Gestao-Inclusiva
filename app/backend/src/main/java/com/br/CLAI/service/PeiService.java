@@ -13,6 +13,7 @@ import com.br.CLAI.mapper.PeiMapper;
 import com.br.CLAI.repository.AcompanhamentoRepository;
 import com.br.CLAI.repository.PeaRepository;
 import com.br.CLAI.repository.PeiRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +31,7 @@ public class PeiService {
     private final PeaRepository peaRepository;
     private final PeiMapper mapper;
     private final PeaMapper peaMapper;
+    private final AcessoEstudanteService acessoEstudanteService;
 
     public PeiService(
             PeiRepository repository,
@@ -37,31 +39,52 @@ public class PeiService {
             PeaRepository peaRepository,
             PeiMapper mapper,
             PeaMapper peaMapper) {
+        this(repository, acompanhamentoRepository, peaRepository, mapper, peaMapper, null);
+    }
+
+    @Autowired
+    public PeiService(
+            PeiRepository repository,
+            AcompanhamentoRepository acompanhamentoRepository,
+            PeaRepository peaRepository,
+            PeiMapper mapper,
+            PeaMapper peaMapper,
+            AcessoEstudanteService acessoEstudanteService) {
 
         this.repository = repository;
         this.acompanhamentoRepository = acompanhamentoRepository;
         this.peaRepository = peaRepository;
         this.mapper = mapper;
         this.peaMapper = peaMapper;
+        this.acessoEstudanteService = acessoEstudanteService;
     }
 
     @Transactional(readOnly = true)
     public List<PeiResponseDTO> listarTodos() {
+        var permitidos = acessoEstudanteService != null
+                ? acessoEstudanteService.obterIdsEstudantesPermitidosSeRestrito()
+                : java.util.Optional.<java.util.Set<UUID>>empty();
 
         return OrdenacaoAuditoria.ordenarPorAtualizacaoDesc(repository.findAll())
                 .stream()
+                .filter(p -> permitidos.isEmpty()
+                        || (p.getAcompanhamento() != null && p.getAcompanhamento().getAluno() != null
+                        && permitidos.get().contains(p.getAcompanhamento().getAluno().getId())))
                 .map(mapper::toResponse)
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public PeiResponseDTO buscarPorId(UUID id) {
-
-        return mapper.toResponse(buscarEntidade(id));
+        Pei pei = buscarEntidade(id);
+        validarAcessoPorAcompanhamento(pei.getAcompanhamento());
+        return mapper.toResponse(pei);
     }
 
     @Transactional(readOnly = true)
     public List<PeiResponseDTO> listarPorAcompanhamento(UUID acompanhamentoId) {
+        acompanhamentoRepository.findById(acompanhamentoId)
+                .ifPresent(this::validarAcessoPorAcompanhamento);
 
         return OrdenacaoAuditoria.ordenarPorAtualizacaoDesc(
                         repository.findByAcompanhamentoId(acompanhamentoId)
@@ -73,6 +96,7 @@ public class PeiService {
 
     @Transactional(readOnly = true)
     public List<PeiResponseDTO> listarPorAluno(UUID alunoId) {
+        validarAcessoAoEstudante(alunoId);
 
         return OrdenacaoAuditoria.ordenarPorAtualizacaoDesc(
                         repository.findByAcompanhamento_Aluno_Id(alunoId)
@@ -118,6 +142,7 @@ public class PeiService {
                 .findById(dto.acompanhamentoId())
                 .orElseThrow(() ->
                         new NaoEncontradoException("Acompanhamento não encontrado."));
+        validarAcessoPorAcompanhamento(acompanhamento);
 
         Pei pei = mapper.toEntity(dto, acompanhamento);
 
@@ -132,6 +157,7 @@ public class PeiService {
         validarUsuarioResponsavel(usuarioId);
 
         Pei pei = buscarEntidade(id);
+        validarAcessoPorAcompanhamento(pei.getAcompanhamento());
 
         mapper.updateEntityFromDto(pei, dto);
 
@@ -150,6 +176,7 @@ public class PeiService {
         validarUsuarioResponsavel(usuarioId);
 
         Pei pei = buscarEntidade(id);
+        validarAcessoPorAcompanhamento(pei.getAcompanhamento());
 
         pei.setAtualizadoPor(usuarioId);
         repository.save(pei);
@@ -162,6 +189,18 @@ public class PeiService {
             throw new AuthenticationCredentialsNotFoundException(
                     "Autenticação obrigatória para acessar este recurso."
             );
+        }
+    }
+
+    private void validarAcessoAoEstudante(UUID alunoId) {
+        if (acessoEstudanteService != null) {
+            acessoEstudanteService.validarAcessoAoEstudante(alunoId);
+        }
+    }
+
+    private void validarAcessoPorAcompanhamento(Acompanhamento acompanhamento) {
+        if (acompanhamento != null && acompanhamento.getAluno() != null) {
+            validarAcessoAoEstudante(acompanhamento.getAluno().getId());
         }
     }
 

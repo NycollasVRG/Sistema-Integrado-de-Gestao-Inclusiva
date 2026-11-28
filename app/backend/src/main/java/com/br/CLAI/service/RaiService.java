@@ -37,9 +37,18 @@ public class RaiService {
     private final AlunoRepository alunoRepository;
     private final PeiRepository peiRepository;
     private final AcompanhamentoRepository acompanhamentoRepository;
+    private final AcessoEstudanteService acessoEstudanteService;
 
     public RaiService(RaiRepository raiRepository, NotificacaoService notificacaoService) {
-        this(raiRepository, notificacaoService, null, null, null);
+        this(raiRepository, notificacaoService, null, null, null, null);
+    }
+
+    public RaiService(RaiRepository raiRepository,
+                      NotificacaoService notificacaoService,
+                      AlunoRepository alunoRepository,
+                      PeiRepository peiRepository,
+                      AcompanhamentoRepository acompanhamentoRepository) {
+        this(raiRepository, notificacaoService, alunoRepository, peiRepository, acompanhamentoRepository, null);
     }
 
     @Autowired
@@ -47,12 +56,14 @@ public class RaiService {
                       NotificacaoService notificacaoService,
                       AlunoRepository alunoRepository,
                       PeiRepository peiRepository,
-                      AcompanhamentoRepository acompanhamentoRepository) {
+                      AcompanhamentoRepository acompanhamentoRepository,
+                      AcessoEstudanteService acessoEstudanteService) {
         this.raiRepository = raiRepository;
         this.notificacaoService = notificacaoService;
         this.alunoRepository = alunoRepository;
         this.peiRepository = peiRepository;
         this.acompanhamentoRepository = acompanhamentoRepository;
+        this.acessoEstudanteService = acessoEstudanteService;
     }
 
     @Transactional
@@ -68,6 +79,7 @@ public class RaiService {
         if (dto.getAlunoId() == null) {
             throw new RegraDeNegocioException("O identificador do estudante é obrigatório.");
         }
+        validarAcessoAoEstudante(dto.getAlunoId());
 
         Integer bimestre = dto.getBimestre();
         if (bimestre == null || bimestre < 1 || bimestre > 4) {
@@ -108,6 +120,7 @@ public class RaiService {
         }
         Rai rai = raiRepository.findById(id)
                 .orElseThrow(() -> new NaoEncontradoException("RAI não encontrado com o ID: " + id));
+        validarAcessoAoEstudante(rai.getAlunoId());
 
         boolean regressaoAnterior = Boolean.TRUE.equals(rai.getIndicativoRegressao());
 
@@ -152,6 +165,7 @@ public class RaiService {
     public void excluirRai(UUID id, UUID usuarioId) {
         Rai rai = raiRepository.findById(id)
                 .orElseThrow(() -> new NaoEncontradoException("RAI não encontrado com o ID: " + id));
+        validarAcessoAoEstudante(rai.getAlunoId());
         rai.setAtualizadoPor(usuarioId);
         raiRepository.save(rai);
         raiRepository.delete(rai);
@@ -161,16 +175,24 @@ public class RaiService {
     public RaiResponseDTO buscarPorId(UUID id) {
         Rai rai = raiRepository.findById(id)
                 .orElseThrow(() -> new NaoEncontradoException("RAI não encontrado com o ID: " + id));
+        validarAcessoAoEstudante(rai.getAlunoId());
         return converterParaResponse(rai, buscarAlunoOpcional(rai.getAlunoId()));
     }
 
     @Transactional(readOnly = true)
     public List<RaiResponseDTO> buscarPorAluno(UUID alunoId) {
+        validarAcessoAoEstudante(alunoId);
         Aluno aluno = buscarAlunoOpcional(alunoId);
         return raiRepository.findByAlunoIdOrderByCriadoEmAsc(alunoId)
                 .stream()
                 .map(rai -> converterParaResponse(rai, aluno))
                 .toList();
+    }
+
+    private void validarAcessoAoEstudante(UUID alunoId) {
+        if (acessoEstudanteService != null) {
+            acessoEstudanteService.validarAcessoAoEstudante(alunoId);
+        }
     }
 
     private void aplicarCamposAnexoV(Rai rai, RaiRequestDTO dto, UUID usuarioId) {

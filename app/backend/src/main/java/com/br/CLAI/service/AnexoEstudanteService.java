@@ -39,13 +39,23 @@ public class AnexoEstudanteService {
     private final AlunoRepository alunoRepository;
     private final CryptoStorageService cryptoStorageService;
     private final RbacGuard rbacGuard;
+    private final AcessoEstudanteService acessoEstudanteService;
 
     public AnexoEstudanteService(
             AnexoEstudanteRepository anexoEstudanteRepository,
             AlunoRepository alunoRepository,
             CryptoStorageService cryptoStorageService
     ) {
-        this(anexoEstudanteRepository, alunoRepository, cryptoStorageService, new RbacGuard());
+        this(anexoEstudanteRepository, alunoRepository, cryptoStorageService, new RbacGuard(), null);
+    }
+
+    public AnexoEstudanteService(
+            AnexoEstudanteRepository anexoEstudanteRepository,
+            AlunoRepository alunoRepository,
+            CryptoStorageService cryptoStorageService,
+            RbacGuard rbacGuard
+    ) {
+        this(anexoEstudanteRepository, alunoRepository, cryptoStorageService, rbacGuard, null);
     }
 
     @Autowired
@@ -53,12 +63,14 @@ public class AnexoEstudanteService {
             AnexoEstudanteRepository anexoEstudanteRepository,
             AlunoRepository alunoRepository,
             CryptoStorageService cryptoStorageService,
-            RbacGuard rbacGuard
+            RbacGuard rbacGuard,
+            AcessoEstudanteService acessoEstudanteService
     ) {
         this.anexoEstudanteRepository = anexoEstudanteRepository;
         this.alunoRepository = alunoRepository;
         this.cryptoStorageService = cryptoStorageService;
         this.rbacGuard = rbacGuard != null ? rbacGuard : new RbacGuard();
+        this.acessoEstudanteService = acessoEstudanteService;
     }
 
     /**
@@ -80,6 +92,7 @@ public class AnexoEstudanteService {
 
         Aluno aluno = alunoRepository.findById(estudanteId)
                 .orElseThrow(() -> new NaoEncontradoException("Estudante não encontrado com o ID: " + estudanteId));
+        validarAcessoAoEstudante(estudanteId, resolverUsuarioAutenticado(null));
 
         byte[] bytesOriginais;
         try {
@@ -151,6 +164,10 @@ public class AnexoEstudanteService {
 
         Usuario usuario = resolverUsuarioAutenticado(usuarioAutenticado);
 
+        if (anexo.getAluno() != null) {
+            validarAcessoAoEstudante(anexo.getAluno().getId(), usuario);
+        }
+
         if (anexo.getClassificacao() == TipoClassificacaoAnexo.LAUDO_MEDICO) {
             validarAcessoLaudoMedico(anexo, usuario);
         } else if (anexo.getClassificacao() != null && anexo.getClassificacao().isSensivel()) {
@@ -187,6 +204,7 @@ public class AnexoEstudanteService {
         }
 
         Usuario usuario = resolverUsuarioPorJwtOuContexto(jwtAutenticado);
+        validarAcessoAoEstudante(estudanteId, usuario);
         boolean ehCoordenador = ehCoordenadorAtivo(usuario);
 
         return anexoEstudanteRepository.findByAlunoIdOrderByCriadoEmDesc(estudanteId)
@@ -215,6 +233,7 @@ public class AnexoEstudanteService {
         }
 
         Usuario usuario = resolverUsuarioPorJwtOuContexto(jwtAutenticado);
+        validarAcessoAoEstudante(estudanteId, usuario);
         boolean ehCoordenador = ehCoordenadorAtivo(usuario);
 
         return anexoEstudanteRepository
@@ -309,6 +328,12 @@ public class AnexoEstudanteService {
             return usuarioParametro;
         }
         return rbacGuard.getUsuarioAutenticado().orElse(null);
+    }
+
+    private void validarAcessoAoEstudante(UUID alunoId, Usuario usuario) {
+        if (acessoEstudanteService != null) {
+            acessoEstudanteService.validarAcessoAoEstudante(alunoId, usuario);
+        }
     }
 
     private String sanitizarNomeArquivo(String nomeBruto) {

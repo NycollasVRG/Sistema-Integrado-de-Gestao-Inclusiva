@@ -2,6 +2,7 @@ package com.br.CLAI.security;
 
 import com.br.CLAI.domain.Aluno;
 import com.br.CLAI.domain.Usuario;
+import com.br.CLAI.domain.VinculoEstudanteProfissional;
 import com.br.CLAI.domain.enums.NivelRestricao;
 import com.br.CLAI.domain.enums.Role;
 import com.br.CLAI.domain.enums.StatusAluno;
@@ -9,6 +10,7 @@ import com.br.CLAI.domain.enums.TipoClassificacaoAnexo;
 import com.br.CLAI.dto.response.AnexoEstudanteResponseDTO;
 import com.br.CLAI.repository.AlunoRepository;
 import com.br.CLAI.repository.UsuarioRepository;
+import com.br.CLAI.repository.VinculoEstudanteProfissionalRepository;
 import com.br.CLAI.service.AnexoEstudanteService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -70,6 +72,9 @@ class LaudoMedicoRbacEstudoCasoIntegrationTest {
     @Autowired
     private AnexoEstudanteService anexoEstudanteService;
 
+    @Autowired
+    private VinculoEstudanteProfissionalRepository vinculoRepository;
+
     private MockMvc mockMvc;
 
     private Usuario coordenador;
@@ -101,6 +106,9 @@ class LaudoMedicoRbacEstudoCasoIntegrationTest {
         aluno.setStatus(StatusAluno.ATIVO);
         aluno.setAtivo(true);
         aluno = alunoRepository.saveAndFlush(aluno);
+
+        vinculoRepository.saveAndFlush(new VinculoEstudanteProfissional(professor, aluno, null, null));
+        vinculoRepository.saveAndFlush(new VinculoEstudanteProfissional(alunoApoiador, aluno, null, null));
 
         pdfLaudoOriginal = "%PDF-1.7\nLaudo Médico Confidencial CID F84.0\n%%EOF".getBytes(StandardCharsets.UTF_8);
         laudoMedico = anexoEstudanteService.uploadAnexo(

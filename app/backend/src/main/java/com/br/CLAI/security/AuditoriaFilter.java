@@ -164,6 +164,9 @@ public class AuditoriaFilter extends OncePerRequestFilter {
         if (endpoint.startsWith("/api/cargos")) {
             return "CARGO";
         }
+        if (endpoint.startsWith("/api/vinculos")) {
+            return "VINCULO_ESTUDANTE";
+        }
         if (endpoint.startsWith("/api/dashboard/alertas")) {
             return "ALERTA_PEDAGOGICO";
         }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ClipboardPlus, Eye, Search, UserRoundX, Pencil, Users, UserRoundPlus, X } from 'lucide-react';
+import { ClipboardPlus, Eye, Search, UserCheck, UserRoundX, Pencil, Users, UserRoundPlus, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { BadgeStatusEstudante } from '../components/BadgeStatusEstudante';
 import { ModalIndicarEstudante } from '../components/ModalIndicarEstudante';
@@ -40,7 +40,7 @@ function filtrosTextoIguais(a: FiltrosTexto, b: FiltrosTexto): boolean {
 export function GestaoEstudantes({ onAbrirProntuario }: Props) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { isAcessoFuncional, podeIndicarEstudante } = useAuth();
+  const { isAcessoFuncional, isCoordenador, podeIndicarEstudante } = useAuth();
   const mensagemInicial = (location.state as { mensagemSucesso?: string } | null)?.mensagemSucesso ?? '';
   const [busca, setBusca] = useState('');
   const [curso, setCurso] = useState('');
@@ -175,6 +175,12 @@ export function GestaoEstudantes({ onAbrirProntuario }: Props) {
         </div>
         <div className="flex flex-wrap gap-3 items-center">
           <span className="inline-flex items-center gap-2 text-sm text-gray-600"><Users className="w-4 h-4 text-ifpb-teal" /> {dados.totalElements} estudantes no filtro</span>
+          {isCoordenador && (
+            <button type="button" onClick={() => navigate('/vinculos')}
+              className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 px-3.5 py-2.5 text-sm font-semibold text-gray-700 cursor-pointer transition-colors shadow-xs">
+              <UserCheck className="w-4 h-4 text-ifpb-teal" /> Vincular profissionais
+            </button>
+          )}
           {!isAcessoFuncional && (
             <button type="button" onClick={() => navigate('/estudantes/novo')}
               className="inline-flex items-center gap-2 rounded-lg bg-ifpb-teal hover:bg-ifpb-tealHover px-4 py-2.5 text-sm font-semibold text-white cursor-pointer transition-colors shadow-xs">
@@ -346,7 +352,13 @@ export function GestaoEstudantes({ onAbrirProntuario }: Props) {
                 </tr>
               ))}
               {!carregando && !erro && dados.content.length === 0 && (
-                <tr><td colSpan={6} className="text-center text-gray-500 px-4 py-10">Nenhum estudante encontrado com esses filtros.</td></tr>
+                <tr>
+                  <td colSpan={6} className="text-center text-gray-500 px-4 py-10">
+                    {isAcessoFuncional && !possuiFiltrosAtivos
+                      ? 'Nenhum estudante vinculado ao seu perfil no momento. Solicite à Coordenação da CLAI o vínculo dos estudantes sob sua responsabilidade.'
+                      : 'Nenhum estudante encontrado com esses filtros.'}
+                  </td>
+                </tr>
               )}
             </tbody>
           </table>

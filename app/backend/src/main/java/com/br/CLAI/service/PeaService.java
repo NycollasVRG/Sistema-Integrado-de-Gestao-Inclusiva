@@ -28,12 +28,21 @@ public class PeaService {
     private final AcompanhamentoRepository acompanhamentoRepository;
     private final PeiRepository peiRepository;
     private final PeaMapper mapper;
+    private final AcessoEstudanteService acessoEstudanteService;
 
     public PeaService(
             PeaRepository repository,
             AcompanhamentoRepository acompanhamentoRepository,
             PeaMapper mapper) {
-        this(repository, acompanhamentoRepository, null, mapper);
+        this(repository, acompanhamentoRepository, null, mapper, null);
+    }
+
+    public PeaService(
+            PeaRepository repository,
+            AcompanhamentoRepository acompanhamentoRepository,
+            PeiRepository peiRepository,
+            PeaMapper mapper) {
+        this(repository, acompanhamentoRepository, peiRepository, mapper, null);
     }
 
     @Autowired
@@ -41,19 +50,27 @@ public class PeaService {
             PeaRepository repository,
             AcompanhamentoRepository acompanhamentoRepository,
             PeiRepository peiRepository,
-            PeaMapper mapper) {
+            PeaMapper mapper,
+            AcessoEstudanteService acessoEstudanteService) {
 
         this.repository = repository;
         this.acompanhamentoRepository = acompanhamentoRepository;
         this.peiRepository = peiRepository;
         this.mapper = mapper;
+        this.acessoEstudanteService = acessoEstudanteService;
     }
 
     @Transactional(readOnly = true)
     public List<PeaResponseDTO> listarTodos() {
+        var permitidos = acessoEstudanteService != null
+                ? acessoEstudanteService.obterIdsEstudantesPermitidosSeRestrito()
+                : java.util.Optional.<java.util.Set<UUID>>empty();
 
         return OrdenacaoAuditoria.ordenarPorCriacaoDesc(repository.findAll())
                 .stream()
+                .filter(p -> permitidos.isEmpty()
+                        || (p.getAcompanhamento() != null && p.getAcompanhamento().getAluno() != null
+                        && permitidos.get().contains(p.getAcompanhamento().getAluno().getId())))
                 .map(mapper::toResponse)
                 .toList();
     }
@@ -66,6 +83,7 @@ public class PeaService {
                         new NaoEncontradoException(
                                 "PEA não encontrado com o ID fornecido."
                         ));
+        validarAcessoPorAcompanhamento(pea.getAcompanhamento());
 
         return mapper.toResponse(pea);
     }
@@ -73,6 +91,8 @@ public class PeaService {
     @Transactional(readOnly = true)
     public List<PeaResponseDTO> listarPorAcompanhamento(
             UUID acompanhamentoId) {
+        acompanhamentoRepository.findById(acompanhamentoId)
+                .ifPresent(this::validarAcessoPorAcompanhamento);
 
         return OrdenacaoAuditoria.ordenarPorCriacaoDesc(
                         repository.findByAcompanhamentoId(acompanhamentoId)
@@ -84,6 +104,7 @@ public class PeaService {
 
     @Transactional(readOnly = true)
     public List<PeaResponseDTO> listarPorAluno(UUID alunoId) {
+        validarAcessoAoEstudante(alunoId);
 
         return OrdenacaoAuditoria.ordenarPorCriacaoDesc(
                         repository.findByAcompanhamento_Aluno_Id(alunoId)
@@ -95,6 +116,9 @@ public class PeaService {
 
     @Transactional(readOnly = true)
     public List<PeaResponseDTO> listarPorPei(UUID peiId) {
+        if (peiRepository != null) {
+            peiRepository.findById(peiId).ifPresent(pei -> validarAcessoPorAcompanhamento(pei.getAcompanhamento()));
+        }
         Map<UUID, Pea> consolidados = new LinkedHashMap<>();
 
         for (Pea p : repository.findByPeiId(peiId)) {
@@ -136,6 +160,7 @@ public class PeaService {
                                 new NaoEncontradoException(
                                         "Acompanhamento não encontrado."
                                 ));
+        validarAcessoPorAcompanhamento(acompanhamento);
 
         Pei peiVinculado = resolverPeiVinculado(dto.peiId(), acompanhamento.getId());
 
@@ -166,6 +191,7 @@ public class PeaService {
                         new NaoEncontradoException(
                                 "PEA não encontrado com o ID fornecido."
                         ));
+        validarAcessoPorAcompanhamento(pea.getAcompanhamento());
 
         if (dto.peiId() != null && peiRepository != null) {
             Pei pei = peiRepository.findById(dto.peiId())
@@ -194,6 +220,7 @@ public class PeaService {
                         new NaoEncontradoException(
                                 "PEA não encontrado com o ID fornecido."
                         ));
+        validarAcessoPorAcompanhamento(pea.getAcompanhamento());
 
         pea.setAtualizadoPor(usuarioId);
 
@@ -203,6 +230,18 @@ public class PeaService {
         // BaseEntity possui @SoftDelete.
         // O registro permanece fisicamente no banco.
         repository.delete(pea);
+    }
+
+    private void validarAcessoAoEstudante(UUID alunoId) {
+        if (acessoEstudanteService != null) {
+            acessoEstudanteService.validarAcessoAoEstudante(alunoId);
+        }
+    }
+
+    private void validarAcessoPorAcompanhamento(Acompanhamento acompanhamento) {
+        if (acompanhamento != null && acompanhamento.getAluno() != null) {
+            validarAcessoAoEstudante(acompanhamento.getAluno().getId());
+        }
     }
 
     private Pei resolverPeiVinculado(UUID peiIdExplicito, UUID acompanhamentoId) {
