@@ -12,6 +12,7 @@ import com.br.CLAI.repository.EstudoDeCasoRepository;
 import com.br.CLAI.repository.PeaRepository;
 import com.br.CLAI.repository.PeiRepository;
 import com.br.CLAI.security.RbacGuard;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +33,7 @@ public class ProntuarioService {
     private final PeaRepository peaRepository;
     private final AnexoEstudanteRepository anexoEstudanteRepository;
     private final RbacGuard rbacGuard;
+    private final AcessoEstudanteService acessoEstudanteService;
 
     public ProntuarioService(
             AlunoRepository alunoRepository,
@@ -40,16 +42,33 @@ public class ProntuarioService {
             PeaRepository peaRepository,
             AnexoEstudanteRepository anexoEstudanteRepository,
             RbacGuard rbacGuard) {
+        this(alunoRepository, estudoDeCasoRepository, peiRepository, peaRepository,
+                anexoEstudanteRepository, rbacGuard, null);
+    }
+
+    @Autowired
+    public ProntuarioService(
+            AlunoRepository alunoRepository,
+            EstudoDeCasoRepository estudoDeCasoRepository,
+            PeiRepository peiRepository,
+            PeaRepository peaRepository,
+            AnexoEstudanteRepository anexoEstudanteRepository,
+            RbacGuard rbacGuard,
+            AcessoEstudanteService acessoEstudanteService) {
         this.alunoRepository = alunoRepository;
         this.estudoDeCasoRepository = estudoDeCasoRepository;
         this.peiRepository = peiRepository;
         this.peaRepository = peaRepository;
         this.anexoEstudanteRepository = anexoEstudanteRepository;
         this.rbacGuard = rbacGuard;
+        this.acessoEstudanteService = acessoEstudanteService;
     }
 
     @Transactional(readOnly = true)
     public ProntuarioResponseDTO buscarProntuarioPorEstudante(UUID alunoId) {
+        if (acessoEstudanteService != null) {
+            acessoEstudanteService.validarAcessoAoEstudante(alunoId);
+        }
         Aluno aluno = alunoRepository.findById(alunoId)
                 .orElseThrow(() -> new NaoEncontradoException("Estudante não encontrado com o ID: " + alunoId));
 
@@ -97,6 +116,9 @@ public class ProntuarioService {
 
     @Transactional(readOnly = true)
     public HistoricoSocioemocionalResponseDTO buscarHistoricoSocioemocional(UUID alunoId) {
+        if (acessoEstudanteService != null) {
+            acessoEstudanteService.validarAcessoAoEstudante(alunoId);
+        }
         Aluno aluno = alunoRepository.findById(alunoId)
                 .orElseThrow(() -> new NaoEncontradoException("Estudante não encontrado com o ID: " + alunoId));
 

@@ -39,22 +39,32 @@ public class AlunoService {
     private final IndicadorReutilizavelRepository tagRepository;
     private final AlunoMapper mapper;
     private final AcompanhamentoRepository acompanhamentoRepository;
+    private final AcessoEstudanteService acessoEstudanteService;
 
     public AlunoService(AlunoRepository alunoRepository,
                         IndicadorReutilizavelRepository tagRepository,
                         AlunoMapper mapper) {
-        this(alunoRepository, tagRepository, mapper, null);
+        this(alunoRepository, tagRepository, mapper, null, null);
+    }
+
+    public AlunoService(AlunoRepository alunoRepository,
+                        IndicadorReutilizavelRepository tagRepository,
+                        AlunoMapper mapper,
+                        AcompanhamentoRepository acompanhamentoRepository) {
+        this(alunoRepository, tagRepository, mapper, acompanhamentoRepository, null);
     }
 
     @Autowired
     public AlunoService(AlunoRepository alunoRepository,
                         IndicadorReutilizavelRepository tagRepository,
                         AlunoMapper mapper,
-                        AcompanhamentoRepository acompanhamentoRepository) {
+                        AcompanhamentoRepository acompanhamentoRepository,
+                        AcessoEstudanteService acessoEstudanteService) {
         this.alunoRepository = alunoRepository;
         this.tagRepository = tagRepository;
         this.mapper = mapper;
         this.acompanhamentoRepository = acompanhamentoRepository;
+        this.acessoEstudanteService = acessoEstudanteService;
     }
 
     @Transactional
@@ -74,11 +84,13 @@ public class AlunoService {
 
     @Transactional(readOnly = true)
     public AlunoResponseDTO buscarPorId(UUID id) {
+        validarAcessoAoEstudante(id);
         return mapper.toResponse(buscarEntidade(id));
     }
 
     @Transactional
     public AcompanhamentoResponseDTO buscarOuCriarAcompanhamento(UUID alunoId) {
+        validarAcessoAoEstudante(alunoId);
         Aluno aluno = buscarEntidade(alunoId);
         if (acompanhamentoRepository == null) {
             throw new IllegalStateException("AcompanhamentoRepository não foi injetado.");
@@ -98,10 +110,30 @@ public class AlunoService {
     @Transactional(readOnly = true)
     public Page<AlunoResponseDTO> listar(String termo, String curso, String turma, String tag,
                                          Boolean ativo, Pageable pageable) {
+        String termoNorm = normalizar(termo);
+        String cursoNorm = normalizar(curso);
+        String turmaNorm = normalizar(turma);
+        String tagNorm = normalizar(tag);
+        Boolean ativoFiltro = ativo != null ? ativo : Boolean.TRUE;
+
+        if (acessoEstudanteService != null) {
+            var usuarioFiltro = acessoEstudanteService.obterFiltroUsuarioParaListagem();
+            if (usuarioFiltro.isPresent()) {
+                return alunoRepository.buscarComFiltrosPorUsuario(
+                        termoNorm, cursoNorm, turmaNorm, tagNorm, ativoFiltro, usuarioFiltro.get(), pageable
+                ).map(mapper::toResponse);
+            }
+        }
+
         return alunoRepository.buscarComFiltros(
-                normalizar(termo), normalizar(curso), normalizar(turma), normalizar(tag),
-                ativo != null ? ativo : Boolean.TRUE, pageable
+                termoNorm, cursoNorm, turmaNorm, tagNorm, ativoFiltro, pageable
         ).map(mapper::toResponse);
+    }
+
+    private void validarAcessoAoEstudante(UUID alunoId) {
+        if (acessoEstudanteService != null) {
+            acessoEstudanteService.validarAcessoAoEstudante(alunoId);
+        }
     }
 
     private String normalizar(String valor) {

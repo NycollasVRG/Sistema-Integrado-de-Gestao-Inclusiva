@@ -23,6 +23,7 @@ import com.br.CLAI.exception.RegraDeNegocioException;
 import com.br.CLAI.repository.AlunoRepository;
 import com.br.CLAI.repository.AtaReuniaoRepository;
 import com.br.CLAI.repository.UsuarioRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -65,6 +66,7 @@ public class AtaReuniaoService {
     private final UsuarioRepository usuarioRepository;
     private final CryptoStorageService cryptoStorageService;
     private final Clock clock;
+    private final AcessoEstudanteService acessoEstudanteService;
 
     public AtaReuniaoService(
             AtaReuniaoRepository ataReuniaoRepository,
@@ -72,11 +74,23 @@ public class AtaReuniaoService {
             UsuarioRepository usuarioRepository,
             CryptoStorageService cryptoStorageService,
             Clock clock) {
+        this(ataReuniaoRepository, alunoRepository, usuarioRepository, cryptoStorageService, clock, null);
+    }
+
+    @Autowired
+    public AtaReuniaoService(
+            AtaReuniaoRepository ataReuniaoRepository,
+            AlunoRepository alunoRepository,
+            UsuarioRepository usuarioRepository,
+            CryptoStorageService cryptoStorageService,
+            Clock clock,
+            AcessoEstudanteService acessoEstudanteService) {
         this.ataReuniaoRepository = ataReuniaoRepository;
         this.alunoRepository = alunoRepository;
         this.usuarioRepository = usuarioRepository;
         this.cryptoStorageService = cryptoStorageService;
         this.clock = clock;
+        this.acessoEstudanteService = acessoEstudanteService;
     }
 
     @Transactional
@@ -107,11 +121,13 @@ public class AtaReuniaoService {
     @Transactional(readOnly = true)
     public AtaReuniaoResponseDTO buscarPorId(UUID id) {
         AtaReuniao ata = buscarEntidadePorId(id);
+        validarAcessoDaAta(ata);
         return AtaReuniaoResponseDTO.fromEntity(ata);
     }
 
     @Transactional(readOnly = true)
     public List<AtaReuniaoResponseDTO> listarPorAluno(UUID alunoId) {
+        validarAcessoAoEstudante(alunoId);
         return OrdenacaoAuditoria.ordenarPorCriacaoDesc(ataReuniaoRepository.findByAlunoId(alunoId))
                 .stream()
                 .map(AtaReuniaoResponseDTO::fromEntity)
@@ -186,6 +202,7 @@ public class AtaReuniaoService {
     @Transactional(readOnly = true)
     public DocumentoDownloadPayload baixarDocumentoAssinado(UUID id) {
         AtaReuniao ata = buscarEntidadePorId(id);
+        validarAcessoDaAta(ata);
         if (!ata.possuiDocumentoAssinado()) {
             throw new NaoEncontradoException("Nenhum documento assinado foi anexado a esta ata.");
         }
@@ -198,6 +215,18 @@ public class AtaReuniaoService {
                 ata.getDocumentoContentType(),
                 bytesDecifrados
         );
+    }
+
+    private void validarAcessoAoEstudante(UUID alunoId) {
+        if (acessoEstudanteService != null) {
+            acessoEstudanteService.validarAcessoAoEstudante(alunoId);
+        }
+    }
+
+    private void validarAcessoDaAta(AtaReuniao ata) {
+        if (ata != null && ata.getAluno() != null) {
+            validarAcessoAoEstudante(ata.getAluno().getId());
+        }
     }
 
     /**

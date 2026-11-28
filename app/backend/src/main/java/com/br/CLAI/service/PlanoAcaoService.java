@@ -14,6 +14,7 @@ import com.br.CLAI.mapper.PlanoAcaoMapper;
 import com.br.CLAI.repository.AcompanhamentoRepository;
 import com.br.CLAI.repository.EstudoDeCasoRepository;
 import com.br.CLAI.repository.PlanoAcaoRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,22 +29,41 @@ public class PlanoAcaoService {
     private final AcompanhamentoRepository acompanhamentoRepository;
     private final EstudoDeCasoRepository estudoDeCasoRepository;
     private final PlanoAcaoMapper mapper;
+    private final AcessoEstudanteService acessoEstudanteService;
 
     public PlanoAcaoService(
             PlanoAcaoRepository repository,
             AcompanhamentoRepository acompanhamentoRepository,
             EstudoDeCasoRepository estudoDeCasoRepository,
             PlanoAcaoMapper mapper) {
+        this(repository, acompanhamentoRepository, estudoDeCasoRepository, mapper, null);
+    }
+
+    @Autowired
+    public PlanoAcaoService(
+            PlanoAcaoRepository repository,
+            AcompanhamentoRepository acompanhamentoRepository,
+            EstudoDeCasoRepository estudoDeCasoRepository,
+            PlanoAcaoMapper mapper,
+            AcessoEstudanteService acessoEstudanteService) {
         this.repository = repository;
         this.acompanhamentoRepository = acompanhamentoRepository;
         this.estudoDeCasoRepository = estudoDeCasoRepository;
         this.mapper = mapper;
+        this.acessoEstudanteService = acessoEstudanteService;
     }
 
     @Transactional(readOnly = true)
     public List<PlanoAcaoResponseDTO> listarTodos() {
+        var permitidos = acessoEstudanteService != null
+                ? acessoEstudanteService.obterIdsEstudantesPermitidosSeRestrito()
+                : java.util.Optional.<java.util.Set<UUID>>empty();
+
         return OrdenacaoAuditoria.ordenarPorCriacaoDesc(repository.findAll())
                 .stream()
+                .filter(p -> permitidos.isEmpty()
+                        || (p.getAcompanhamento() != null && p.getAcompanhamento().getAluno() != null
+                        && permitidos.get().contains(p.getAcompanhamento().getAluno().getId())))
                 .map(mapper::toResponse)
                 .toList();
     }
@@ -52,11 +72,14 @@ public class PlanoAcaoService {
     public PlanoAcaoResponseDTO buscarPorId(UUID id) {
         PlanoAcao plano = repository.findById(id)
                 .orElseThrow(() -> new NaoEncontradoException("Plano de Ação não encontrado com o ID fornecido."));
+        validarAcessoPorAcompanhamento(plano.getAcompanhamento());
         return mapper.toResponse(plano);
     }
 
     @Transactional(readOnly = true)
     public List<PlanoAcaoResponseDTO> listarPorAcompanhamento(UUID acompanhamentoId) {
+        acompanhamentoRepository.findById(acompanhamentoId)
+                .ifPresent(this::validarAcessoPorAcompanhamento);
         return OrdenacaoAuditoria.ordenarPorCriacaoDesc(repository.findByAcompanhamentoId(acompanhamentoId))
                 .stream()
                 .map(mapper::toResponse)
@@ -65,6 +88,7 @@ public class PlanoAcaoService {
 
     @Transactional(readOnly = true)
     public List<PlanoAcaoResponseDTO> listarPorAluno(UUID alunoId) {
+        validarAcessoAoEstudante(alunoId);
         return OrdenacaoAuditoria.ordenarPorCriacaoDesc(repository.findByAcompanhamento_Aluno_Id(alunoId))
                 .stream()
                 .map(mapper::toResponse)
@@ -77,6 +101,7 @@ public class PlanoAcaoService {
 
         Acompanhamento acompanhamento = acompanhamentoRepository.findById(dto.acompanhamentoId())
                 .orElseThrow(() -> new NaoEncontradoException("Acompanhamento não encontrado."));
+        validarAcessoPorAcompanhamento(acompanhamento);
 
         validarEstudoDeCasoConcluido(acompanhamento);
 
@@ -94,6 +119,7 @@ public class PlanoAcaoService {
 
         PlanoAcao plano = repository.findById(id)
                 .orElseThrow(() -> new NaoEncontradoException("Plano de Ação não encontrado com o ID fornecido."));
+        validarAcessoPorAcompanhamento(plano.getAcompanhamento());
 
         mapper.updateEntityFromDto(plano, dto);
         plano.setAtualizadoPor(usuarioId);
@@ -108,10 +134,23 @@ public class PlanoAcaoService {
 
         PlanoAcao plano = repository.findById(id)
                 .orElseThrow(() -> new NaoEncontradoException("Plano de Ação não encontrado com o ID fornecido."));
+        validarAcessoPorAcompanhamento(plano.getAcompanhamento());
 
         plano.setAtualizadoPor(usuarioId);
         repository.save(plano);
         repository.delete(plano);
+    }
+
+    private void validarAcessoAoEstudante(UUID alunoId) {
+        if (acessoEstudanteService != null) {
+            acessoEstudanteService.validarAcessoAoEstudante(alunoId);
+        }
+    }
+
+    private void validarAcessoPorAcompanhamento(Acompanhamento acompanhamento) {
+        if (acompanhamento != null && acompanhamento.getAluno() != null) {
+            validarAcessoAoEstudante(acompanhamento.getAluno().getId());
+        }
     }
 
     private void validarEstudoDeCasoConcluido(Acompanhamento acompanhamento) {

@@ -31,6 +31,7 @@ public class TimelineService {
     private final AtendimentoRepository atendimentoRepository;
     private final RaiRepository raiRepository;
     private final AtaReuniaoRepository ataReuniaoRepository;
+    private final AcessoEstudanteService acessoEstudanteService;
 
     /**
      * Construtor mantido para os testes existentes que agregavam apenas quatro fontes.
@@ -40,7 +41,7 @@ public class TimelineService {
             PeiRepository peiRepository,
             PeaRepository peaRepository,
             AtendimentoRepository atendimentoRepository) {
-        this(estudoDeCasoRepository, peiRepository, peaRepository, atendimentoRepository, null, null);
+        this(estudoDeCasoRepository, peiRepository, peaRepository, atendimentoRepository, null, null, null);
     }
 
     /**
@@ -52,7 +53,18 @@ public class TimelineService {
             PeaRepository peaRepository,
             AtendimentoRepository atendimentoRepository,
             RaiRepository raiRepository) {
-        this(estudoDeCasoRepository, peiRepository, peaRepository, atendimentoRepository, raiRepository, null);
+        this(estudoDeCasoRepository, peiRepository, peaRepository, atendimentoRepository, raiRepository, null, null);
+    }
+
+    public TimelineService(
+            EstudoDeCasoRepository estudoDeCasoRepository,
+            PeiRepository peiRepository,
+            PeaRepository peaRepository,
+            AtendimentoRepository atendimentoRepository,
+            RaiRepository raiRepository,
+            AtaReuniaoRepository ataReuniaoRepository) {
+        this(estudoDeCasoRepository, peiRepository, peaRepository, atendimentoRepository,
+                raiRepository, ataReuniaoRepository, null);
     }
 
     @Autowired
@@ -62,7 +74,8 @@ public class TimelineService {
             PeaRepository peaRepository,
             AtendimentoRepository atendimentoRepository,
             RaiRepository raiRepository,
-            AtaReuniaoRepository ataReuniaoRepository) {
+            AtaReuniaoRepository ataReuniaoRepository,
+            AcessoEstudanteService acessoEstudanteService) {
 
         this.estudoDeCasoRepository = estudoDeCasoRepository;
         this.peiRepository = peiRepository;
@@ -70,10 +83,14 @@ public class TimelineService {
         this.atendimentoRepository = atendimentoRepository;
         this.raiRepository = raiRepository;
         this.ataReuniaoRepository = ataReuniaoRepository;
+        this.acessoEstudanteService = acessoEstudanteService;
     }
 
     @Transactional(readOnly = true)
     public List<TimelineEventDTO> buscarPorAluno(UUID alunoId) {
+        if (acessoEstudanteService != null) {
+            acessoEstudanteService.validarAcessoAoEstudante(alunoId);
+        }
 
         List<TimelineEventDTO> eventos = new ArrayList<>();
 

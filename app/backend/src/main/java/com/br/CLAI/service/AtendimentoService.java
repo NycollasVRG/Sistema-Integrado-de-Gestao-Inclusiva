@@ -10,6 +10,7 @@ import com.br.CLAI.exception.NaoEncontradoException;
 import com.br.CLAI.mapper.AtendimentoMapper;
 import com.br.CLAI.repository.AlunoRepository;
 import com.br.CLAI.repository.AtendimentoRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,21 +37,34 @@ public class AtendimentoService {
     private final AlunoRepository alunoRepository;
     private final AtendimentoMapper mapper;
     private final Clock clock;
+    private final AcessoEstudanteService acessoEstudanteService;
 
     public AtendimentoService(
             AtendimentoRepository repository,
             AlunoRepository alunoRepository,
             AtendimentoMapper mapper,
             Clock clock) {
+        this(repository, alunoRepository, mapper, clock, null);
+    }
+
+    @Autowired
+    public AtendimentoService(
+            AtendimentoRepository repository,
+            AlunoRepository alunoRepository,
+            AtendimentoMapper mapper,
+            Clock clock,
+            AcessoEstudanteService acessoEstudanteService) {
         this.repository = repository;
         this.alunoRepository = alunoRepository;
         this.mapper = mapper;
         this.clock = clock;
+        this.acessoEstudanteService = acessoEstudanteService;
     }
 
     @Transactional
     public AtendimentoResponseDTO criar(AtendimentoRequestDTO dto, UUID usuarioId) {
         validarUsuarioResponsavel(usuarioId);
+        validarAcessoAoEstudante(dto.alunoId());
 
         Aluno aluno = alunoRepository.findById(dto.alunoId())
                 .orElseThrow(() -> new NaoEncontradoException("Estudante não encontrado."));
@@ -66,11 +80,15 @@ public class AtendimentoService {
     public AtendimentoResponseDTO buscarPorId(UUID id) {
         Atendimento atendimento = repository.findById(id)
                 .orElseThrow(() -> new NaoEncontradoException(MSG_NAO_ENCONTRADO));
+        if (atendimento.getAluno() != null) {
+            validarAcessoAoEstudante(atendimento.getAluno().getId());
+        }
         return mapper.toResponse(atendimento, JANELA_EDICAO);
     }
 
     @Transactional(readOnly = true)
     public List<AtendimentoResponseDTO> listarPorAluno(UUID alunoId) {
+        validarAcessoAoEstudante(alunoId);
         return OrdenacaoAuditoria.ordenarPorCriacaoDesc(repository.findByAlunoId(alunoId))
                 .stream()
                 .map(a -> mapper.toResponse(a, JANELA_EDICAO))
@@ -88,6 +106,9 @@ public class AtendimentoService {
 
         Atendimento atendimento = repository.findById(id)
                 .orElseThrow(() -> new NaoEncontradoException(MSG_NAO_ENCONTRADO));
+        if (atendimento.getAluno() != null) {
+            validarAcessoAoEstudante(atendimento.getAluno().getId());
+        }
 
         validarEdicaoPermitida(atendimento, usuarioId);
 
@@ -95,6 +116,12 @@ public class AtendimentoService {
         atendimento.setAtualizadoPor(usuarioId);
 
         return mapper.toResponse(repository.save(atendimento), JANELA_EDICAO);
+    }
+
+    private void validarAcessoAoEstudante(UUID alunoId) {
+        if (acessoEstudanteService != null) {
+            acessoEstudanteService.validarAcessoAoEstudante(alunoId);
+        }
     }
 
     private void validarEdicaoPermitida(Atendimento atendimento, UUID usuarioId) {

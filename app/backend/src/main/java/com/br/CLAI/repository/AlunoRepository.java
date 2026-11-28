@@ -60,4 +60,40 @@ public interface AlunoRepository extends JpaRepository<Aluno, UUID> {
                                  @Param("tag") String tag,
                                  @Param("ativo") Boolean ativo,
                                  Pageable pageable);
+
+    @Query("""
+            SELECT a FROM Aluno a
+            WHERE a.ativo = :ativo
+              AND EXISTS (
+                    SELECT 1 FROM VinculoEstudanteProfissional v
+                    WHERE v.aluno.id = a.id
+                      AND v.usuario.id = :usuarioId
+              )
+              AND (:termo = '' OR LOWER(FUNCTION('translate', a.nomeCompleto,
+                                    'ÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑÝŸáàâãäéèêëíìîïóòôõöúùûüçñýÿ',
+                                    'aaaaaeeeeiiiiooooouuuucnyyaaaaaeeeeiiiiooooouuuucnyy')) LIKE CONCAT('%', :termo, '%') ESCAPE '!'
+                               OR LOWER(FUNCTION('translate', a.matricula,
+                                    'ÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑÝŸáàâãäéèêëíìîïóòôõöúùûüçñýÿ',
+                                    'aaaaaeeeeiiiiooooouuuucnyyaaaaaeeeeiiiiooooouuuucnyy')) LIKE CONCAT('%', :termo, '%') ESCAPE '!')
+              AND (:curso = '' OR LOWER(FUNCTION('translate', a.curso,
+                                    'ÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑÝŸáàâãäéèêëíìîïóòôõöúùûüçñýÿ',
+                                    'aaaaaeeeeiiiiooooouuuucnyyaaaaaeeeeiiiiooooouuuucnyy')) LIKE CONCAT('%', :curso, '%') ESCAPE '!')
+              AND (:turma = '' OR LOWER(FUNCTION('translate', a.turma,
+                                    'ÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑÝŸáàâãäéèêëíìîïóòôõöúùûüçñýÿ',
+                                    'aaaaaeeeeiiiiooooouuuucnyyaaaaaeeeeiiiiooooouuuucnyy')) LIKE CONCAT('%', :turma, '%') ESCAPE '!')
+              AND (:tag = '' OR EXISTS (
+                    SELECT 1 FROM Aluno a2
+                    JOIN a2.tagsDificuldade t
+                    WHERE a2.id = a.id
+                      AND LOWER(FUNCTION('translate', t.nome,
+                            'ÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑÝŸáàâãäéèêëíìîïóòôõöúùûüçñýÿ',
+                            'aaaaaeeeeiiiiooooouuuucnyyaaaaaeeeeiiiiooooouuuucnyy')) LIKE CONCAT('%', :tag, '%') ESCAPE '!'))
+            """)
+    Page<Aluno> buscarComFiltrosPorUsuario(@Param("termo") String termo,
+                                           @Param("curso") String curso,
+                                           @Param("turma") String turma,
+                                           @Param("tag") String tag,
+                                           @Param("ativo") Boolean ativo,
+                                           @Param("usuarioId") UUID usuarioId,
+                                           Pageable pageable);
 }

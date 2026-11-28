@@ -14,6 +14,7 @@ import com.br.CLAI.repository.AlunoRepository;
 import com.br.CLAI.repository.EstudoDeCasoRepository;
 import com.br.CLAI.repository.IndicadorReutilizavelRepository;
 import com.br.CLAI.service.validator.EstudoDeCasoValidator;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,22 +33,35 @@ public class EstudoDeCasoService {
     private final IndicadorReutilizavelRepository indicadorRepository;
     private final EstudoDeCasoValidator validator;
     private final EstudoDeCasoMapper mapper;
+    private final AcessoEstudanteService acessoEstudanteService;
 
-    public EstudoDeCasoService(EstudoDeCasoRepository repository, 
+    public EstudoDeCasoService(EstudoDeCasoRepository repository,
                                AlunoRepository alunoRepository,
                                IndicadorReutilizavelRepository indicadorRepository,
-                               EstudoDeCasoValidator validator, 
+                               EstudoDeCasoValidator validator,
                                EstudoDeCasoMapper mapper) {
+        this(repository, alunoRepository, indicadorRepository, validator, mapper, null);
+    }
+
+    @Autowired
+    public EstudoDeCasoService(EstudoDeCasoRepository repository,
+                               AlunoRepository alunoRepository,
+                               IndicadorReutilizavelRepository indicadorRepository,
+                               EstudoDeCasoValidator validator,
+                               EstudoDeCasoMapper mapper,
+                               AcessoEstudanteService acessoEstudanteService) {
         this.repository = repository;
         this.alunoRepository = alunoRepository;
         this.indicadorRepository = indicadorRepository;
         this.validator = validator;
         this.mapper = mapper;
+        this.acessoEstudanteService = acessoEstudanteService;
     }
 
     @Transactional
     public EstudoDeCasoResponseDTO criar(EstudoDeCasoRequestDTO dto, UUID usuarioId) {
         validarUsuarioResponsavel(usuarioId);
+        validarAcessoAoEstudante(dto.alunoId());
 
         // Validação TA2.3
         validator.validarConclusao(dto);
@@ -150,11 +164,15 @@ public class EstudoDeCasoService {
     public EstudoDeCasoResponseDTO buscarPorId(UUID id) {
         EstudoDeCaso estudo = repository.findById(id)
                 .orElseThrow(() -> new NaoEncontradoException("Estudo de Caso não encontrado com o ID fornecido."));
+        if (estudo.getAluno() != null) {
+            validarAcessoAoEstudante(estudo.getAluno().getId());
+        }
         return mapper.toResponse(estudo);
     }
 
     @Transactional(readOnly = true)
     public List<EstudoDeCasoResponseDTO> listarPorAluno(UUID alunoId) {
+        validarAcessoAoEstudante(alunoId);
         if (!alunoRepository.existsById(alunoId)) {
             throw new NaoEncontradoException("Aluno não encontrado com o ID fornecido.");
         }
@@ -170,6 +188,9 @@ public class EstudoDeCasoService {
 
         EstudoDeCaso estudo = repository.findById(id)
                 .orElseThrow(() -> new NaoEncontradoException("Estudo de Caso não encontrado com o ID fornecido."));
+        if (estudo.getAluno() != null) {
+            validarAcessoAoEstudante(estudo.getAluno().getId());
+        }
 
         // Regra de Proteção: estudo concluído (ENCERRADO/ATIVO) não pode voltar para RASCUNHO (ref. TA2.1)
         if ((StatusEstudoCaso.ENCERRADO.equals(estudo.getStatus())
@@ -208,6 +229,9 @@ public class EstudoDeCasoService {
 
         EstudoDeCaso estudo = repository.findById(id)
                 .orElseThrow(() -> new NaoEncontradoException("Estudo de Caso não encontrado com o ID fornecido."));
+        if (estudo.getAluno() != null) {
+            validarAcessoAoEstudante(estudo.getAluno().getId());
+        }
 
         if (StatusEstudoCaso.RASCUNHO.equals(estudo.getStatus())) {
             throw new RegraDeNegocioException("O Estudo de Caso já se encontra em status de Rascunho.");
@@ -227,6 +251,9 @@ public class EstudoDeCasoService {
 
         EstudoDeCaso estudo = repository.findById(id)
                 .orElseThrow(() -> new NaoEncontradoException("Estudo de Caso não encontrado com o ID fornecido."));
+        if (estudo.getAluno() != null) {
+            validarAcessoAoEstudante(estudo.getAluno().getId());
+        }
 
         // Regra de Proteção: Não permite exclusão de estudos concluídos (ENCERRADO ou ATIVO, ref. TA2.1)
         if (StatusEstudoCaso.ENCERRADO.equals(estudo.getStatus())
@@ -247,6 +274,12 @@ public class EstudoDeCasoService {
             throw new AuthenticationCredentialsNotFoundException(
                     "Autenticação obrigatória para acessar este recurso."
             );
+        }
+    }
+
+    private void validarAcessoAoEstudante(UUID alunoId) {
+        if (acessoEstudanteService != null) {
+            acessoEstudanteService.validarAcessoAoEstudante(alunoId);
         }
     }
 
