@@ -11,6 +11,7 @@ interface ListaEstudantesRapidaProps {
   carregando: boolean;
   erro?: string | null;
   mostrarBuscaLocal?: boolean;
+  mensagemVazio?: string;
   onAbrirProntuario?: (estudante: EstudanteResumo) => void;
 }
 
@@ -21,6 +22,7 @@ export const ListaEstudantesRapida: React.FC<ListaEstudantesRapidaProps> = ({
   carregando,
   erro,
   mostrarBuscaLocal = false,
+  mensagemVazio = 'Nenhum estudante ativo disponível no momento.',
   onAbrirProntuario,
 }) => {
   const [filtro, setFiltro] = useState('');
@@ -86,9 +88,7 @@ export const ListaEstudantesRapida: React.FC<ListaEstudantesRapidaProps> = ({
           <div className="p-5 text-sm text-amber-800 bg-amber-50/60">{erro}</div>
         ) : estudantesFiltrados.length === 0 ? (
           <div className="p-8 text-center text-sm text-gray-500">
-            {filtro.trim()
-              ? 'Nenhum estudante encontrado com esse filtro.'
-              : 'Nenhum estudante ativo disponível no momento.'}
+            {filtro.trim() ? 'Nenhum estudante encontrado com esse filtro.' : mensagemVazio}
           </div>
         ) : (
           estudantesFiltrados.map((est) => (

@@ -67,6 +67,7 @@ import { useAuth } from './contexts/AuthContext';
 import { PainelAdminUsuarios } from './pages/PainelAdminUsuarios';
 import { PainelAdminAuditoria } from './pages/PainelAdminAuditoria';
 import { PainelCargos } from './pages/PainelCargos';
+import { PainelVinculosEstudantes } from './pages/PainelVinculosEstudantes';
 import { SecaoProntuarioRbac } from './components/SecaoProntuarioRbac';
 import { FormularioEstudante } from './pages/FormularioEstudante';
 import { IndicarEstudante } from './pages/IndicarEstudante';
@@ -1150,6 +1151,8 @@ const AppConteudo: React.FC = () => {
       ? 'Trilha de Auditoria'
       : location.pathname.startsWith('/cargos')
       ? 'Gestão de Cargos'
+      : location.pathname.startsWith('/vinculos')
+      ? 'Vínculos de Estudantes'
       : location.pathname.startsWith('/admin')
       ? 'Gestão de Acessos e Usuários'
       : location.pathname === '/estudantes/novo'
@@ -1231,6 +1234,10 @@ const AppConteudo: React.FC = () => {
         <Route
           path="/cargos"
           element={<PainelCargos onNotificar={adicionarToast} />}
+        />
+        <Route
+          path="/vinculos"
+          element={<PainelVinculosEstudantes onNotificar={adicionarToast} />}
         />
         <Route path="/admin/auditoria" element={<PainelAdminAuditoria />} />
         <Route path="/admin" element={<Navigate to="/admin/usuarios" replace />} />

@@ -8,6 +8,7 @@ import {
   Home,
   LayoutDashboard,
   Shield,
+  UserCheck,
   Users,
 } from 'lucide-react';
 import type { Role } from '../types/auth';
@@ -36,6 +37,7 @@ export interface PermissoesMenu {
   podeVerDashboard: boolean;
   podeAdaptarDua: boolean;
   podeGerirCargos: boolean;
+  podeGerirVinculos: boolean;
 }
 
 /** Constrói as seções e itens do menu lateral esquerdo de acordo com o cargo autenticado. */
@@ -48,6 +50,7 @@ export function obterSecoesMenuLateral(permissoes: PermissoesMenu): SecaoMenuLat
     podeVerDashboard,
     podeAdaptarDua,
     podeGerirCargos,
+    podeGerirVinculos,
   } = permissoes;
 
   const principal: ItemMenuLateral[] = [
@@ -114,7 +117,7 @@ export function obterSecoesMenuLateral(permissoes: PermissoesMenu): SecaoMenuLat
     },
   ];
 
-  if (isAdmin || podeGerirCargos) {
+  if (isAdmin || podeGerirCargos || podeGerirVinculos) {
     const itensGestao: ItemMenuLateral[] = [];
 
     if (isAdmin) {
@@ -132,6 +135,15 @@ export function obterSecoesMenuLateral(permissoes: PermissoesMenu): SecaoMenuLat
         rotulo: 'Gestão de Cargos',
         to: '/cargos',
         icone: Briefcase,
+      });
+    }
+
+    if (podeGerirVinculos) {
+      itensGestao.push({
+        id: 'vinculos-estudantes',
+        rotulo: 'Vínculos de Estudantes',
+        to: '/vinculos',
+        icone: UserCheck,
       });
     }
 
