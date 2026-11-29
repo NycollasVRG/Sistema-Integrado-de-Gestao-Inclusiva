@@ -74,14 +74,23 @@ public class ProntuarioService {
 
         EstudoDeCaso estudoAtivo = buscarEstudoVigente(alunoId);
 
-        int totalPeis = peiRepository.findByAcompanhamento_Aluno_Id(alunoId).size();
-        int totalPeas = peaRepository.findByAcompanhamento_Aluno_Id(alunoId).size();
+        int totalPeis = (int) peiRepository.countByAcompanhamento_Aluno_Id(alunoId);
+        int totalPeas = (int) peaRepository.countByAcompanhamento_Aluno_Id(alunoId);
         var usuarioAutenticado = rbacGuard != null ? rbacGuard.getUsuarioAutenticado().orElse(null) : null;
         int totalAnexos = (int) anexoEstudanteRepository.findByAlunoIdOrderByCriadoEmDesc(alunoId).stream()
-                .filter(anexo -> anexo.getClassificacao() != com.br.CLAI.domain.enums.TipoClassificacaoAnexo.LAUDO_MEDICO
-                        || usuarioAutenticado == null
-                        || (Boolean.TRUE.equals(usuarioAutenticado.getAcessoAtivo())
-                                && anexo.isRolePermitidaParaLaudo(usuarioAutenticado.getRole())))
+                .filter(anexo -> {
+                    if (anexo.getClassificacao() == com.br.CLAI.domain.enums.TipoClassificacaoAnexo.LAUDO_MEDICO) {
+                        return usuarioAutenticado == null
+                                || (Boolean.TRUE.equals(usuarioAutenticado.getAcessoAtivo())
+                                && anexo.isRolePermitidaParaLaudo(usuarioAutenticado.getRole()));
+                    }
+                    if (anexo.getClassificacao() != null && anexo.getClassificacao().isSensivel()) {
+                        return usuarioAutenticado == null
+                                || (Boolean.TRUE.equals(usuarioAutenticado.getAcessoAtivo())
+                                && usuarioAutenticado.getRole() == com.br.CLAI.domain.enums.Role.COORDENADOR);
+                    }
+                    return true;
+                })
                 .count();
 
         UUID estudoId = estudoAtivo != null ? estudoAtivo.getId() : null;

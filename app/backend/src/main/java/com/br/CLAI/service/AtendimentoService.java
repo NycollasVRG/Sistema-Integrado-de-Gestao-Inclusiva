@@ -2,6 +2,7 @@ package com.br.CLAI.service;
 
 import com.br.CLAI.domain.Aluno;
 import com.br.CLAI.domain.Atendimento;
+import com.br.CLAI.domain.enums.TipoAtendimento;
 import com.br.CLAI.dto.request.AtendimentoRequestDTO;
 import com.br.CLAI.dto.request.AtendimentoUpdateDTO;
 import com.br.CLAI.dto.response.AtendimentoResponseDTO;
@@ -10,6 +11,7 @@ import com.br.CLAI.exception.NaoEncontradoException;
 import com.br.CLAI.mapper.AtendimentoMapper;
 import com.br.CLAI.repository.AlunoRepository;
 import com.br.CLAI.repository.AtendimentoRepository;
+import com.br.CLAI.security.RbacGuard;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.stereotype.Service;
@@ -38,13 +40,23 @@ public class AtendimentoService {
     private final AtendimentoMapper mapper;
     private final Clock clock;
     private final AcessoEstudanteService acessoEstudanteService;
+    private final RbacGuard rbacGuard;
 
     public AtendimentoService(
             AtendimentoRepository repository,
             AlunoRepository alunoRepository,
             AtendimentoMapper mapper,
             Clock clock) {
-        this(repository, alunoRepository, mapper, clock, null);
+        this(repository, alunoRepository, mapper, clock, null, new RbacGuard());
+    }
+
+    public AtendimentoService(
+            AtendimentoRepository repository,
+            AlunoRepository alunoRepository,
+            AtendimentoMapper mapper,
+            Clock clock,
+            AcessoEstudanteService acessoEstudanteService) {
+        this(repository, alunoRepository, mapper, clock, acessoEstudanteService, new RbacGuard());
     }
 
     @Autowired
@@ -53,12 +65,14 @@ public class AtendimentoService {
             AlunoRepository alunoRepository,
             AtendimentoMapper mapper,
             Clock clock,
-            AcessoEstudanteService acessoEstudanteService) {
+            AcessoEstudanteService acessoEstudanteService,
+            RbacGuard rbacGuard) {
         this.repository = repository;
         this.alunoRepository = alunoRepository;
         this.mapper = mapper;
         this.clock = clock;
         this.acessoEstudanteService = acessoEstudanteService;
+        this.rbacGuard = rbacGuard != null ? rbacGuard : new RbacGuard();
     }
 
     @Transactional
@@ -83,23 +97,26 @@ public class AtendimentoService {
         if (atendimento.getAluno() != null) {
             validarAcessoAoEstudante(atendimento.getAluno().getId());
         }
+        if (atendimento.getTipoAtendimento() == TipoAtendimento.PSICOLOGICO
+                && rbacGuard.temApenasAcessoFuncional()) {
+            throw new AcessoNegadoException(
+                    "Acesso negado: o conteúdo de atendimentos psicológicos é restrito à equipe especializada da CLAI."
+            );
+        }
         return mapper.toResponse(atendimento, JANELA_EDICAO);
     }
 
     @Transactional(readOnly = true)
     public List<AtendimentoResponseDTO> listarPorAluno(UUID alunoId) {
         validarAcessoAoEstudante(alunoId);
+        boolean apenasFuncional = rbacGuard.temApenasAcessoFuncional();
         return OrdenacaoAuditoria.ordenarPorCriacaoDesc(repository.findByAlunoId(alunoId))
                 .stream()
+                .filter(a -> !apenasFuncional || a.getTipoAtendimento() != TipoAtendimento.PSICOLOGICO)
                 .map(a -> mapper.toResponse(a, JANELA_EDICAO))
                 .toList();
     }
 
-    /**
-     * Edita o relatório. Regra de negócio (trava de 24h): apenas o autor
-     * ({@code criadoPor == usuário autenticado}) e somente até {@code criadoEm + 24h}.
-     * Qualquer violação resulta em {@link AcessoNegadoException} (HTTP 403).
-     */
     @Transactional
     public AtendimentoResponseDTO atualizar(UUID id, AtendimentoUpdateDTO dto, UUID usuarioId) {
         validarUsuarioResponsavel(usuarioId);
@@ -125,13 +142,11 @@ public class AtendimentoService {
     }
 
     private void validarEdicaoPermitida(Atendimento atendimento, UUID usuarioId) {
-        // Autoria primeiro: quem não é o autor não deve obter nenhuma pista sobre o estado do prazo.
         if (atendimento.getCriadoPor() == null || !atendimento.getCriadoPor().equals(usuarioId)) {
             throw new AcessoNegadoException(MSG_NAO_AUTOR);
         }
 
         LocalDateTime criadoEm = atendimento.getCriadoEm();
-        // Sem marco temporal não há como provar que a janela está aberta: nega (fail closed).
         if (criadoEm == null) {
             throw new AcessoNegadoException(MSG_PRAZO_EXPIRADO);
         }

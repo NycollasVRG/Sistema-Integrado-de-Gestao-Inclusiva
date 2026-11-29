@@ -17,6 +17,7 @@ import com.br.CLAI.mapper.IndicacaoMapper;
 import com.br.CLAI.repository.AlunoRepository;
 import com.br.CLAI.repository.IndicacaoRepository;
 import com.br.CLAI.repository.UsuarioRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,12 +29,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Regras de negócio da US 10 — Gestão de Indicações e Demanda Espontânea.
- * Controla o registro de indicações pedagógicas (TA10.1), a transição do estudante
- * para {@link StatusAluno#EM_TRIAGEM} com notificação automática à equipe CLAI (TA10.2),
- * e o fluxo decisório de aprovação (início do Estudo de Caso) ou rejeição documentada (TA10.3).
- */
 @Service
 public class IndicacaoService {
 
@@ -52,6 +47,7 @@ public class IndicacaoService {
     private final EstudoDeCasoService estudoDeCasoService;
     private final IndicacaoMapper mapper;
     private final Clock clock;
+    private final AcessoEstudanteService acessoEstudanteService;
 
     public IndicacaoService(IndicacaoRepository indicacaoRepository,
                             AlunoRepository alunoRepository,
@@ -60,6 +56,19 @@ public class IndicacaoService {
                             EstudoDeCasoService estudoDeCasoService,
                             IndicacaoMapper mapper,
                             Clock clock) {
+        this(indicacaoRepository, alunoRepository, usuarioRepository, notificacaoService,
+                estudoDeCasoService, mapper, clock, null);
+    }
+
+    @Autowired
+    public IndicacaoService(IndicacaoRepository indicacaoRepository,
+                            AlunoRepository alunoRepository,
+                            UsuarioRepository usuarioRepository,
+                            NotificacaoService notificacaoService,
+                            EstudoDeCasoService estudoDeCasoService,
+                            IndicacaoMapper mapper,
+                            Clock clock,
+                            AcessoEstudanteService acessoEstudanteService) {
         this.indicacaoRepository = indicacaoRepository;
         this.alunoRepository = alunoRepository;
         this.usuarioRepository = usuarioRepository;
@@ -67,13 +76,9 @@ public class IndicacaoService {
         this.estudoDeCasoService = estudoDeCasoService;
         this.mapper = mapper;
         this.clock = clock;
+        this.acessoEstudanteService = acessoEstudanteService;
     }
 
-    /**
-     * Registra uma indicação de demanda espontânea (TA10.1 / TA10.2), altera o status
-     * do estudante para {@link StatusAluno#EM_TRIAGEM} e notifica {@code CLAI_PSICOPEDAGOGO}
-     * e {@code COORDENADOR}.
-     */
     @Transactional
     public IndicacaoResponseDTO criar(IndicacaoRequestDTO dto, UUID solicitanteId) {
         validarUsuarioResponsavel(solicitanteId);
@@ -105,7 +110,6 @@ public class IndicacaoService {
 
         LocalDateTime agora = LocalDateTime.now(clock);
 
-        // TA10.2: transição sistêmica imediata para EM_TRIAGEM
         aluno.setStatus(StatusAluno.EM_TRIAGEM);
         aluno.setAtualizadoPor(solicitanteId);
         aluno.setAtualizadoEm(agora);
@@ -122,10 +126,6 @@ public class IndicacaoService {
         return mapper.toResponse(salva);
     }
 
-    /**
-     * Aprova uma indicação pendente (TA10.3), restaura o estudante para {@link StatusAluno#ATIVO}
-     * e inicia automaticamente um Estudo de Caso em {@code RASCUNHO} vinculado à indicação.
-     */
     @Transactional
     public IndicacaoResponseDTO aprovar(UUID id, AprovacaoIndicacaoRequestDTO dto, UUID decisorId) {
         validarUsuarioResponsavel(decisorId);
@@ -133,10 +133,16 @@ public class IndicacaoService {
         Indicacao indicacao = buscarEntidadeDetalhada(id);
         validarIndicacaoPendente(indicacao, "aprovar");
 
+        Aluno aluno = indicacao.getAluno();
+        if (aluno.getStatus() != null && aluno.getStatus().isEncerrado() || !Boolean.TRUE.equals(aluno.getAtivo())) {
+            throw new RegraDeNegocioException(
+                    "Não é possível aprovar indicação de um estudante que se encontra inativo ou evadido."
+            );
+        }
+
         LocalDateTime agora = LocalDateTime.now(clock);
         String justificativaOpcional = dto != null ? normalizarOpcional(dto.justificativaDecisao()) : null;
 
-        Aluno aluno = indicacao.getAluno();
         aluno.setStatus(StatusAluno.ATIVO);
         aluno.setAtivo(Boolean.TRUE);
         aluno.setAtualizadoPor(decisorId);
@@ -161,10 +167,6 @@ public class IndicacaoService {
         return mapper.toResponse(salva);
     }
 
-    /**
-     * Rejeita uma indicação pendente exigindo justificativa documentada (TA10.3).
-     * Restaura o status anterior do estudante caso não existam outras indicações pendentes.
-     */
     @Transactional
     public IndicacaoResponseDTO rejeitar(UUID id, RejeicaoIndicacaoRequestDTO dto, UUID decisorId) {
         validarUsuarioResponsavel(decisorId);
@@ -203,7 +205,11 @@ public class IndicacaoService {
 
     @Transactional(readOnly = true)
     public IndicacaoResponseDTO buscarPorId(UUID id) {
-        return mapper.toResponse(buscarEntidadeDetalhada(id));
+        Indicacao indicacao = buscarEntidadeDetalhada(id);
+        if (indicacao.getAluno() != null) {
+            validarAcessoAoEstudanteOuAutoria(indicacao);
+        }
+        return mapper.toResponse(indicacao);
     }
 
     @Transactional(readOnly = true)
@@ -219,10 +225,20 @@ public class IndicacaoService {
         if (!alunoRepository.existsById(alunoId)) {
             throw new NaoEncontradoException("Estudante não encontrado com o ID fornecido.");
         }
+        if (acessoEstudanteService != null) {
+            acessoEstudanteService.validarAcessoAoEstudante(alunoId);
+        }
         return indicacaoRepository.findByAlunoIdOrderByCriadoEmDesc(alunoId)
                 .stream()
                 .map(mapper::toResponse)
                 .toList();
+    }
+
+    private void validarAcessoAoEstudanteOuAutoria(Indicacao indicacao) {
+        if (acessoEstudanteService == null || indicacao.getAluno() == null) {
+            return;
+        }
+        acessoEstudanteService.validarAcessoAoEstudante(indicacao.getAluno().getId());
     }
 
     private Indicacao buscarEntidadeDetalhada(UUID id) {
@@ -266,7 +282,7 @@ public class IndicacaoService {
         String linkReferencia = "/api/indicacoes/" + indicacao.getId();
 
         for (String perfil : PERFIS_NOTIFICADOS_CLAI) {
-            notificacaoService.criarNotificacao(perfil, titulo, mensagem, linkReferencia);
+            notificacaoService.criarNotificacaoParaEstudante(perfil, aluno.getId(), titulo, mensagem, linkReferencia);
         }
     }
 

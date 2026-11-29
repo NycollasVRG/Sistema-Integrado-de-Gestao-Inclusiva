@@ -12,11 +12,11 @@ import com.br.CLAI.domain.Pea;
 import com.br.CLAI.domain.Pei;
 import com.br.CLAI.domain.PlanoAcao;
 import com.br.CLAI.domain.Rai;
+import com.br.CLAI.domain.Usuario;
 import com.br.CLAI.domain.enums.EscopoDossie;
 import com.br.CLAI.domain.enums.StatusEstudoCaso;
 import com.br.CLAI.domain.enums.TipoAtendimento;
 import com.br.CLAI.domain.enums.TipoClassificacaoAnexo;
-import com.br.CLAI.domain.enums.TipoRelatorio;
 import com.br.CLAI.domain.enums.TipoReuniao;
 import com.br.CLAI.dto.response.AnexoEstudanteResponseDTO;
 import com.br.CLAI.dto.response.AtaReuniaoResponseDTO;
@@ -67,12 +67,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Serviço de compilação e exportação do Dossiê Jurídico do estudante (US 06 / TA6.2 / TA6.4).
- * Consolida prontuário, documentos pedagógicos, atas de reunião, convocações, notificações/e-mails,
- * anexos e trilha de auditoria imutável ({@code sigi.audit_log}), aplicando automaticamente a omissão
- * de dados clínicos e registros de nível {@code SUPER_RESTRICAO} quando {@code escopo == EXTERNO}.
- */
 @Service
 public class DossieService {
 
@@ -98,8 +92,8 @@ public class DossieService {
     private final AtendimentoMapper atendimentoMapper;
     private final RbacGuard rbacGuard;
     private final Clock clock;
+    private final AcessoEstudanteService acessoEstudanteService;
 
-    @Autowired
     public DossieService(
             AlunoRepository alunoRepository,
             EstudoDeCasoRepository estudoDeCasoRepository,
@@ -122,6 +116,37 @@ public class DossieService {
             RbacGuard rbacGuard,
             Clock clock
     ) {
+        this(alunoRepository, estudoDeCasoRepository, planoAcaoRepository, peiRepository, peaRepository,
+                atendimentoRepository, raiRepository, ataReuniaoRepository, anexoEstudanteRepository,
+                indicacaoRepository, notificacaoRepository, auditLogRepository, auditoriaService,
+                estudoDeCasoMapper, planoAcaoMapper, peiMapper, peaMapper, atendimentoMapper,
+                rbacGuard, clock, null);
+    }
+
+    @Autowired
+    public DossieService(
+            AlunoRepository alunoRepository,
+            EstudoDeCasoRepository estudoDeCasoRepository,
+            PlanoAcaoRepository planoAcaoRepository,
+            PeiRepository peiRepository,
+            PeaRepository peaRepository,
+            AtendimentoRepository atendimentoRepository,
+            RaiRepository raiRepository,
+            AtaReuniaoRepository ataReuniaoRepository,
+            AnexoEstudanteRepository anexoEstudanteRepository,
+            IndicacaoRepository indicacaoRepository,
+            NotificacaoRepository notificacaoRepository,
+            AuditLogRepository auditLogRepository,
+            AuditoriaService auditoriaService,
+            EstudoDeCasoMapper estudoDeCasoMapper,
+            PlanoAcaoMapper planoAcaoMapper,
+            PeiMapper peiMapper,
+            PeaMapper peaMapper,
+            AtendimentoMapper atendimentoMapper,
+            RbacGuard rbacGuard,
+            Clock clock,
+            AcessoEstudanteService acessoEstudanteService
+    ) {
         this.alunoRepository = alunoRepository;
         this.estudoDeCasoRepository = estudoDeCasoRepository;
         this.planoAcaoRepository = planoAcaoRepository;
@@ -142,19 +167,28 @@ public class DossieService {
         this.atendimentoMapper = atendimentoMapper;
         this.rbacGuard = rbacGuard != null ? rbacGuard : new RbacGuard();
         this.clock = clock != null ? clock : Clock.systemDefaultZone();
+        this.acessoEstudanteService = acessoEstudanteService;
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public DossieJuridicoResponseDTO exportarDossie(UUID alunoId, EscopoDossie escopo, UUID usuarioSolicitanteId) {
+        if (acessoEstudanteService != null) {
+            acessoEstudanteService.validarAcessoAoEstudante(alunoId);
+        }
+
         Aluno aluno = alunoRepository.findById(alunoId)
                 .orElseThrow(() -> new NaoEncontradoException("Estudante não encontrado com o ID: " + alunoId));
 
         EscopoDossie escopoEfetivo = escopo != null ? escopo : EscopoDossie.INTERNO;
         boolean externo = escopoEfetivo == EscopoDossie.EXTERNO;
+        Usuario usuarioContexto = rbacGuard.getUsuarioAutenticado().orElse(null);
+        boolean superRestricao = rbacGuard.temSuperRestricao();
+        boolean exporRolesLaudo = !externo && (rbacGuard.isCoordenador() || superRestricao);
+
         LocalDateTime geradoEm = LocalDateTime.now(clock);
         UUID geradoPor = usuarioSolicitanteId != null
                 ? usuarioSolicitanteId
-                : rbacGuard.getUsuarioAutenticado().map(u -> u.getId()).orElse(null);
+                : (usuarioContexto != null ? usuarioContexto.getId() : null);
 
         String protocolo = gerarProtocolo(aluno, escopoEfetivo, geradoEm);
 
@@ -187,22 +221,19 @@ public class DossieService {
             }
         }
 
-        List<Notificacao> notificacoesDoAluno = filtrarNotificacoesDoAluno(
-                listaSegura(notificacaoRepository.findAll()),
-                aluno,
-                entidadeIdsDoAluno
-        );
+        List<Notificacao> notificacoesDoAluno = consultarNotificacoesDoAluno(aluno, atas, peis, indicacoes);
         notificacoesDoAluno.stream()
                 .map(Notificacao::getId)
                 .filter(Objects::nonNull)
                 .forEach(entidadeIdsDoAluno::add);
 
-        // Registra a própria exportação na trilha imutável de auditoria (TA6.1)
+        // Registra a própria exportação na trilha imutável de auditoria (TA6.1) via transação isolada REQUIRES_NEW
         if (auditoriaService != null) {
             auditoriaService.registrar(
                     geradoPor,
                     "EXPORTACAO_DOSSIE",
                     "DOSSIE_JURIDICO",
+                    alunoId,
                     alunoId,
                     "/api/alunos/" + alunoId + "/dossie/exportar",
                     "GET",
@@ -214,17 +245,17 @@ public class DossieService {
                 auditLogRepository.buscarRelacionadosAoEstudante(entidadeIdsDoAluno, alunoId.toString())
         );
 
-        // TA6.4: filtragem automática de anexos e dados clínicos SUPER_RESTRICAO quando escopo == EXTERNO
         List<AnexoEstudanteResponseDTO> anexosDto = anexos.stream()
-                .filter(anexo -> !externo || !isAnexoSuperRestritoOuClinico(anexo))
-                .map(anexo -> AnexoEstudanteResponseDTO.fromEntity(anexo, !externo))
+                .filter(anexo -> podeIncluirAnexoNoDossie(anexo, externo, superRestricao, usuarioContexto))
+                .map(anexo -> AnexoEstudanteResponseDTO.fromEntity(anexo, exporRolesLaudo))
                 .toList();
 
         List<AnexoEstudanteResponseDTO> laudosMedicosDto = externo
                 ? null
                 : anexos.stream()
                         .filter(this::isAnexoSuperRestritoOuClinico)
-                        .map(anexo -> AnexoEstudanteResponseDTO.fromEntity(anexo, true))
+                        .filter(anexo -> podeIncluirAnexoNoDossie(anexo, false, superRestricao, usuarioContexto))
+                        .map(anexo -> AnexoEstudanteResponseDTO.fromEntity(anexo, exporRolesLaudo))
                         .toList();
 
         List<EstudoDeCasoResponseDTO> estudosDto = estudos.stream()
@@ -264,7 +295,7 @@ public class DossieService {
         List<ConvocacaoDossieDTO> convocacoesDto = compilarConvocacoes(atas, notificacoesDoAluno);
 
         List<AuditLogResponseDTO> logsDto = logsBrutos.stream()
-                .filter(log -> !externo || !isLogSuperRestricao(log, anexosSensiveisIds))
+                .filter(log -> (!externo && superRestricao) || !isLogSuperRestricao(log, anexosSensiveisIds))
                 .map(AuditLogResponseDTO::fromEntity)
                 .toList();
 
@@ -302,6 +333,62 @@ public class DossieService {
                 laudosMedicosDto,
                 logsDto
         );
+    }
+
+    private boolean podeIncluirAnexoNoDossie(
+            AnexoEstudante anexo,
+            boolean externo,
+            boolean superRestricao,
+            Usuario usuario
+    ) {
+        if (!isAnexoSuperRestritoOuClinico(anexo)) {
+            return true;
+        }
+        if (externo) {
+            return false;
+        }
+        if (superRestricao) {
+            return true;
+        }
+        if (usuario != null && Boolean.TRUE.equals(usuario.getAcessoAtivo()) && usuario.getRole() != null
+                && anexo.getClassificacao() == TipoClassificacaoAnexo.LAUDO_MEDICO) {
+            return anexo.isRolePermitidaParaLaudo(usuario.getRole());
+        }
+        return false;
+    }
+
+    private List<Notificacao> consultarNotificacoesDoAluno(
+            Aluno aluno,
+            List<AtaReuniao> atas,
+            List<Pei> peis,
+            List<Indicacao> indicacoes
+    ) {
+        Set<String> linksReferencia = new LinkedHashSet<>();
+        linksReferencia.add(("/api/peis/aluno/" + aluno.getId()).toLowerCase(Locale.ROOT));
+        linksReferencia.add(("/api/alunos/" + aluno.getId()).toLowerCase(Locale.ROOT));
+        for (AtaReuniao ata : atas) {
+            if (ata.getId() != null) {
+                linksReferencia.add(("/api/atas/" + ata.getId()).toLowerCase(Locale.ROOT));
+            }
+        }
+        for (Pei pei : peis) {
+            if (pei.getId() != null) {
+                linksReferencia.add(("/api/peis/" + pei.getId()).toLowerCase(Locale.ROOT));
+            }
+        }
+        for (Indicacao ind : indicacoes) {
+            if (ind.getId() != null) {
+                linksReferencia.add(("/api/indicacoes/" + ind.getId()).toLowerCase(Locale.ROOT));
+            }
+        }
+
+        String matricula = aluno.getMatricula() != null ? aluno.getMatricula().trim() : "";
+        return listaSegura(notificacaoRepository.buscarRelacionadasAoEstudante(
+                aluno.getId(),
+                linksReferencia,
+                aluno.getId().toString(),
+                matricula
+        ));
     }
 
     private ProntuarioResponseDTO construirProntuarioConsolidado(
@@ -362,58 +449,6 @@ public class DossieService {
                 base.atualizadoEm(),
                 base.atualizadoPor()
         );
-    }
-
-    private List<Notificacao> filtrarNotificacoesDoAluno(
-            List<Notificacao> todas,
-            Aluno aluno,
-            Set<UUID> entidadeIdsDoAluno
-    ) {
-        Set<String> idsTexto = new HashSet<>();
-        for (UUID id : entidadeIdsDoAluno) {
-            idsTexto.add(id.toString().toLowerCase(Locale.ROOT));
-        }
-
-        String matriculaLower = aluno.getMatricula() != null && !aluno.getMatricula().isBlank()
-                ? aluno.getMatricula().trim().toLowerCase(Locale.ROOT)
-                : null;
-        String nomeLower = aluno.getNomeCompleto() != null && !aluno.getNomeCompleto().isBlank()
-                ? aluno.getNomeCompleto().trim().toLowerCase(Locale.ROOT)
-                : null;
-
-        return todas.stream()
-                .filter(n -> pertenceAoEstudante(n, idsTexto, matriculaLower, nomeLower))
-                .sorted(Comparator.comparing(
-                        Notificacao::getCriadoEm,
-                        Comparator.nullsLast(Comparator.reverseOrder())))
-                .toList();
-    }
-
-    private boolean pertenceAoEstudante(
-            Notificacao notificacao,
-            Set<String> idsTexto,
-            String matriculaLower,
-            String nomeLower
-    ) {
-        String link = notificacao.getLinkReferencia() != null
-                ? notificacao.getLinkReferencia().toLowerCase(Locale.ROOT)
-                : "";
-        String titulo = notificacao.getTitulo() != null
-                ? notificacao.getTitulo().toLowerCase(Locale.ROOT)
-                : "";
-        String mensagem = notificacao.getMensagem() != null
-                ? notificacao.getMensagem().toLowerCase(Locale.ROOT)
-                : "";
-
-        for (String idStr : idsTexto) {
-            if (link.contains(idStr) || mensagem.contains(idStr) || titulo.contains(idStr)) {
-                return true;
-            }
-        }
-        if (matriculaLower != null && (mensagem.contains(matriculaLower) || titulo.contains(matriculaLower))) {
-            return true;
-        }
-        return nomeLower != null && (mensagem.contains(nomeLower) || titulo.contains(nomeLower));
     }
 
     private List<ConvocacaoDossieDTO> compilarConvocacoes(
@@ -509,6 +544,7 @@ public class DossieService {
                 n.getId(),
                 n.getPerfilDestinatario(),
                 n.getUsuarioDestinatarioId(),
+                n.getAlunoId(),
                 n.getTitulo(),
                 n.getMensagem(),
                 n.getLinkReferencia(),

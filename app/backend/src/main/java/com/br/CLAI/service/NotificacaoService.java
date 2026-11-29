@@ -1,12 +1,15 @@
 package com.br.CLAI.service;
 
 import com.br.CLAI.domain.Notificacao;
+import com.br.CLAI.domain.Usuario;
 import com.br.CLAI.dto.request.NotificacaoRequestDTO;
 import com.br.CLAI.dto.response.NotificacaoResponseDTO;
 import com.br.CLAI.exception.AcessoNegadoException;
 import com.br.CLAI.exception.NaoEncontradoException;
 import com.br.CLAI.exception.RegraDeNegocioException;
 import com.br.CLAI.repository.NotificacaoRepository;
+import com.br.CLAI.security.RbacGuard;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,15 +19,23 @@ import java.util.UUID;
 
 /**
  * Infraestrutura de notificações reutilizável pelas US 01, US 03, US 08 e US 10.
- * Suporta endereçamento por perfil (role) ou individualmente por usuário (TA8.3).
+ * Suporta endereçamento por perfil (role) ou individualmente por usuário (TA8.3),
+ * além de vínculo direto ao estudante ({@code alunoId}) para rastreamento e Dossiê Jurídico.
  */
 @Service
 public class NotificacaoService {
 
     private final NotificacaoRepository notificacaoRepository;
+    private final RbacGuard rbacGuard;
 
     public NotificacaoService(NotificacaoRepository notificacaoRepository) {
+        this(notificacaoRepository, new RbacGuard());
+    }
+
+    @Autowired
+    public NotificacaoService(NotificacaoRepository notificacaoRepository, RbacGuard rbacGuard) {
         this.notificacaoRepository = notificacaoRepository;
+        this.rbacGuard = rbacGuard != null ? rbacGuard : new RbacGuard();
     }
 
     @Transactional
@@ -32,8 +43,10 @@ public class NotificacaoService {
         if (requestDTO == null) {
             throw new RegraDeNegocioException("Os dados da notificação são obrigatórios.");
         }
-        return criarNotificacao(
+        return criarNotificacaoInterna(
                 requestDTO.getPerfilDestinatario(),
+                null,
+                requestDTO.getAlunoId(),
                 requestDTO.getTitulo(),
                 requestDTO.getMensagem(),
                 requestDTO.getLinkReferencia()
@@ -43,13 +56,18 @@ public class NotificacaoService {
     @Transactional
     public NotificacaoResponseDTO criarNotificacao(String perfilDestinatario, String titulo,
                                                    String mensagem, String linkReferencia) {
-        return criarNotificacaoInterna(perfilDestinatario, null, titulo, mensagem, linkReferencia);
+        return criarNotificacaoInterna(perfilDestinatario, null, null, titulo, mensagem, linkReferencia);
     }
 
-    /**
-     * Cria uma notificação direcionada exclusivamente a um usuário específico (ex.: lembrete de
-     * compromisso de ata - TA8.3), sem vazá-la nas consultas genéricas por perfil.
-     */
+    @Transactional
+    public NotificacaoResponseDTO criarNotificacaoParaEstudante(String perfilDestinatario,
+                                                                UUID alunoId,
+                                                                String titulo,
+                                                                String mensagem,
+                                                                String linkReferencia) {
+        return criarNotificacaoInterna(perfilDestinatario, null, alunoId, titulo, mensagem, linkReferencia);
+    }
+
     @Transactional
     public NotificacaoResponseDTO criarNotificacaoParaUsuario(UUID usuarioDestinatarioId,
                                                               String perfilDestinatario,
@@ -59,12 +77,21 @@ public class NotificacaoService {
         if (usuarioDestinatarioId == null) {
             throw new RegraDeNegocioException("O identificador do usuário destinatário é obrigatório.");
         }
-        return criarNotificacaoInterna(perfilDestinatario, usuarioDestinatarioId, titulo, mensagem, linkReferencia);
+        return criarNotificacaoInterna(perfilDestinatario, usuarioDestinatarioId, null, titulo, mensagem, linkReferencia);
     }
 
     @Transactional(readOnly = true)
     public List<NotificacaoResponseDTO> buscarPorPerfil(String perfil, Boolean apenasNaoLidas) {
         String perfilNormalizado = validarPerfil(perfil);
+        Usuario usuario = rbacGuard.getUsuarioAutenticado().orElse(null);
+        if (usuario != null && usuario.getRole() != null
+                && !usuario.getRole().name().equalsIgnoreCase(perfilNormalizado)
+                && !rbacGuard.temSuperRestricao()) {
+            throw new AcessoNegadoException(
+                    "Acesso negado: você não possui permissão para consultar notificações destinadas ao perfil " + perfilNormalizado + "."
+            );
+        }
+
         List<Notificacao> notificacoes = Boolean.TRUE.equals(apenasNaoLidas)
                 ? notificacaoRepository.findByPerfilDestinatarioAndLidaFalseOrderByCriadoEmDesc(perfilNormalizado)
                 : notificacaoRepository.findByPerfilDestinatarioOrderByCriadoEmDesc(perfilNormalizado);
@@ -102,12 +129,20 @@ public class NotificacaoService {
                 && (usuarioAutenticadoId == null || !notificacao.getUsuarioDestinatarioId().equals(usuarioAutenticadoId))) {
             throw new AcessoNegadoException("Você não tem permissão para alterar uma notificação pessoal de outro usuário.");
         }
+        Usuario usuarioContexto = rbacGuard.getUsuarioAutenticado().orElse(null);
+        if (notificacao.getUsuarioDestinatarioId() == null && usuarioContexto != null && usuarioContexto.getRole() != null) {
+            boolean proprioPerfil = usuarioContexto.getRole().name().equalsIgnoreCase(notificacao.getPerfilDestinatario());
+            if (!proprioPerfil && !rbacGuard.temSuperRestricao()) {
+                throw new AcessoNegadoException("Você não tem permissão para marcar como lida uma notificação de outro perfil.");
+            }
+        }
         notificacao.setLida(true);
         return convertToResponseDTO(notificacaoRepository.save(notificacao));
     }
 
     private NotificacaoResponseDTO criarNotificacaoInterna(String perfilDestinatario,
                                                            UUID usuarioDestinatarioId,
+                                                           UUID alunoId,
                                                            String titulo,
                                                            String mensagem,
                                                            String linkReferencia) {
@@ -123,7 +158,7 @@ public class NotificacaoService {
         }
 
         Notificacao notificacao = new Notificacao(
-                perfil, usuarioDestinatarioId, tituloValidado, mensagemValidada, linkReferencia);
+                perfil, usuarioDestinatarioId, alunoId, tituloValidado, mensagemValidada, linkReferencia);
         return convertToResponseDTO(notificacaoRepository.save(notificacao));
     }
 
@@ -150,6 +185,7 @@ public class NotificacaoService {
                 entity.getId(),
                 entity.getPerfilDestinatario(),
                 entity.getUsuarioDestinatarioId(),
+                entity.getAlunoId(),
                 entity.getTitulo(),
                 entity.getMensagem(),
                 entity.getLinkReferencia(),

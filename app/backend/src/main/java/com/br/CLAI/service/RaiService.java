@@ -243,8 +243,9 @@ public class RaiService {
     }
 
     private void notificarRegressao(Rai raiSalvo, Aluno aluno) {
-        notificacaoService.criarNotificacao(
+        notificacaoService.criarNotificacaoParaEstudante(
                 PERFIL_NOTIFICADO,
+                raiSalvo.getAlunoId(),
                 "Revisão de PEI necessária — indicativo de regressão no "
                         + raiSalvo.getTipoRelatorio().name(),
                 construirMensagemNotificacao(raiSalvo, aluno),
@@ -322,25 +323,11 @@ public class RaiService {
     }
 
     public static String serializarOpcoes(List<String> opcoes) {
-        if (opcoes == null || opcoes.isEmpty()) {
-            return null;
-        }
-        List<String> limpas = opcoes.stream()
-                .filter(s -> s != null && !s.isBlank())
-                .map(String::trim)
-                .distinct()
-                .toList();
-        return limpas.isEmpty() ? null : String.join(SEPARADOR_OPCOES, limpas);
+        return com.br.CLAI.util.ListaTextoConverterUtils.serializar(opcoes);
     }
 
     public static List<String> desserializarOpcoes(String valor) {
-        if (valor == null || valor.isBlank()) {
-            return List.of();
-        }
-        return Arrays.stream(valor.split("\\|\\|"))
-                .map(String::trim)
-                .filter(s -> !s.isBlank())
-                .toList();
+        return com.br.CLAI.util.ListaTextoConverterUtils.desserializar(valor);
     }
 
     public static RaiResponseDTO converterParaResponse(Rai entity, Aluno aluno) {

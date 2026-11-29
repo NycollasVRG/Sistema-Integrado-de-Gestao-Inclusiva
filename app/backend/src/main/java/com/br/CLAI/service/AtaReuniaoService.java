@@ -17,16 +17,20 @@ import com.br.CLAI.dto.request.TermoAditivoRequestDTO;
 import com.br.CLAI.dto.response.AtaCompromissoResponseDTO;
 import com.br.CLAI.dto.response.AtaReuniaoResponseDTO;
 import com.br.CLAI.dto.response.TermoAditivoResponseDTO;
+import com.br.CLAI.exception.ArmazenamentoException;
 import com.br.CLAI.exception.AtaFinalizadaException;
 import com.br.CLAI.exception.NaoEncontradoException;
 import com.br.CLAI.exception.RegraDeNegocioException;
 import com.br.CLAI.repository.AlunoRepository;
 import com.br.CLAI.repository.AtaReuniaoRepository;
 import com.br.CLAI.repository.UsuarioRepository;
+import com.br.CLAI.util.ArquivoUploadUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -38,8 +42,7 @@ import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.Locale;
-import java.util.Set;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -51,13 +54,6 @@ public class AtaReuniaoService {
             byte[] conteudo
     ) {
     }
-
-    private static final Set<String> CONTENT_TYPES_PERMITIDOS = Set.of(
-            "application/pdf",
-            "image/png",
-            "image/jpeg",
-            "image/jpg"
-    );
 
     private static final String MSG_ATA_NAO_ENCONTRADA = "Ata de reunião não encontrada com o ID fornecido.";
 
@@ -96,6 +92,7 @@ public class AtaReuniaoService {
     @Transactional
     public AtaReuniaoResponseDTO criar(AtaReuniaoRequestDTO dto, UUID usuarioId) {
         validarUsuarioAutenticado(usuarioId);
+        validarAcessoAoEstudante(dto.alunoId());
 
         Aluno aluno = alunoRepository.findById(dto.alunoId())
                 .orElseThrow(() -> new NaoEncontradoException("Estudante não encontrado."));
@@ -137,13 +134,17 @@ public class AtaReuniaoService {
     /**
      * Atualiza uma ata em RASCUNHO. Caso a ata já esteja FINALIZADA, lança {@link AtaFinalizadaException}
      * (HTTP 409 RFC 9457), exigindo emissão de Termo Aditivo (TA8.4).
+     * Se o hash normativo do conteúdo mudar, invalida assinaturas anteriores obsoletas para permitir nova coleta.
      */
     @Transactional
     public AtaReuniaoResponseDTO atualizar(UUID id, AtaReuniaoUpdateDTO dto, UUID usuarioId) {
         validarUsuarioAutenticado(usuarioId);
 
         AtaReuniao ata = buscarEntidadePorId(id);
+        validarAcessoDaAta(ata);
         exigirAtaEmRascunho(ata);
+
+        String hashAntes = calcularHashConteudo(ata);
 
         ata.setTipoReuniao(dto.tipoReuniao());
         ata.setDataReuniao(dto.dataReuniao());
@@ -154,6 +155,11 @@ public class AtaReuniaoService {
 
         ata.getCompromissos().clear();
         adicionarCompromissos(ata, dto.compromissos(), usuarioId);
+
+        String hashDepois = calcularHashConteudo(ata);
+        if (!Objects.equals(hashAntes, hashDepois) && ata.getAssinaturas() != null && !ata.getAssinaturas().isEmpty()) {
+            ata.getAssinaturas().clear();
+        }
 
         AtaReuniao salva = ataReuniaoRepository.save(ata);
         return AtaReuniaoResponseDTO.fromEntity(salva);
@@ -172,21 +178,24 @@ public class AtaReuniaoService {
         }
 
         AtaReuniao ata = buscarEntidadePorId(id);
+        validarAcessoDaAta(ata);
         exigirAtaEmRascunho(ata);
 
-        String contentType = resolverEValidarContentType(arquivo);
         byte[] bytesOriginais;
         try {
             bytesOriginais = arquivo.getBytes();
         } catch (IOException ex) {
-            throw new RegraDeNegocioException("Falha ao ler os bytes do documento assinado enviado.");
+            throw new ArmazenamentoException("Falha de I/O ao ler os bytes do documento assinado enviado.", ex);
         }
 
-        String nomeOriginal = sanitizarNomeArquivo(arquivo.getOriginalFilename());
+        String nomeOriginal = ArquivoUploadUtils.sanitizarNomeArquivo(arquivo.getOriginalFilename(), "ata_assinada.pdf");
+        String contentType = ArquivoUploadUtils.validarEResolverContentTypeSeguro(arquivo, bytesOriginais);
+        String caminhoAnterior = ata.getDocumentoCaminho();
         String caminhoRelativo = "atas/" + ata.getAluno().getId() + "/" + UUID.randomUUID() + "_" + nomeOriginal + ".enc";
 
         CryptoStorageService.EncryptedPayload payloadCifrado = cryptoStorageService.encrypt(bytesOriginais);
         String caminhoSalvo = cryptoStorageService.salvarNoVolume(caminhoRelativo, payloadCifrado.ciphertext());
+        registrarSincronizacaoArmazenamento(caminhoSalvo, caminhoAnterior);
 
         ata.setDocumentoNomeOriginal(nomeOriginal);
         ata.setDocumentoContentType(contentType);
@@ -217,6 +226,28 @@ public class AtaReuniaoService {
         );
     }
 
+    private void registrarSincronizacaoArmazenamento(String novoCaminho, String caminhoAnterior) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    if (caminhoAnterior != null && !caminhoAnterior.equals(novoCaminho)) {
+                        cryptoStorageService.excluirSilenciosamente(caminhoAnterior);
+                    }
+                }
+
+                @Override
+                public void afterCompletion(int status) {
+                    if (status == STATUS_ROLLED_BACK && novoCaminho != null) {
+                        cryptoStorageService.excluirSilenciosamente(novoCaminho);
+                    }
+                }
+            });
+        } else if (caminhoAnterior != null && !caminhoAnterior.equals(novoCaminho)) {
+            cryptoStorageService.excluirSilenciosamente(caminhoAnterior);
+        }
+    }
+
     private void validarAcessoAoEstudante(UUID alunoId) {
         if (acessoEstudanteService != null) {
             acessoEstudanteService.validarAcessoAoEstudante(alunoId);
@@ -245,9 +276,14 @@ public class AtaReuniaoService {
         }
 
         AtaReuniao ata = buscarEntidadePorId(id);
+        validarAcessoDaAta(ata);
         exigirAtaEmRascunho(ata);
 
         String hashAtual = calcularHashConteudo(ata);
+        if (ata.getAssinaturas() != null) {
+            ata.getAssinaturas().removeIf(a -> !hashAtual.equals(a.getHashConteudo()));
+        }
+
         LocalDateTime agora = LocalDateTime.now(clock);
         String ipSanitizado = sanitizarIp(ipOrigem);
 
@@ -260,6 +296,10 @@ public class AtaReuniaoService {
                 if (!Boolean.TRUE.equals(usuarioParticipante.getAcessoAtivo())) {
                     throw new RegraDeNegocioException(
                             "O usuário participante '" + usuarioParticipante.getNome() + "' encontra-se desativado.");
+                }
+                final UUID uid = item.usuarioId();
+                if (ata.getAssinaturas() != null) {
+                    ata.getAssinaturas().removeIf(a -> a.getUsuario() != null && uid.equals(a.getUsuario().getId()));
                 }
             }
 
@@ -284,14 +324,13 @@ public class AtaReuniaoService {
 
     /**
      * Finaliza a ata, tornando-a imutável (TA8.1 / TA8.4).
-     * Exige ao menos um documento assinado anexado ou ao menos uma assinatura digital consistente
-     * com o conteúdo atual da ata.
      */
     @Transactional
     public AtaReuniaoResponseDTO finalizar(UUID id, UUID usuarioId) {
         validarUsuarioAutenticado(usuarioId);
 
         AtaReuniao ata = buscarEntidadePorId(id);
+        validarAcessoDaAta(ata);
         if (ata.isFinalizada()) {
             throw new AtaFinalizadaException(ata.getId(), "Esta ata já se encontra finalizada.");
         }
@@ -338,6 +377,7 @@ public class AtaReuniaoService {
         }
 
         AtaReuniao ata = buscarEntidadePorId(id);
+        validarAcessoDaAta(ata);
         if (!ata.isFinalizada()) {
             throw new RegraDeNegocioException(
                     "Termos aditivos só podem ser emitidos para atas FINALIZADAS. "
@@ -359,6 +399,7 @@ public class AtaReuniaoService {
     @Transactional(readOnly = true)
     public List<TermoAditivoResponseDTO> listarTermosAditivos(UUID id) {
         AtaReuniao ata = buscarEntidadePorId(id);
+        validarAcessoDaAta(ata);
         return ata.getTermosAditivos().stream()
                 .sorted(Comparator.comparing(
                         AtaTermoAditivo::getCriadoEm,
@@ -367,15 +408,12 @@ public class AtaReuniaoService {
                 .toList();
     }
 
-    /**
-     * Marca um compromisso acordado em ata como CONCLUIDO (permitido inclusive em atas FINALIZADAS,
-     * pois representa o acompanhamento da execução sem alterar o conteúdo da ata).
-     */
     @Transactional
     public AtaCompromissoResponseDTO concluirCompromisso(UUID ataId, UUID compromissoId, UUID usuarioId) {
         validarUsuarioAutenticado(usuarioId);
 
         AtaReuniao ata = buscarEntidadePorId(ataId);
+        validarAcessoDaAta(ata);
         AtaCompromisso compromisso = ata.getCompromissos().stream()
                 .filter(c -> compromissoId.equals(c.getId()))
                 .findFirst()
@@ -389,10 +427,6 @@ public class AtaReuniaoService {
         return AtaCompromissoResponseDTO.fromEntity(compromisso);
     }
 
-    /**
-     * Calcula hash SHA-256 determinístico do conteúdo normativo da ata (pauta, deliberações,
-     * tipo, data, local e compromissos) para garantir integridade das assinaturas digitais.
-     */
     public String calcularHashConteudo(AtaReuniao ata) {
         StringBuilder sb = new StringBuilder();
         sb.append("tipo=").append(ata.getTipoReuniao() != null ? ata.getTipoReuniao().name() : "").append('\n');
@@ -456,36 +490,6 @@ public class AtaReuniaoService {
             compromisso.setAtualizadoPor(usuarioId);
             ata.adicionarCompromisso(compromisso);
         }
-    }
-
-    private String resolverEValidarContentType(MultipartFile arquivo) {
-        String contentType = arquivo.getContentType();
-        if (contentType != null && !contentType.isBlank()) {
-            String normalizado = contentType.trim().toLowerCase(Locale.ROOT);
-            int pontoVirgula = normalizado.indexOf(';');
-            if (pontoVirgula >= 0) {
-                normalizado = normalizado.substring(0, pontoVirgula).trim();
-            }
-            if (CONTENT_TYPES_PERMITIDOS.contains(normalizado)) {
-                return "image/jpg".equals(normalizado) ? "image/jpeg" : normalizado;
-            }
-        }
-        throw new RegraDeNegocioException(
-                "Tipo de arquivo não permitido para documento assinado da ata. Envie um arquivo PDF, PNG ou JPEG."
-        );
-    }
-
-    private String sanitizarNomeArquivo(String nomeBruto) {
-        if (nomeBruto == null || nomeBruto.isBlank()) {
-            return "ata_assinada.pdf";
-        }
-        String apenasNome = nomeBruto.replace('\\', '/');
-        int ultimaBarra = apenasNome.lastIndexOf('/');
-        if (ultimaBarra >= 0) {
-            apenasNome = apenasNome.substring(ultimaBarra + 1);
-        }
-        String limpo = apenasNome.replaceAll("[^a-zA-Z0-9._-]", "_");
-        return limpo.isBlank() ? "ata_assinada.pdf" : limpo;
     }
 
     private String sanitizarIp(String ipOrigem) {
