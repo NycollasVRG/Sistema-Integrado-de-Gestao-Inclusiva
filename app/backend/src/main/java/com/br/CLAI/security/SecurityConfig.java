@@ -70,6 +70,11 @@ public class SecurityConfig {
         if (jwtSecret == null || jwtSecret.isBlank()) {
             throw new IllegalArgumentException("O segredo JWT (JWT_SECRET) não pode ser nulo ou vazio.");
         }
+        if (jwtSecret.getBytes(StandardCharsets.UTF_8).length < 32) {
+            throw new IllegalArgumentException(
+                    "O segredo JWT (JWT_SECRET) deve possuir no mínimo 32 bytes (256 bits) para o algoritmo HS256."
+            );
+        }
         this.jwtSecret = jwtSecret;
         this.allowedOrigins = (allowedOrigins == null || allowedOrigins.isEmpty())
                 ? List.of("http://localhost:5173")
@@ -87,6 +92,7 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             JwtDecoder jwtDecoder,
+            JwtAuthenticationConverter jwtAuthenticationConverter,
             @Autowired(required = false) AuditoriaFilter auditoriaFilter
     ) throws Exception {
         http
@@ -111,7 +117,7 @@ public class SecurityConfig {
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt
                                 .decoder(jwtDecoder)
-                                .jwtAuthenticationConverter(jwtAuthenticationConverter())
+                                .jwtAuthenticationConverter(jwtAuthenticationConverter)
                         )
                         .authenticationEntryPoint(authenticationEntryPoint())
                         .accessDeniedHandler(accessDeniedHandler())
@@ -133,7 +139,8 @@ public class SecurityConfig {
     }
 
     @Bean
-    public JwtDecoder jwtDecoder(@Autowired(required = false) UsuarioRepository usuarioRepository) {
+    public JwtDecoder jwtDecoder(UsuarioRepository usuarioRepository) {
+        java.util.Objects.requireNonNull(usuarioRepository, "UsuarioRepository é obrigatório para validação de sessão JWT.");
         SecretKeySpec secretKey = getSecretKeySpec();
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(secretKey)
                 .macAlgorithm(MacAlgorithm.HS256)
@@ -141,10 +148,6 @@ public class SecurityConfig {
 
         OAuth2TokenValidator<Jwt> defaultValidator = JwtValidators.createDefault();
         OAuth2TokenValidator<Jwt> sessionValidator = jwt -> {
-            if (usuarioRepository == null) {
-                return OAuth2TokenValidatorResult.success();
-            }
-
             String email = jwt.getSubject();
             if (email == null || email.isBlank()) {
                 return OAuth2TokenValidatorResult.failure(
@@ -195,12 +198,25 @@ public class SecurityConfig {
         return converter;
     }
 
-    @Bean
     public JwtAuthenticationConverter jwtAuthenticationConverter() {
+        return jwtAuthenticationConverter(null);
+    }
+
+    @Bean
+    public JwtAuthenticationConverter jwtAuthenticationConverter(
+            @Autowired(required = false) UsuarioRepository usuarioRepository
+    ) {
         JwtGrantedAuthoritiesConverter roleAuthoritiesConverter = jwtGrantedAuthoritiesConverter();
         JwtAuthenticationConverter authenticationConverter = new JwtAuthenticationConverter();
 
         authenticationConverter.setJwtGrantedAuthoritiesConverter(jwt -> {
+            if (usuarioRepository != null && jwt.getSubject() != null && !jwt.getSubject().isBlank()) {
+                Optional<Usuario> usuarioAtual = usuarioRepository.findByEmail(jwt.getSubject());
+                if (usuarioAtual.isPresent()) {
+                    return new ArrayList<>(usuarioAtual.get().getAuthorities());
+                }
+            }
+
             Collection<GrantedAuthority> roleAuthorities = roleAuthoritiesConverter.convert(jwt);
             List<GrantedAuthority> authorities = new ArrayList<>();
             if (roleAuthorities != null) {
