@@ -423,7 +423,8 @@ Upload e download seguro de documentos pedagógicos e laudos médicos com cifrag
 * **Tratamento Visual RBAC e Sigilo LGPD (`SecaoProntuarioRbac`):** Interface adaptativa que oculta seções confidenciais (laudos clínicos, pareceres diagnósticos e histórico socioemocional) quando visualizada por professores ou perfis de acesso funcional.
 * **Formulários Especializados:** Formulário de Estudo de Caso (`/estudo-de-caso`) com seleção dinâmica de tags/indicadores, formulário de PEI (`/pei`) e formulário de PEA (`/pea`) com suporte a múltiplos planos por disciplina.
 * **Header Institucional Oficial:** Identidade visual do IFPB, indicação de campus (CLAI Cajazeiras/Sousa) e acessibilidade integrada com o componente flutuante **VLibras**.
-* **Notificações Flutuantes (Toast Alert):** Feedback em tempo real com suporte a mensagens de erro padronizadas pelo protocolo **RFC 9457**.
+* **Permissões de Anexos do PEI:** a tela do PEI (/pei) permite à Coordenação da CLAI definir os perfis com acesso aos anexos via PUT /api/peis/{id}/permissoes-anexos. Atas e PEA evitam chamadas que resultariam em 403 global para perfis sem acesso.
+* **Notificações Flutuantes (Toast Alert):** Feedback em tempo real com suporte a mensagens de erro padronizadas pelo protocolo **RFC 9457** (inclui tratamento de 413, 429 e erros de validação por campo).`r`n* **Documentação OpenAPI:** o backend expõe a especificação e a Swagger UI via springdoc (`/v3/api-docs` e `/swagger-ui.html`). Limite de upload multipart alinhado em 11MB entre backend e nginx; fuso `America/Fortaleza`.
 * **Modo Offline / Fallback Integrado:** Possibilidade de execução da interface em modo de demonstração via `localStorage` sem backend ativo (controlado pela flag `VITE_USE_LOCAL_FALLBACK`).
 
 ---
@@ -437,6 +438,7 @@ Upload e download seguro de documentos pedagógicos e laudos médicos com cifrag
 | `GET` | `/api/rais/{id}` | Detalha um relatório emitido. |
 | `POST` | `/api/notificacoes` | Cria notificação genérica por perfil (reutilizável pelas US 01, US 08 e US 10). |
 | `GET` | `/api/notificacoes?perfil=COORDENADOR&apenasNaoLidas=true` | Lista notificações do perfil, opcionalmente apenas pendentes. |
+| GET | `/api/notificacoes/minhas` | Lista as notificações do perfil do usuário autenticado (usado pela Central de Notificações para todos os perfis). |
 | `PATCH` | `/api/notificacoes/{id}/ler` | Marca uma notificação como lida. |
 
 **Payload de emissão (TA3.3):**
@@ -456,7 +458,7 @@ Upload e download seguro de documentos pedagógicos e laudos médicos com cifrag
 **Fluxo no frontend:**
 
 * O atalho **Emitir RAE** abre o modal pré-carregado com o estudante, o PEI e o acompanhamento em foco. O formulário permite escolher `RAI` ou `RAE`, o bimestre (1 a 4), o indicativo de regressão e a descrição; a emissão é persistida via `POST /api/rais` e a Linha do Tempo é recarregada imediatamente.
-* O cabeçalho exibe a **Central de Notificações** para o perfil `COORDENADOR` (`DropdownNotificacoes`). O sino mostra a quantidade de pendências, permite marcar como lida (individualmente ou em bloco) e, ao clicar em uma notificação de regressão, navega direto para `/estudantes/{alunoId}/pei`.
+* O cabeçalho exibe a **Central de Notificações** para todos os perfis autenticados, consumindo `GET /api/notificacoes/minhas` (`DropdownNotificacoes`). O sino mostra a quantidade de pendências, permite marcar como lida (individualmente ou em bloco) e, ao clicar em uma notificação de regressão, navega direto para `/estudantes/{alunoId}/pei`.
 * Eventos `RAI` e `RAE` na Linha do Tempo possuem ícones e rótulos próprios e abrem um modal de detalhes com os dados do relatório.
 
 ---
