@@ -44,6 +44,7 @@ export const DropdownNotificacoes: React.FC<DropdownNotificacoesProps> = ({
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [processandoId, setProcessandoId] = useState<string | null>(null);
+  const controladorRecargaRef = useRef<AbortController | null>(null);
 
   const carregar = useCallback(
     async (signal?: AbortSignal) => {
@@ -63,6 +64,13 @@ export const DropdownNotificacoes: React.FC<DropdownNotificacoesProps> = ({
     [perfil]
   );
 
+  const recarregarComAbort = useCallback(() => {
+    controladorRecargaRef.current?.abort();
+    const controlador = new AbortController();
+    controladorRecargaRef.current = controlador;
+    void carregar(controlador.signal);
+  }, [carregar]);
+
   useEffect(() => {
     const controlador = new AbortController();
     void carregar(controlador.signal);
@@ -70,7 +78,13 @@ export const DropdownNotificacoes: React.FC<DropdownNotificacoesProps> = ({
   }, [carregar]);
 
   // Recarrega quando um RAI/RAE com indicativo de regressão é emitido no prontuário.
-  useEffect(() => registrarAlteracaoNotificacoes(() => void carregar()), [carregar]);
+  useEffect(() => {
+    const cancelarAssinatura = registrarAlteracaoNotificacoes(recarregarComAbort);
+    return () => {
+      cancelarAssinatura();
+      controladorRecargaRef.current?.abort();
+    };
+  }, [recarregarComAbort]);
 
   useEffect(() => {
     if (!aberto) return;
@@ -132,17 +146,35 @@ export const DropdownNotificacoes: React.FC<DropdownNotificacoesProps> = ({
     setErro(null);
 
     try {
-      await Promise.all(
+      const resultados = await Promise.allSettled(
         pendentes.map((notificacao) =>
           NotificacaoService.marcarComoLida(notificacao.id)
         )
       );
-      setNotificacoes((anteriores) =>
-        anteriores.map((item) => ({ ...item, lida: true }))
-      );
-    } catch (e: unknown) {
-      const prob = toProblem(e);
-      setErro(prob.detail || prob.title || 'Não foi possível marcar todas como lidas.');
+      const idsLidos = new Set<string>();
+      let primeiraFalha: unknown = null;
+      resultados.forEach((res, idx) => {
+        if (res.status === 'fulfilled') {
+          idsLidos.add(pendentes[idx].id);
+        } else if (!primeiraFalha) {
+          primeiraFalha = res.reason;
+        }
+      });
+      if (idsLidos.size > 0) {
+        setNotificacoes((anteriores) =>
+          anteriores.map((item) =>
+            idsLidos.has(item.id) ? { ...item, lida: true } : item
+          )
+        );
+      }
+      if (primeiraFalha) {
+        const prob = toProblem(primeiraFalha);
+        setErro(
+          prob.detail ||
+            prob.title ||
+            'Algumas notificações não puderam ser marcadas como lidas.'
+        );
+      }
     } finally {
       setProcessandoId(null);
     }
@@ -189,7 +221,7 @@ export const DropdownNotificacoes: React.FC<DropdownNotificacoesProps> = ({
             <div className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={() => void carregar()}
+                onClick={recarregarComAbort}
                 disabled={carregando}
                 title="Recarregar notificações"
                 aria-label="Recarregar notificações"

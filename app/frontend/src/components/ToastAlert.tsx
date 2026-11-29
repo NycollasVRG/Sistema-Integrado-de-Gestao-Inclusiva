@@ -17,10 +17,15 @@ export const ToastAlert: React.FC<ToastAlertProps> = ({ toasts, onFechar }) => {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed bottom-5 right-5 z-[70] flex flex-col space-y-3 max-w-md w-full px-4 sm:px-0">
+    <div
+      aria-live="polite"
+      aria-atomic="false"
+      className="fixed bottom-5 right-5 z-[70] flex flex-col space-y-3 max-w-md w-full px-4 sm:px-0"
+    >
       {toasts.map((toast) => (
         <div
           key={toast.id}
+          role={toast.tipo === 'erro' ? 'alert' : 'status'}
           className={`p-4 rounded-xl shadow-lg border flex items-start space-x-3 transition-all duration-300 transform translate-y-0 ${
             toast.tipo === 'sucesso'
               ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
@@ -41,6 +46,7 @@ export const ToastAlert: React.FC<ToastAlertProps> = ({ toasts, onFechar }) => {
           <button
             type="button"
             onClick={() => onFechar(toast.id)}
+            aria-label="Fechar notificação"
             className="text-gray-400 hover:text-gray-600 p-1 rounded-full cursor-pointer"
           >
             <X className="w-4 h-4" />

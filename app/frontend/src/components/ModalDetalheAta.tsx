@@ -68,6 +68,7 @@ export const ModalDetalheAta: React.FC<ModalDetalheAtaProps> = ({
   const [erro, setErro] = useState<string | null>(null);
   const [modo, setModo] = useState<'DETALHE' | 'TERMO'>(modoInicial);
   const [concluindoId, setConcluindoId] = useState<string | null>(null);
+  const [baixandoDocumento, setBaixandoDocumento] = useState(false);
   const [erroAcao, setErroAcao] = useState<string | null>(null);
 
   useEffect(() => {
@@ -108,15 +109,42 @@ export const ModalDetalheAta: React.FC<ModalDetalheAtaProps> = ({
   };
 
   const afterTermo = async (termo: TermoAditivoResponseDTO) => {
-    const atualizada = await AtaService.buscarPorId(ataId);
-    setAta(atualizada);
-    onAtualizada?.(atualizada);
+    let proximaAta: AtaReuniaoResponseDTO | null = null;
+    try {
+      proximaAta = await AtaService.buscarPorId(ataId);
+    } catch {
+      if (ata) {
+        proximaAta = {
+          ...ata,
+          termosAditivos: [...ata.termosAditivos, termo],
+        };
+      }
+    }
+    if (proximaAta) {
+      setAta(proximaAta);
+      onAtualizada?.(proximaAta);
+    }
     onTermoAdicionado?.(termo);
     setModo('DETALHE');
   };
 
+  const baixarDocumento = async () => {
+    if (!ata || baixandoDocumento) return;
+    setErroAcao(null);
+    setBaixandoDocumento(true);
+    try {
+      await AtaService.baixarDocumentoAssinado(ata);
+    } catch (e: unknown) {
+      const prob = isProblem(e) ? e : null;
+      setErroAcao(prob?.detail || prob?.title || 'Não foi possível baixar o documento assinado.');
+    } finally {
+      setBaixandoDocumento(false);
+    }
+  };
+
   const finalizada = ata?.status === 'FINALIZADA';
   const podeEmitirTermo = finalizada && podeGerir;
+  const exibindoTermo = modo === 'TERMO' && podeEmitirTermo;
 
   return (
     <ModalBase
@@ -124,7 +152,7 @@ export const ModalDetalheAta: React.FC<ModalDetalheAtaProps> = ({
       onClose={onClose}
       isLoading={carregando}
       maxWidthClass="max-w-4xl"
-      titulo={modo === 'TERMO' ? 'Emitir Termo Aditivo' : 'Detalhes da Ata de Reunião'}
+      titulo={exibindoTermo ? 'Emitir Termo Aditivo' : 'Detalhes da Ata de Reunião'}
       subtitulo={
         ata
           ? `${ROTULO_TIPO_REUNIAO[ata.tipoReuniao]} • ${ROTULO_STATUS_ATA[ata.status]}`
@@ -132,7 +160,7 @@ export const ModalDetalheAta: React.FC<ModalDetalheAtaProps> = ({
       }
       icone={<ScrollText className="w-5 h-5" />}
       footer={
-        modo === 'TERMO' ? undefined : (
+        exibindoTermo ? undefined : (
           <>
             <button
               type="button"
@@ -182,7 +210,7 @@ export const ModalDetalheAta: React.FC<ModalDetalheAtaProps> = ({
         </div>
       )}
 
-      {modo === 'TERMO' ? (
+      {exibindoTermo ? (
         <ModalTermoAditivo
           ataId={ataId}
           onCancelar={() => setModo('DETALHE')}
@@ -249,10 +277,16 @@ export const ModalDetalheAta: React.FC<ModalDetalheAtaProps> = ({
                   </p>
                   <button
                     type="button"
-                    onClick={() => void AtaService.baixarDocumentoAssinado(ata)}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-ifpb-teal hover:underline cursor-pointer"
+                    onClick={() => void baixarDocumento()}
+                    disabled={baixandoDocumento}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-ifpb-teal hover:underline cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    <Download className="w-3.5 h-3.5" /> Baixar documento
+                    {baixandoDocumento ? (
+                      <RotateCw className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Download className="w-3.5 h-3.5" />
+                    )}
+                    {baixandoDocumento ? 'Baixando...' : 'Baixar documento'}
                   </button>
                 </div>
               ) : (

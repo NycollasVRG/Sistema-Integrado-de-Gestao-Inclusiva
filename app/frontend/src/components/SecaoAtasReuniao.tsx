@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { AlertCircle, ChevronRight, FileText, Plus, ScrollText } from 'lucide-react';
 import type { AtaReuniaoResponseDTO } from '../types/ata';
 import { ROTULO_STATUS_ATA, ROTULO_TIPO_REUNIAO } from '../types/ata';
@@ -32,7 +32,9 @@ export const SecaoAtasReuniao: React.FC<SecaoAtasReuniaoProps> = ({
   onAbrirAta,
   onEmitirTermo,
 }) => {
+  const [mostrarTodas, setMostrarTodas] = useState(false);
   const finalizadas = atas.filter((ata) => ata.status === 'FINALIZADA').length;
+  const atasVisiveis = mostrarTodas ? atas : atas.slice(0, 8);
 
   return (
     <section
@@ -91,8 +93,9 @@ export const SecaoAtasReuniao: React.FC<SecaoAtasReuniaoProps> = ({
       )}
 
       {!loading && !error && atas.length > 0 && (
-        <ul className="divide-y divide-gray-200">
-          {atas.slice(0, 8).map((ata) => {
+        <>
+          <ul className="divide-y divide-gray-200">
+            {atasVisiveis.map((ata) => {
             const finalizada = ata.status === 'FINALIZADA';
             return (
               <li key={ata.id} className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -142,7 +145,19 @@ export const SecaoAtasReuniao: React.FC<SecaoAtasReuniaoProps> = ({
               </li>
             );
           })}
-        </ul>
+          </ul>
+          {atas.length > 8 && (
+            <div className="mt-3 pt-3 border-t border-gray-100 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setMostrarTodas((prev) => !prev)}
+                className="text-xs font-semibold text-ifpb-teal hover:underline cursor-pointer"
+              >
+                {mostrarTodas ? 'Mostrar menos' : `Ver todas as ${atas.length} atas`}
+              </button>
+            </div>
+          )}
+        </>
       )}
     </section>
   );

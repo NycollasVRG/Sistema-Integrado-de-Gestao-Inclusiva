@@ -12,10 +12,10 @@ import { ModalBase } from './ModalBase';
 import { ModalAlunoHeader } from './ModalAlunoHeader';
 import { ProntuarioService } from '../services/prontuarioService';
 import { EstudoDeCasoService } from '../services/estudoDeCasoService';
+import { isProblem } from '../services/apiClient';
 import type {
   EstudoDeCasoResponseDTO,
   IndicadorReutilizavel,
-  ProblemDetailRFC9457,
 } from '../types/estudoDeCaso';
 import type { AlunoModalData } from '../types/prontuarioAcoes';
 
@@ -32,7 +32,13 @@ export interface ModalNovoEstudoProps {
   onError?: (titulo: string, detalhe: string) => void;
 }
 
-export const ModalNovoEstudo: React.FC<ModalNovoEstudoProps> = ({
+export const ModalNovoEstudo: React.FC<ModalNovoEstudoProps> = (props) => {
+  if (!props.isOpen) return null;
+  const chave = `${props.aluno.id}-${props.estudoExistente?.id ?? 'novo'}-${props.estudoExistente?.status ?? 'pendente'}`;
+  return <ModalNovoEstudoConteudo key={chave} {...props} />;
+};
+
+const ModalNovoEstudoConteudo: React.FC<ModalNovoEstudoProps> = ({
   isOpen,
   onClose,
   aluno,
@@ -144,11 +150,11 @@ export const ModalNovoEstudo: React.FC<ModalNovoEstudoProps> = ({
       await onSuccess(resultado, modo);
       onClose();
     } catch (err: unknown) {
-      const prob = err as Partial<ProblemDetailRFC9457>;
+      const prob = isProblem(err) ? err : null;
       if (onError) {
         onError(
-          prob.title || 'Falha ao Salvar Estudo de Caso',
-          prob.detail || 'Não foi possível salvar o Estudo de Caso.'
+          prob?.title || 'Falha ao Salvar Estudo de Caso',
+          prob?.detail || (err instanceof Error ? err.message : 'Não foi possível salvar o Estudo de Caso.')
         );
       }
     } finally {
