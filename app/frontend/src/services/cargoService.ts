@@ -6,6 +6,11 @@ export interface FiltroCargosParams {
   busca?: string;
 }
 
+const JSON_HEADERS = {
+  'Content-Type': 'application/json',
+  Accept: 'application/json',
+};
+
 export const CargoService = {
   async listar(filtros?: FiltroCargosParams, signal?: AbortSignal): Promise<CargoDTO[]> {
     const params = new URLSearchParams();
@@ -28,6 +33,7 @@ export const CargoService = {
   async criar(payload: CargoRequestDTO): Promise<CargoDTO> {
     const res = await apiFetch('/api/cargos', {
       method: 'POST',
+      headers: JSON_HEADERS,
       body: JSON.stringify(payload),
     });
     return (await res.json()) as CargoDTO;
@@ -36,6 +42,7 @@ export const CargoService = {
   async atualizar(id: string, payload: CargoRequestDTO): Promise<CargoDTO> {
     const res = await apiFetch(`/api/cargos/${encodeURIComponent(id)}`, {
       method: 'PUT',
+      headers: JSON_HEADERS,
       body: JSON.stringify(payload),
     });
     return (await res.json()) as CargoDTO;
@@ -44,6 +51,7 @@ export const CargoService = {
   async alterarStatus(id: string, ativo: boolean): Promise<CargoDTO> {
     const res = await apiFetch(`/api/cargos/${encodeURIComponent(id)}/status`, {
       method: 'PATCH',
+      headers: JSON_HEADERS,
       body: JSON.stringify({ ativo }),
     });
     return (await res.json()) as CargoDTO;
