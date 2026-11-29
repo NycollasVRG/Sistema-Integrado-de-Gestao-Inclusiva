@@ -8,8 +8,6 @@ import { obterRotaInicialPorRole } from '../utils/rotasPorCargo';
 import { DropdownNotificacoes } from './DropdownNotificacoes';
 
 interface HeaderIFPBProps {
-  onSearch?: (term: string) => void;
-  searchTerm?: string;
   subTitle?: string;
   menuMobileAberto?: boolean;
   onToggleMenuMobile?: () => void;
