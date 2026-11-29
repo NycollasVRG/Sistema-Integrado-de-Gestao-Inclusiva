@@ -20,7 +20,10 @@ export type { AtaAssinaturasRequestDTO } from '../types/ata';
 export const AtaService = {
   /** GET /api/atas/aluno/{alunoId} */
   async listarPorAluno(alunoId: string, signal?: AbortSignal): Promise<AtaReuniaoResponseDTO[]> {
-    const res = await apiFetch(`/api/atas/aluno/${encodeURIComponent(alunoId)}`, { signal });
+    const res = await apiFetch(`/api/atas/aluno/${encodeURIComponent(alunoId)}`, {
+      signal,
+      ignorarAcessoNegadoGlobal: true,
+    });
     return (await res.json()) as AtaReuniaoResponseDTO[];
   },
 

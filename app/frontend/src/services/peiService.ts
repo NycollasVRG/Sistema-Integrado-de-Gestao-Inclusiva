@@ -1,3 +1,4 @@
+import type { Role } from '../types/auth';
 import type {
   PeiRequestDTO,
   PeiResponseDTO,
@@ -76,6 +77,19 @@ export class PeiService {
     await apiFetch(`${this.baseUrl}/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     });
+  }
+
+  /** PUT /api/peis/{id}/permissoes-anexos — restrito à Coordenação da CLAI. */
+  static async atualizarPermissoesAnexos(
+    id: string,
+    rolesPermitidas: Role[],
+  ): Promise<PeiResponseDTO> {
+    const res = await apiFetch(`${this.baseUrl}/${encodeURIComponent(id)}/permissoes-anexos`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rolesPermitidas }),
+    });
+    return (await res.json()) as PeiResponseDTO;
   }
 }
 

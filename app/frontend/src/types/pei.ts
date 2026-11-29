@@ -1,3 +1,5 @@
+import type { Role } from './auth';
+
 export interface DadosFormularioPei {
   semestreAno: string;
   historicoEstudante: string;
@@ -56,6 +58,7 @@ export interface PeiResponseDTO {
   assinaturaCoordenadorCurso?: string | null;
   assinaturaEstudanteResponsavel?: string | null;
   assinaturasDocentes?: string[] | null;
+  rolesPermitidasAnexos?: Role[] | null;
   criadoEm?: string;
   atualizadoEm?: string;
 }

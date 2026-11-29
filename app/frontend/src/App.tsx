@@ -440,6 +440,13 @@ const AppConteudo: React.FC = () => {
   }, []);
 
   const carregarAtas = useCallback(async (alunoId: string, signal?: AbortSignal) => {
+    if (!podeGerirAtas) {
+      setAtasDoAluno([]);
+      setAtasPorId({});
+      setErrorAtas(null);
+      setLoadingAtas(false);
+      return;
+    }
     setLoadingAtas(true);
     setErrorAtas(null);
     try {
@@ -462,7 +469,7 @@ const AppConteudo: React.FC = () => {
     } finally {
       if (!signal?.aborted) setLoadingAtas(false);
     }
-  }, []);
+  }, [podeGerirAtas]);
 
   // Carrega catálogo de indicadores ao autenticar
   useEffect(() => {
@@ -1469,6 +1476,14 @@ const AppConteudo: React.FC = () => {
                     onAbrirPea={(pea) => {
                       setPeaAtual(pea ?? null);
                       navigate(`/estudantes/${alunoSelecionado.id}/pea`);
+                    }}
+                    onPermissoesAnexosAtualizadas={(atualizado) => {
+                      setPeiAtual(atualizado);
+                      adicionarToast(
+                        'sucesso',
+                        'Permissões Atualizadas',
+                        'As permissões de visualização dos anexos do PEI foram atualizadas.'
+                      );
                     }}
                     onSalvar={handleSalvarPei}
                     onVoltar={() => irParaProntuario(alunoSelecionado.id)}
