@@ -20,7 +20,7 @@ export const HeaderIFPB: React.FC<HeaderIFPBProps> = ({
   menuMobileAberto = false,
   onToggleMenuMobile,
 }) => {
-  const { sessao, logout, isCoordenador } = useAuth();
+  const { sessao, logout } = useAuth();
   const rotaInicio = obterRotaInicialPorRole(sessao?.role);
 
   return (
@@ -71,8 +71,8 @@ export const HeaderIFPB: React.FC<HeaderIFPBProps> = ({
           {/* Direita: Notificações + Usuário + Sair */}
           {sessao && (
             <div className="flex items-center gap-2.5 sm:gap-3 text-sm shrink-0">
-              {/* TA3.3: central de notificações com atalho para revisão do PEI */}
-              {isCoordenador && <DropdownNotificacoes />}
+              {/* TA3.3 / TA8.3: central de notificações do perfil e lembretes individuais (/minhas) */}
+              <DropdownNotificacoes perfil={sessao.role} />
 
               <div className="text-right leading-tight hidden sm:block max-w-[190px]">
                 <p className="font-semibold text-gray-800 truncate">
