@@ -85,6 +85,15 @@ async function lerProblema(res: Response, input = ''): Promise<ApiProblem> {
   }
   const ehLogin = ehRotaLogin(input);
   const padrao = problemaPadrao(res.status, ehLogin);
+  const retryHeader = res.headers.get('Retry-After');
+  const retryHeaderNum = retryHeader ? Number.parseInt(retryHeader, 10) : Number.NaN;
+  const retryAfterSeconds =
+    typeof corpo.retryAfterSeconds === 'number' && Number.isFinite(corpo.retryAfterSeconds)
+      ? corpo.retryAfterSeconds
+      : Number.isFinite(retryHeaderNum) && retryHeaderNum > 0
+        ? retryHeaderNum
+        : undefined;
+
   return sanitizarProblema(
     {
       title: (corpo.title as string) || padrao.title,
@@ -96,6 +105,7 @@ async function lerProblema(res: Response, input = ''): Promise<ApiProblem> {
       errors: (corpo.errors as Record<string, string>) || undefined,
       // US 08: o 409 de ata finalizada orienta a UI a abrir o formulário de termo aditivo.
       termoAditivoUri: (corpo.termoAditivoUri as string) || undefined,
+      retryAfterSeconds,
     },
     ehLogin,
   );
@@ -164,6 +174,9 @@ export interface ApiFetchInit extends RequestInit {
 export async function apiFetch(input: string, init?: ApiFetchInit): Promise<Response> {
   const { ignorarAcessoNegadoGlobal = false, ...initFetch } = init ?? {};
   const headers = new Headers(initFetch.headers);
+  if (typeof initFetch.body === 'string' && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
   const token = obterToken();
   if (token && !headers.has('Authorization') && !ehRotaLogin(input)) {
     headers.set('Authorization', `Bearer ${token}`);

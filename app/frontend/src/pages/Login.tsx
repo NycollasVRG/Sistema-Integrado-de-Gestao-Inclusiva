@@ -39,7 +39,12 @@ export const Login: React.FC = () => {
       const novaSessao = await login(email, senha);
       navigate(obterRotaInicialPorRole(novaSessao.role), { replace: true });
     } catch (falha: unknown) {
-      setErro(toProblem(falha, 'Não foi possível entrar', 'Não foi possível entrar. Tente novamente.').detail);
+      const prob = toProblem(falha, 'Não foi possível entrar', 'Não foi possível entrar. Tente novamente.');
+      if (prob.status === 429 && prob.retryAfterSeconds && !/\d+\s*segundo/i.test(prob.detail)) {
+        setErro(`${prob.detail} Aguarde ${prob.retryAfterSeconds}s antes de tentar novamente.`);
+      } else {
+        setErro(prob.detail);
+      }
     } finally {
       setCarregando(false);
     }

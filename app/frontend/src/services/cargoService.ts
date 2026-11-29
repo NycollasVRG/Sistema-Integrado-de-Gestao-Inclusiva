@@ -28,6 +28,7 @@ export const CargoService = {
   async criar(payload: CargoRequestDTO): Promise<CargoDTO> {
     const res = await apiFetch('/api/cargos', {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     return (await res.json()) as CargoDTO;
@@ -36,6 +37,7 @@ export const CargoService = {
   async atualizar(id: string, payload: CargoRequestDTO): Promise<CargoDTO> {
     const res = await apiFetch(`/api/cargos/${encodeURIComponent(id)}`, {
       method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     return (await res.json()) as CargoDTO;
@@ -44,6 +46,7 @@ export const CargoService = {
   async alterarStatus(id: string, ativo: boolean): Promise<CargoDTO> {
     const res = await apiFetch(`/api/cargos/${encodeURIComponent(id)}/status`, {
       method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ativo }),
     });
     return (await res.json()) as CargoDTO;

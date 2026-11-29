@@ -60,6 +60,16 @@ export function mensagemPadraoPorStatus(
         title: 'Não foi possível continuar',
         detail: 'Não foi possível concluir a alteração solicitada.',
       };
+    case 413:
+      return {
+        title: 'Arquivo muito grande',
+        detail: 'O arquivo enviado excede o tamanho máximo permitido (10 MB).',
+      };
+    case 429:
+      return {
+        title: 'Muitas tentativas',
+        detail: 'Muitas tentativas em sequência. Aguarde alguns instantes e tente novamente.',
+      };
     case 503:
       return {
         title: 'Serviço indisponível',
@@ -97,6 +107,8 @@ export function sanitizarTitulo(titulo: string | undefined, fallback: string): s
   return limpo;
 }
 
+const STATUS_COM_DETALHE_PRESERVADO = new Set([400, 409, 413, 422, 429]);
+
 export function sanitizarDetalhe(
   detalhe: string | undefined,
   fallback: string,
@@ -107,7 +119,7 @@ export function sanitizarDetalhe(
   if (status !== undefined && status >= 500 && status !== 503 && status !== 504) {
     return fallback;
   }
-  if (contemJargaoTecnico(limpo)) {
+  if ((status === undefined || !STATUS_COM_DETALHE_PRESERVADO.has(status)) && contemJargaoTecnico(limpo)) {
     return fallback;
   }
   if (limpo.toLocaleLowerCase('pt-BR').startsWith('credenciais inválidas')) {
