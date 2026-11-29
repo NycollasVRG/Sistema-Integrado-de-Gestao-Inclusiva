@@ -317,6 +317,9 @@ public class SecurityConfig {
         config.setAllowedHeaders(
                 List.of("Authorization", "Content-Type", "Accept")
         );
+        config.setExposedHeaders(
+                List.of("Content-Disposition", "Retry-After")
+        );
 
         UrlBasedCorsConfigurationSource source =
                 new UrlBasedCorsConfigurationSource();
