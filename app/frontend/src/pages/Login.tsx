@@ -80,11 +80,12 @@ export const Login: React.FC = () => {
             />
           </label>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="login-senha" className="block text-sm font-medium text-gray-700 mb-1">
               Senha
             </label>
             <div className="relative">
               <input
+                id="login-senha"
                 type={mostrarSenha ? 'text' : 'password'}
                 autoComplete="current-password"
                 required
@@ -97,6 +98,8 @@ export const Login: React.FC = () => {
                 onClick={() => setMostrarSenha((v) => !v)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
                 title={mostrarSenha ? 'Ocultar senha' : 'Ver senha'}
+                aria-label={mostrarSenha ? 'Ocultar senha' : 'Ver senha'}
+                aria-pressed={mostrarSenha}
               >
                 {mostrarSenha ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>

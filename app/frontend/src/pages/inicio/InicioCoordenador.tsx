@@ -26,16 +26,24 @@ import { CardResumoKpi } from '../../components/inicio/CardResumoKpi';
 
 interface EstadoCoordenador {
   alertasAtivos: AlertaPedagogicoDTO[];
+  alertasCarregados: boolean;
   indicacoesPendentes: IndicacaoResponseDTO[];
+  indicacoesCarregadas: boolean;
   notificacoesNaoLidas: NotificacaoResponseDTO[];
+  notificacoesCarregadas: boolean;
   totalEstudantes: number | null;
+  falhaParcial: boolean;
 }
 
 const ESTADO_INICIAL: EstadoCoordenador = {
   alertasAtivos: [],
+  alertasCarregados: false,
   indicacoesPendentes: [],
+  indicacoesCarregadas: false,
   notificacoesNaoLidas: [],
+  notificacoesCarregadas: false,
   totalEstudantes: null,
+  falhaParcial: false,
 };
 
 export const InicioCoordenador: React.FC = () => {
@@ -64,13 +72,22 @@ export const InicioCoordenador: React.FC = () => {
     ])
       .then(([resAlertas, resIndicacoes, resNotificacoes, resEstudantes]) => {
         if (signal.aborted) return;
+        const houveFalha =
+          resAlertas.status === 'rejected' ||
+          resIndicacoes.status === 'rejected' ||
+          resNotificacoes.status === 'rejected' ||
+          resEstudantes.status === 'rejected';
         setDados({
           alertasAtivos: resAlertas.status === 'fulfilled' ? resAlertas.value : [],
+          alertasCarregados: resAlertas.status === 'fulfilled',
           indicacoesPendentes: resIndicacoes.status === 'fulfilled' ? resIndicacoes.value : [],
+          indicacoesCarregadas: resIndicacoes.status === 'fulfilled',
           notificacoesNaoLidas:
             resNotificacoes.status === 'fulfilled' ? resNotificacoes.value : [],
+          notificacoesCarregadas: resNotificacoes.status === 'fulfilled',
           totalEstudantes:
             resEstudantes.status === 'fulfilled' ? resEstudantes.value.totalElements : null,
+          falhaParcial: houveFalha,
         });
       })
       .finally(() => {
@@ -130,28 +147,51 @@ export const InicioCoordenador: React.FC = () => {
         }
       />
 
+      {!carregando && dados.falhaParcial && (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2"
+        >
+          <span className="inline-flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+            Alguns painéis de alertas ou pendências não puderam ser carregados no momento.
+          </span>
+          <button
+            type="button"
+            onClick={recarregar}
+            className="font-bold text-ifpb-teal hover:underline cursor-pointer"
+          >
+            Tentar novamente
+          </button>
+        </div>
+      )}
+
       <section
         aria-label="Indicadores da coordenação"
         className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
       >
         <CardResumoKpi
           titulo="Alertas Críticos"
-          valor={alertasCriticos.length}
-          descricao={`${dados.alertasAtivos.length} ativo(s) no total`}
+          valor={dados.alertasCarregados ? alertasCriticos.length : '—'}
+          descricao={
+            dados.alertasCarregados
+              ? `${dados.alertasAtivos.length} ativo(s) no total`
+              : 'Indisponível no momento'
+          }
           icone={ShieldAlert}
           carregando={carregando}
           to="/dashboard"
         />
         <CardResumoKpi
           titulo="Triagem Pendente"
-          valor={dados.indicacoesPendentes.length}
+          valor={dados.indicacoesCarregadas ? dados.indicacoesPendentes.length : '—'}
           icone={ClipboardList}
           carregando={carregando}
           to="/triagem"
         />
         <CardResumoKpi
           titulo="Notificações"
-          valor={dados.notificacoesNaoLidas.length}
+          valor={dados.notificacoesCarregadas ? dados.notificacoesNaoLidas.length : '—'}
           icone={Bell}
           carregando={carregando}
         />

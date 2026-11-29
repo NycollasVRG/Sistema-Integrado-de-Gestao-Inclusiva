@@ -63,6 +63,9 @@ export const PainelVinculosEstudantes: React.FC<PainelVinculosEstudantesProps> =
 
   const [profissionais, setProfissionais] = useState<ProfissionalVinculoDTO[]>([]);
   const [estudantes, setEstudantes] = useState<EstudanteResumo[]>([]);
+  const [totalEstudantesAtivos, setTotalEstudantesAtivos] = useState<number | null>(null);
+  const [estudantesBuscaRemota, setEstudantesBuscaRemota] = useState<EstudanteResumo[] | null>(null);
+  const [buscandoEstudantes, setBuscandoEstudantes] = useState(false);
   const [cargosAtivos, setCargosAtivos] = useState<CargoDTO[]>([]);
   const [vinculosDoSelecionado, setVinculosDoSelecionado] = useState<VinculoEstudanteDTO[]>([]);
 
@@ -86,8 +89,11 @@ export const PainelVinculosEstudantes: React.FC<PainelVinculosEstudantesProps> =
   const [buscaEstudante, setBuscaEstudante] = useState('');
   const [estudantesMarcados, setEstudantesMarcados] = useState<Set<string>>(new Set());
   const [cargoSelecionadoId, setCargoSelecionadoId] = useState<string>('');
+  const [cargoInicialId, setCargoInicialId] = useState<string>('');
   const [observacao, setObservacao] = useState<string>('');
+  const [observacaoInicial, setObservacaoInicial] = useState<string>('');
   const [vinculoParaExcluir, setVinculoParaExcluir] = useState<VinculoEstudanteDTO | null>(null);
+  const [profissionalPendenteId, setProfissionalPendenteId] = useState<string | null>(null);
 
   const carregarBase = useCallback(async (signal?: AbortSignal) => {
     setCarregandoBase(true);
@@ -105,6 +111,7 @@ export const PainelVinculosEstudantes: React.FC<PainelVinculosEstudantesProps> =
 
       setProfissionais(listaProf);
       setEstudantes(paginaEstudantes.content);
+      setTotalEstudantesAtivos(paginaEstudantes.totalElements);
       setCargosAtivos(listaCargos);
 
       setProfissionalSelecionadoId((atual) => {
@@ -148,15 +155,20 @@ export const PainelVinculosEstudantes: React.FC<PainelVinculosEstudantesProps> =
         setEstudantesMarcados(new Set(lista.map((v) => v.alunoId)));
 
         const cargoExistente = lista.find((v) => v.cargoId)?.cargoId;
+        let cargoDefinido = '';
         if (cargoExistente) {
-          setCargoSelecionadoId(cargoExistente);
+          cargoDefinido = cargoExistente;
         } else {
           const cargoPadraoRole = cargosAtivos.find(
             (c) => c.codigo.toUpperCase() === profissional.role.toUpperCase(),
           );
-          setCargoSelecionadoId(cargoPadraoRole?.id ?? '');
+          cargoDefinido = cargoPadraoRole?.id ?? '';
         }
-        setObservacao(lista.find((v) => v.observacao)?.observacao ?? '');
+        const obsDefinida = lista.find((v) => v.observacao)?.observacao ?? '';
+        setCargoSelecionadoId(cargoDefinido);
+        setCargoInicialId(cargoDefinido);
+        setObservacao(obsDefinida);
+        setObservacaoInicial(obsDefinida);
       } catch (e: unknown) {
         if (isAbortError(e) || signal?.aborted) return;
         const prob = toProblem(
@@ -167,6 +179,8 @@ export const PainelVinculosEstudantes: React.FC<PainelVinculosEstudantesProps> =
         setFeedback({ tipo: 'erro', texto: prob.detail });
         setVinculosDoSelecionado([]);
         setEstudantesMarcados(new Set());
+        setCargoInicialId('');
+        setObservacaoInicial('');
       } finally {
         if (!signal?.aborted) setCarregandoVinculos(false);
       }
@@ -181,11 +195,55 @@ export const PainelVinculosEstudantes: React.FC<PainelVinculosEstudantesProps> =
     return () => controlador.abort();
   }, [isCoordenador, profissionalSelecionado, carregarVinculosDoProfissional]);
 
-  const selecionarProfissional = (id: string) => {
+  const efetivarTrocaProfissional = (id: string) => {
     setProfissionalSelecionadoId(id);
     setFeedback(null);
     setSearchParams({ usuarioId: id }, { replace: true });
   };
+
+  const precisaBuscaRemotaEstudantes =
+    totalEstudantesAtivos === null || totalEstudantesAtivos > estudantes.length;
+
+  const atualizarBuscaEstudante = (valor: string) => {
+    setBuscaEstudante(valor);
+    if (!valor.trim() || !precisaBuscaRemotaEstudantes) {
+      setEstudantesBuscaRemota(null);
+      setBuscandoEstudantes(false);
+    } else {
+      setBuscandoEstudantes(true);
+    }
+  };
+
+  useEffect(() => {
+    const termo = buscaEstudante.trim();
+    if (!termo || !precisaBuscaRemotaEstudantes) return;
+
+    const controlador = new AbortController();
+    const timer = window.setTimeout(() => {
+      GestaoEstudantesService.listar(
+        { termo, curso: '', turma: '', tag: '', ativo: true, page: 0, size: 200 },
+        controlador.signal,
+      )
+        .then((pagina) => {
+          if (!controlador.signal.aborted) {
+            setEstudantesBuscaRemota(pagina.content);
+          }
+        })
+        .catch(() => {
+          // Mantém filtragem local caso a busca remota falhe.
+        })
+        .finally(() => {
+          if (!controlador.signal.aborted) {
+            setBuscandoEstudantes(false);
+          }
+        });
+    }, 300);
+
+    return () => {
+      window.clearTimeout(timer);
+      controlador.abort();
+    };
+  }, [buscaEstudante, precisaBuscaRemotaEstudantes]);
 
   const profissionaisFiltrados = useMemo(() => {
     const termo = buscaProfissional.trim().toLowerCase();
@@ -200,17 +258,45 @@ export const PainelVinculosEstudantes: React.FC<PainelVinculosEstudantesProps> =
     });
   }, [profissionais, filtroRole, buscaProfissional]);
 
+  const catalogoEstudantes = useMemo(() => {
+    const mapa = new Map<string, EstudanteResumo>();
+    for (const est of estudantes) {
+      mapa.set(est.id, est);
+    }
+    if (estudantesBuscaRemota) {
+      for (const est of estudantesBuscaRemota) {
+        mapa.set(est.id, est);
+      }
+    }
+    for (const v of vinculosDoSelecionado) {
+      if (!mapa.has(v.alunoId)) {
+        mapa.set(v.alunoId, {
+          id: v.alunoId,
+          nomeCompleto: v.alunoNome,
+          matricula: v.alunoMatricula,
+          curso: v.alunoCurso ?? '',
+          turma: v.alunoTurma ?? '',
+          status: 'ATIVO',
+          ativo: true,
+          tagsDificuldade: [],
+        });
+      }
+    }
+    return Array.from(mapa.values());
+  }, [estudantes, estudantesBuscaRemota, vinculosDoSelecionado]);
+
   const estudantesFiltrados = useMemo(() => {
     const termo = buscaEstudante.trim().toLowerCase();
-    if (!termo) return estudantes;
-    return estudantes.filter(
+    if (!termo) return catalogoEstudantes;
+    if (estudantesBuscaRemota) return estudantesBuscaRemota;
+    return catalogoEstudantes.filter(
       (a) =>
         a.nomeCompleto.toLowerCase().includes(termo) ||
         a.matricula.toLowerCase().includes(termo) ||
         (a.curso ?? '').toLowerCase().includes(termo) ||
         (a.turma ?? '').toLowerCase().includes(termo),
     );
-  }, [estudantes, buscaEstudante]);
+  }, [catalogoEstudantes, estudantesBuscaRemota, buscaEstudante]);
 
   const idsAtualmenteVinculados = useMemo(
     () => new Set(vinculosDoSelecionado.map((v) => v.alunoId)),
@@ -218,12 +304,30 @@ export const PainelVinculosEstudantes: React.FC<PainelVinculosEstudantesProps> =
   );
 
   const possuiAlteracoesPendentes = useMemo(() => {
+    if (cargoSelecionadoId !== cargoInicialId) return true;
+    if (observacao !== observacaoInicial) return true;
     if (estudantesMarcados.size !== idsAtualmenteVinculados.size) return true;
     for (const id of estudantesMarcados) {
       if (!idsAtualmenteVinculados.has(id)) return true;
     }
     return false;
-  }, [estudantesMarcados, idsAtualmenteVinculados]);
+  }, [
+    cargoSelecionadoId,
+    cargoInicialId,
+    observacao,
+    observacaoInicial,
+    estudantesMarcados,
+    idsAtualmenteVinculados,
+  ]);
+
+  const selecionarProfissional = (id: string) => {
+    if (id === profissionalSelecionadoId) return;
+    if (possuiAlteracoesPendentes) {
+      setProfissionalPendenteId(id);
+      return;
+    }
+    efetivarTrocaProfissional(id);
+  };
 
   const stats = useMemo(() => {
     const ativos = profissionais.filter((p) => p.acessoAtivo).length;
@@ -278,6 +382,8 @@ export const PainelVinculosEstudantes: React.FC<PainelVinculosEstudantesProps> =
 
       setVinculosDoSelecionado(atualizados);
       setEstudantesMarcados(new Set(atualizados.map((v) => v.alunoId)));
+      setCargoInicialId(cargoSelecionadoId);
+      setObservacaoInicial(observacao.trim());
       setProfissionais((prev) =>
         prev.map((p) =>
           p.id === profissionalSelecionado.id
@@ -610,7 +716,9 @@ export const PainelVinculosEstudantes: React.FC<PainelVinculosEstudantesProps> =
 
                   {/* Faixa de política de visibilidade */}
                   {(() => {
-                    const info = DESCRICAO_ESCOPO[profissionalSelecionado.escopoVinculo];
+                    const info =
+                      DESCRICAO_ESCOPO[profissionalSelecionado.escopoVinculo] ??
+                      DESCRICAO_ESCOPO.QUANDO_VINCULADO;
                     return (
                       <div className={`p-3 rounded-lg border text-xs flex items-start gap-2.5 ${info.classe}`}>
                         <Info className="w-4 h-4 shrink-0 mt-0.5" />
@@ -682,7 +790,7 @@ export const PainelVinculosEstudantes: React.FC<PainelVinculosEstudantesProps> =
                         <input
                           type="text"
                           value={buscaEstudante}
-                          onChange={(e) => setBuscaEstudante(e.target.value)}
+                          onChange={(e) => atualizarBuscaEstudante(e.target.value)}
                           placeholder="Filtrar estudantes por nome, matrícula, curso ou turma..."
                           className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-ifpb-teal"
                         />
@@ -708,8 +816,12 @@ export const PainelVinculosEstudantes: React.FC<PainelVinculosEstudantesProps> =
 
                     <div className="flex items-center justify-between text-xs text-gray-600">
                       <span>
-                        <strong>{estudantesMarcados.size}</strong> de {estudantes.length} estudante(s)
-                        ativo(s) selecionado(s)
+                        <strong>{estudantesMarcados.size}</strong> de{' '}
+                        {totalEstudantesAtivos ?? catalogoEstudantes.length} estudante(s) ativo(s)
+                        selecionado(s)
+                        {buscandoEstudantes && (
+                          <span className="ml-2 text-ifpb-teal">• Pesquisando no catálogo...</span>
+                        )}
                       </span>
                       {possuiAlteracoesPendentes && (
                         <span className="text-amber-700 font-semibold">
@@ -834,6 +946,22 @@ export const PainelVinculosEstudantes: React.FC<PainelVinculosEstudantesProps> =
             )}
           </section>
         </div>
+      )}
+
+      {profissionalPendenteId && (
+        <ConfirmModal
+          titulo="Descartar alterações não salvas?"
+          mensagem="Existem alterações pendentes nos vínculos do profissional atual. Deseja descartá-las e trocar de profissional?"
+          textoConfirmar="Descartar e Trocar"
+          textoCancelar="Continuar Editando"
+          variante="perigo"
+          onConfirmar={() => {
+            const destinoId = profissionalPendenteId;
+            setProfissionalPendenteId(null);
+            efetivarTrocaProfissional(destinoId);
+          }}
+          onCancelar={() => setProfissionalPendenteId(null)}
+        />
       )}
 
       {vinculoParaExcluir && (

@@ -76,6 +76,7 @@ export const InicioProfessor: React.FC<InicioProfessorProps> = ({ onAbrirProntua
         titulo="Estudantes em Acompanhamento"
         subtitulo={subtituloLista}
         estudantes={estudantes}
+        totalDisponivel={totalEstudantes}
         carregando={carregando}
         erro={erro}
         mostrarBuscaLocal
