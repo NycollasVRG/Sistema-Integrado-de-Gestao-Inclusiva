@@ -1,5 +1,6 @@
 package com.br.CLAI.dto.request;
 
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
@@ -12,10 +13,12 @@ public record PeiUpdateDTO(
 
         String necessidadesEspecificas,
 
+        @Pattern(regexp = "(?s).*\\S.*", message = "Os conhecimentos, habilidades e interesses não podem ficar em branco")
         String habilidadesInteresses,
 
         String dificuldadesApresentadas,
 
+        @Pattern(regexp = "(?s).*\\S.*", message = "As propostas de adaptações curriculares não podem ficar em branco")
         String propostasAdaptacoes,
 
         @Size(max = 255)

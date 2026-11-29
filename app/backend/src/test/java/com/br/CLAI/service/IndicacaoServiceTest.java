@@ -124,7 +124,7 @@ class IndicacaoServiceTest {
             salva.setCriadoEm(AGORA);
             return salva;
         });
-        when(notificacaoService.criarNotificacao(anyString(), anyString(), anyString(), anyString()))
+        when(notificacaoService.criarNotificacaoParaEstudante(anyString(), any(), anyString(), anyString(), anyString()))
                 .thenReturn(new NotificacaoResponseDTO());
 
         IndicacaoRequestDTO req = new IndicacaoRequestDTO(
@@ -144,14 +144,16 @@ class IndicacaoServiceTest {
                 resp.justificativaPedagogica());
 
         verify(alunoRepository).save(aluno);
-        verify(notificacaoService).criarNotificacao(
+        verify(notificacaoService).criarNotificacaoParaEstudante(
                 eq("CLAI_PSICOPEDAGOGO"),
+                eq(alunoId),
                 contains("Lucas Ferreira"),
                 contains("Matemática, Algoritmos"),
                 eq("/api/indicacoes/" + indicacaoId)
         );
-        verify(notificacaoService).criarNotificacao(
+        verify(notificacaoService).criarNotificacaoParaEstudante(
                 eq("COORDENADOR"),
+                eq(alunoId),
                 contains("Lucas Ferreira"),
                 contains("20261010"),
                 eq("/api/indicacoes/" + indicacaoId)

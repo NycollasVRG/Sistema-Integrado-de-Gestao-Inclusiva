@@ -9,12 +9,10 @@ import com.br.CLAI.dto.response.AtaReuniaoResponseDTO;
 import com.br.CLAI.dto.response.TermoAditivoResponseDTO;
 import com.br.CLAI.security.RbacGuard;
 import com.br.CLAI.service.AtaReuniaoService;
+import com.br.CLAI.util.ArquivoUploadUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.CacheControl;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -32,7 +30,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 
@@ -64,11 +61,13 @@ public class AtaReuniaoController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("@rbacGuard.temRestricaoModeradaOuSuperior()")
     public ResponseEntity<AtaReuniaoResponseDTO> buscarPorId(@PathVariable UUID id) {
         return ResponseEntity.ok(service.buscarPorId(id));
     }
 
     @GetMapping("/aluno/{alunoId}")
+    @PreAuthorize("@rbacGuard.temRestricaoModeradaOuSuperior()")
     public ResponseEntity<List<AtaReuniaoResponseDTO>> listarPorAluno(@PathVariable UUID alunoId) {
         return ResponseEntity.ok(service.listarPorAluno(alunoId));
     }
@@ -107,26 +106,14 @@ public class AtaReuniaoController {
      * Download do documento assinado da ata (descriptografado em memória).
      */
     @GetMapping("/{id}/documento-assinado")
+    @PreAuthorize("@rbacGuard.temRestricaoModeradaOuSuperior()")
     public ResponseEntity<byte[]> downloadDocumentoAssinado(@PathVariable UUID id) {
         AtaReuniaoService.DocumentoDownloadPayload payload = service.baixarDocumentoAssinado(id);
-
-        MediaType mediaType;
-        try {
-            mediaType = MediaType.parseMediaType(payload.contentType());
-        } catch (Exception ex) {
-            mediaType = MediaType.APPLICATION_OCTET_STREAM;
-        }
-
-        ContentDisposition contentDisposition = ContentDisposition.attachment()
-                .filename(payload.nomeOriginal(), StandardCharsets.UTF_8)
-                .build();
-
-        return ResponseEntity.ok()
-                .contentType(mediaType)
-                .contentLength(payload.conteudo().length)
-                .cacheControl(CacheControl.noStore().mustRevalidate())
-                .header(HttpHeaders.CONTENT_DISPOSITION, contentDisposition.toString())
-                .body(payload.conteudo());
+        return ArquivoUploadUtils.construirRespostaDownload(
+                payload.nomeOriginal(),
+                payload.contentType(),
+                payload.conteudo()
+        );
     }
 
     /**
@@ -175,6 +162,7 @@ public class AtaReuniaoController {
     }
 
     @GetMapping("/{id}/termos-aditivos")
+    @PreAuthorize("@rbacGuard.temRestricaoModeradaOuSuperior()")
     public ResponseEntity<List<TermoAditivoResponseDTO>> listarTermosAditivos(@PathVariable UUID id) {
         return ResponseEntity.ok(service.listarTermosAditivos(id));
     }
@@ -194,14 +182,6 @@ public class AtaReuniaoController {
     }
 
     private String extrairIpOrigem(HttpServletRequest request) {
-        if (request == null) {
-            return null;
-        }
-        String forwardedFor = request.getHeader("X-Forwarded-For");
-        if (forwardedFor != null && !forwardedFor.isBlank()) {
-            int virgula = forwardedFor.indexOf(',');
-            return virgula >= 0 ? forwardedFor.substring(0, virgula).trim() : forwardedFor.trim();
-        }
-        return request.getRemoteAddr();
+        return request != null ? request.getRemoteAddr() : null;
     }
 }

@@ -87,7 +87,7 @@ class RaiNotificacaoTimelineTest {
             salvo.setId(raiId);
             return salvo;
         });
-        when(notificacaoService.criarNotificacao(anyString(), anyString(), anyString(), anyString()))
+        when(notificacaoService.criarNotificacaoParaEstudante(anyString(), any(), anyString(), anyString(), anyString()))
                 .thenReturn(new NotificacaoResponseDTO());
 
         RaiService service = new RaiService(
@@ -107,8 +107,9 @@ class RaiNotificacaoTimelineTest {
         assertEquals(TipoRelatorio.RAI, raiSalvo.getTipoRelatorio());
         assertEquals(usuarioId, raiSalvo.getCriadoPor());
 
-        verify(notificacaoService).criarNotificacao(
+        verify(notificacaoService).criarNotificacaoParaEstudante(
                 eq("COORDENADOR"),
+                eq(alunoId),
                 contains("PEI"),
                 contains("revisão do PEI"),
                 contains("/api/peis/aluno/" + alunoId)
@@ -125,7 +126,7 @@ class RaiNotificacaoTimelineTest {
 
         when(alunoRepository.findById(alunoId)).thenReturn(Optional.of(aluno));
         when(raiRepository.save(any(Rai.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(notificacaoService.criarNotificacao(anyString(), anyString(), anyString(), anyString()))
+        when(notificacaoService.criarNotificacaoParaEstudante(anyString(), any(), anyString(), anyString(), anyString()))
                 .thenReturn(new NotificacaoResponseDTO());
 
         RaiService service = new RaiService(
@@ -136,8 +137,9 @@ class RaiNotificacaoTimelineTest {
 
         assertEquals(TipoRelatorio.RAE, response.getTipoRelatorio());
         ArgumentCaptor<String> tituloCaptor = ArgumentCaptor.forClass(String.class);
-        verify(notificacaoService).criarNotificacao(
+        verify(notificacaoService).criarNotificacaoParaEstudante(
                 eq("COORDENADOR"),
+                eq(alunoId),
                 tituloCaptor.capture(),
                 contains("revisão do PEI"),
                 contains("/api/peis/aluno/" + alunoId)

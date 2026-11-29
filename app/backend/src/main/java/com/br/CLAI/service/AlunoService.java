@@ -14,6 +14,7 @@ import com.br.CLAI.mapper.AlunoMapper;
 import com.br.CLAI.repository.AcompanhamentoRepository;
 import com.br.CLAI.repository.AlunoRepository;
 import com.br.CLAI.repository.IndicadorReutilizavelRepository;
+import com.br.CLAI.util.BuscaTextualUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -21,7 +22,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
@@ -79,7 +79,19 @@ public class AlunoService {
         aluno.setCriadoPor(usuarioId);
         aluno.setAtualizadoPor(usuarioId);
 
-        return mapper.toResponse(salvar(aluno));
+        Aluno salvo = salvar(aluno);
+
+        if (acompanhamentoRepository != null && salvo.getId() != null) {
+            List<Acompanhamento> existentes = acompanhamentoRepository.findByAlunoId(salvo.getId());
+            if (existentes == null || existentes.isEmpty()) {
+                Acompanhamento acompanhamento = new Acompanhamento(salvo, LocalDate.now());
+                acompanhamento.setCriadoPor(usuarioId);
+                acompanhamento.setAtualizadoPor(usuarioId);
+                acompanhamentoRepository.save(acompanhamento);
+            }
+        }
+
+        return mapper.toResponse(salvo);
     }
 
     @Transactional(readOnly = true)
@@ -100,20 +112,29 @@ public class AlunoService {
             Acompanhamento a = acompanhamentos.get(0);
             return new AcompanhamentoResponseDTO(a.getId(), a.getAluno().getId(), a.getDataInicio());
         }
-        Acompanhamento novo = new Acompanhamento(aluno, LocalDate.now());
-        novo.setCriadoPor(aluno.getCriadoPor());
-        novo.setAtualizadoPor(aluno.getAtualizadoPor());
-        Acompanhamento salvo = acompanhamentoRepository.save(novo);
-        return new AcompanhamentoResponseDTO(salvo.getId(), salvo.getAluno().getId(), salvo.getDataInicio());
+        try {
+            Acompanhamento novo = new Acompanhamento(aluno, LocalDate.now());
+            novo.setCriadoPor(aluno.getCriadoPor());
+            novo.setAtualizadoPor(aluno.getAtualizadoPor());
+            Acompanhamento salvo = acompanhamentoRepository.saveAndFlush(novo);
+            return new AcompanhamentoResponseDTO(salvo.getId(), salvo.getAluno().getId(), salvo.getDataInicio());
+        } catch (DataIntegrityViolationException ex) {
+            List<Acompanhamento> recuperados = acompanhamentoRepository.findByAlunoId(alunoId);
+            if (!recuperados.isEmpty()) {
+                Acompanhamento existente = recuperados.get(0);
+                return new AcompanhamentoResponseDTO(existente.getId(), existente.getAluno().getId(), existente.getDataInicio());
+            }
+            throw ex;
+        }
     }
 
     @Transactional(readOnly = true)
     public Page<AlunoResponseDTO> listar(String termo, String curso, String turma, String tag,
                                          Boolean ativo, Pageable pageable) {
-        String termoNorm = normalizar(termo);
-        String cursoNorm = normalizar(curso);
-        String turmaNorm = normalizar(turma);
-        String tagNorm = normalizar(tag);
+        String termoNorm = BuscaTextualUtils.normalizarParaLike(termo);
+        String cursoNorm = BuscaTextualUtils.normalizarParaLike(curso);
+        String turmaNorm = BuscaTextualUtils.normalizarParaLike(turma);
+        String tagNorm = BuscaTextualUtils.normalizarParaLike(tag);
         Boolean ativoFiltro = ativo != null ? ativo : Boolean.TRUE;
 
         if (acessoEstudanteService != null) {
@@ -136,25 +157,9 @@ public class AlunoService {
         }
     }
 
-    private String normalizar(String valor) {
-        if (valor == null) {
-            return "";
-        }
-        String trimmed = valor.trim();
-        if (trimmed.isEmpty()) {
-            return "";
-        }
-        String semAcentos = Normalizer.normalize(trimmed, Normalizer.Form.NFD)
-                .replaceAll("\\p{M}+", "")
-                .toLowerCase(Locale.ROOT);
-        return semAcentos
-                .replace("!", "!!")
-                .replace("%", "!%")
-                .replace("_", "!_");
-    }
-
     @Transactional
     public AlunoResponseDTO atualizar(UUID id, AlunoRequestDTO dto, UUID usuarioId) {
+        validarAcessoAoEstudante(id);
         Aluno aluno = buscarEntidade(id);
 
         String matricula = dto.matricula().trim();
@@ -164,19 +169,14 @@ public class AlunoService {
 
         aplicarDados(aluno, dto, matricula);
         aluno.setAtualizadoPor(usuarioId);
-        // Garante a auditoria mesmo quando só a coleção de tags muda (a entidade pode não ficar "suja").
         aluno.setAtualizadoEm(LocalDateTime.now());
 
         return mapper.toResponse(salvar(aluno));
     }
 
-    /**
-     * Soft delete de negócio: ativo = false e status INATIVO (padrão) ou EVADIDO.
-     * Não chama repository.delete(): o @SoftDelete do Hibernate esconderia o aluno das consultas e
-     * quebraria o acesso aos Estudos de Caso, PEIs e PEAs vinculados.
-     */
     @Transactional
     public void inativar(UUID id, StatusAluno novoStatus, UUID usuarioId) {
+        validarAcessoAoEstudante(id);
         StatusAluno status = novoStatus != null ? novoStatus : StatusAluno.INATIVO;
         if (!status.isEncerrado()) {
             throw new RegraDeNegocioException("A inativação só aceita os status INATIVO ou EVADIDO.");
@@ -202,7 +202,6 @@ public class AlunoService {
         aluno.setTurma(dto.turma().trim());
         aluno.setFotoUrl(normalizarFotoUrl(dto.fotoUrl()));
         aluno.setStatus(dto.status());
-        // Invariante: ativo acompanha o status (INATIVO/EVADIDO => false).
         aluno.setAtivo(!dto.status().isEncerrado());
         aluno.setTagsDificuldade(new LinkedHashSet<>(buscarTags(dto.tagsDificuldadeIds())));
     }
@@ -216,7 +215,7 @@ public class AlunoService {
     }
 
     private List<IndicadorReutilizavel> buscarTags(List<UUID> ids) {
-        Set<UUID> idsUnicos = new LinkedHashSet<>(ids);
+        List<UUID> idsUnicos = new java.util.ArrayList<>(new LinkedHashSet<>(ids));
         List<IndicadorReutilizavel> tags = tagRepository.findAllById(idsUnicos);
         if (tags.size() != idsUnicos.size()) {
             throw new RegraDeNegocioException("Uma ou mais tags de deficiência informadas não foram encontradas.");
@@ -229,7 +228,11 @@ public class AlunoService {
         try {
             return alunoRepository.saveAndFlush(aluno);
         } catch (DataIntegrityViolationException e) {
-            throw new ConflitoException(MSG_MATRICULA_DUPLICADA);
+            String msg = e.getMostSpecificCause() != null ? e.getMostSpecificCause().getMessage() : e.getMessage();
+            if (msg == null || msg.toLowerCase(Locale.ROOT).contains("matricula") || msg.toLowerCase(Locale.ROOT).contains("unique")) {
+                throw new ConflitoException(MSG_MATRICULA_DUPLICADA);
+            }
+            throw e;
         }
     }
 }

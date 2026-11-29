@@ -1,5 +1,6 @@
 package com.br.CLAI.controller;
 
+import com.br.CLAI.dto.request.AtualizarPermissoesLaudoRequestDTO;
 import com.br.CLAI.dto.request.PeiRequestDTO;
 import com.br.CLAI.dto.request.PeiUpdateDTO;
 import com.br.CLAI.dto.response.PeaResponseDTO;
@@ -59,16 +60,35 @@ public class PeiController {
         return ResponseEntity.ok(service.listarPorAluno(alunoId));
     }
 
-    // Anexos sensíveis do PEI restritos exclusivamente ao Coordenador da CLAI
+    // Anexos sensíveis do PEI restritos ao Coordenador da CLAI ou perfis explicitamente liberados pelo Coordenador
     @GetMapping("/{id}/anexos-sensiveis")
-    @PreAuthorize("@rbacGuard.isCoordenador()")
+    @PreAuthorize("@rbacGuard.isCoordenador() or this.podeAcessarAnexosDoPei(#id)")
     public ResponseEntity<List<PeaResponseDTO>> listarAnexosSensiveis(
             @PathVariable UUID id) {
 
         return ResponseEntity.ok(service.listarAnexosSensiveis(id));
     }
 
+    /**
+     * Libera ou revoga dinamicamente os cargos autorizados a visualizar os anexos do PEI.
+     * Restrito exclusivamente à Coordenação da CLAI (Role.COORDENADOR).
+     */
+    @PutMapping("/{id}/permissoes-anexos")
+    @PreAuthorize("@rbacGuard.isCoordenador()")
+    public ResponseEntity<PeiResponseDTO> atualizarPermissoesAnexos(
+            @PathVariable UUID id,
+            @Valid @RequestBody AtualizarPermissoesLaudoRequestDTO dto,
+            @AuthenticationPrincipal Jwt jwtAutenticado) {
+
+        return ResponseEntity.ok(service.atualizarPermissoesAnexos(id, dto.rolesPermitidas(), jwtAutenticado));
+    }
+
+    public boolean podeAcessarAnexosDoPei(UUID id) {
+        return service != null && service.possuiLiberacaoAnexosParaUsuarioAtual(id);
+    }
+
     @PostMapping
+    @PreAuthorize("@rbacGuard.temRestricaoModeradaOuSuperior()")
     public ResponseEntity<PeiResponseDTO> criar(
             @Valid @RequestBody PeiRequestDTO dto,
             @AuthenticationPrincipal Jwt jwtAutenticado) {
@@ -80,6 +100,7 @@ public class PeiController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("@rbacGuard.temRestricaoModeradaOuSuperior()")
     public ResponseEntity<PeiResponseDTO> atualizar(
             @PathVariable UUID id,
             @Valid @RequestBody PeiUpdateDTO dto,
@@ -91,6 +112,7 @@ public class PeiController {
 
     // TA3.4 - inativação (soft delete): a linha continua no banco.
     @DeleteMapping("/{id}")
+    @PreAuthorize("@rbacGuard.temRestricaoModeradaOuSuperior()")
     public ResponseEntity<Void> inativar(
             @PathVariable UUID id,
             @AuthenticationPrincipal Jwt jwtAutenticado) {

@@ -1,9 +1,15 @@
 package com.br.CLAI.domain;
 
+import com.br.CLAI.domain.enums.Role;
 import jakarta.persistence.*;
+import org.hibernate.annotations.BatchSize;
+
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "pei", schema = "sigi")
+@BatchSize(size = 50)
 public class Pei extends BaseEntity {
 
     @ManyToOne
@@ -42,6 +48,17 @@ public class Pei extends BaseEntity {
 
     @Column(name = "assinaturas_docentes", columnDefinition = "TEXT")
     private String assinaturasDocentes;
+
+    @ElementCollection(targetClass = Role.class)
+    @CollectionTable(
+            name = "pei_anexo_role_permitida",
+            schema = "sigi",
+            joinColumns = @JoinColumn(name = "pei_id")
+    )
+    @Enumerated(EnumType.STRING)
+    @Column(name = "role", nullable = false, length = 50)
+    @BatchSize(size = 50)
+    private Set<Role> rolesPermitidasAnexos = new LinkedHashSet<>();
 
     public Pei() {
     }
@@ -163,5 +180,25 @@ public class Pei extends BaseEntity {
 
     public void setAssinaturasDocentes(String assinaturasDocentes) {
         this.assinaturasDocentes = assinaturasDocentes;
+    }
+
+    public Set<Role> getRolesPermitidasAnexos() {
+        return rolesPermitidasAnexos;
+    }
+
+    public void setRolesPermitidasAnexos(Set<Role> rolesPermitidasAnexos) {
+        this.rolesPermitidasAnexos = rolesPermitidasAnexos != null
+                ? new LinkedHashSet<>(rolesPermitidasAnexos)
+                : new LinkedHashSet<>();
+    }
+
+    public boolean isRolePermitidaParaAnexos(Role role) {
+        if (role == null) {
+            return false;
+        }
+        if (role == Role.COORDENADOR) {
+            return true;
+        }
+        return rolesPermitidasAnexos != null && rolesPermitidasAnexos.contains(role);
     }
 }

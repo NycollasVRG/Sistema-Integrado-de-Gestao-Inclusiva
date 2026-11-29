@@ -5,6 +5,7 @@ import com.br.CLAI.dto.request.SuapBoletimDTO;
 import com.br.CLAI.dto.response.AlertaPedagogicoResponseDTO;
 import com.br.CLAI.security.RbacGuard;
 import com.br.CLAI.service.AlertaPedagogicoService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -92,7 +93,7 @@ public class DashboardAlertaController {
     @PostMapping("/analisar")
     @PreAuthorize("@rbacGuard.temRestricaoModeradaOuSuperior()")
     public ResponseEntity<List<AlertaPedagogicoResponseDTO>> analisarBoletimSuap(
-            @RequestBody SuapBoletimDTO boletim,
+            @Valid @RequestBody SuapBoletimDTO boletim,
             @AuthenticationPrincipal Jwt jwtAutenticado
     ) {
         UUID usuarioId = rbacGuard.exigirUsuarioAutenticadoId(jwtAutenticado);

@@ -6,6 +6,7 @@ import com.br.CLAI.domain.EstudoDeCaso;
 import com.br.CLAI.domain.Pea;
 import com.br.CLAI.domain.Pei;
 import com.br.CLAI.domain.Rai;
+import com.br.CLAI.domain.enums.TipoAtendimento;
 import com.br.CLAI.domain.enums.TipoRelatorio;
 import com.br.CLAI.dto.response.TimelineEventDTO;
 import com.br.CLAI.repository.AtaReuniaoRepository;
@@ -14,6 +15,7 @@ import com.br.CLAI.repository.EstudoDeCasoRepository;
 import com.br.CLAI.repository.PeaRepository;
 import com.br.CLAI.repository.PeiRepository;
 import com.br.CLAI.repository.RaiRepository;
+import com.br.CLAI.security.RbacGuard;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,28 +34,23 @@ public class TimelineService {
     private final RaiRepository raiRepository;
     private final AtaReuniaoRepository ataReuniaoRepository;
     private final AcessoEstudanteService acessoEstudanteService;
+    private final RbacGuard rbacGuard;
 
-    /**
-     * Construtor mantido para os testes existentes que agregavam apenas quatro fontes.
-     */
     public TimelineService(
             EstudoDeCasoRepository estudoDeCasoRepository,
             PeiRepository peiRepository,
             PeaRepository peaRepository,
             AtendimentoRepository atendimentoRepository) {
-        this(estudoDeCasoRepository, peiRepository, peaRepository, atendimentoRepository, null, null, null);
+        this(estudoDeCasoRepository, peiRepository, peaRepository, atendimentoRepository, null, null, null, new RbacGuard());
     }
 
-    /**
-     * Construtor mantido para os testes existentes que agregavam cinco fontes (incluindo RAI/RAE).
-     */
     public TimelineService(
             EstudoDeCasoRepository estudoDeCasoRepository,
             PeiRepository peiRepository,
             PeaRepository peaRepository,
             AtendimentoRepository atendimentoRepository,
             RaiRepository raiRepository) {
-        this(estudoDeCasoRepository, peiRepository, peaRepository, atendimentoRepository, raiRepository, null, null);
+        this(estudoDeCasoRepository, peiRepository, peaRepository, atendimentoRepository, raiRepository, null, null, new RbacGuard());
     }
 
     public TimelineService(
@@ -64,7 +61,19 @@ public class TimelineService {
             RaiRepository raiRepository,
             AtaReuniaoRepository ataReuniaoRepository) {
         this(estudoDeCasoRepository, peiRepository, peaRepository, atendimentoRepository,
-                raiRepository, ataReuniaoRepository, null);
+                raiRepository, ataReuniaoRepository, null, new RbacGuard());
+    }
+
+    public TimelineService(
+            EstudoDeCasoRepository estudoDeCasoRepository,
+            PeiRepository peiRepository,
+            PeaRepository peaRepository,
+            AtendimentoRepository atendimentoRepository,
+            RaiRepository raiRepository,
+            AtaReuniaoRepository ataReuniaoRepository,
+            AcessoEstudanteService acessoEstudanteService) {
+        this(estudoDeCasoRepository, peiRepository, peaRepository, atendimentoRepository,
+                raiRepository, ataReuniaoRepository, acessoEstudanteService, new RbacGuard());
     }
 
     @Autowired
@@ -75,7 +84,8 @@ public class TimelineService {
             AtendimentoRepository atendimentoRepository,
             RaiRepository raiRepository,
             AtaReuniaoRepository ataReuniaoRepository,
-            AcessoEstudanteService acessoEstudanteService) {
+            AcessoEstudanteService acessoEstudanteService,
+            RbacGuard rbacGuard) {
 
         this.estudoDeCasoRepository = estudoDeCasoRepository;
         this.peiRepository = peiRepository;
@@ -84,6 +94,7 @@ public class TimelineService {
         this.raiRepository = raiRepository;
         this.ataReuniaoRepository = ataReuniaoRepository;
         this.acessoEstudanteService = acessoEstudanteService;
+        this.rbacGuard = rbacGuard != null ? rbacGuard : new RbacGuard();
     }
 
     @Transactional(readOnly = true)
@@ -92,88 +103,44 @@ public class TimelineService {
             acessoEstudanteService.validarAcessoAoEstudante(alunoId);
         }
 
+        boolean apenasAcessoFuncional = rbacGuard.temApenasAcessoFuncional();
         List<TimelineEventDTO> eventos = new ArrayList<>();
 
-        List<EstudoDeCaso> estudos =
-                estudoDeCasoRepository.findByAlunoId(alunoId);
-
+        List<EstudoDeCaso> estudos = estudoDeCasoRepository.findByAlunoId(alunoId);
         for (EstudoDeCaso estudo : estudos) {
-            eventos.add(
-                    new TimelineEventDTO(
-                            estudo.getId(),
-                            "ESTUDO_DE_CASO",
-                            estudo.getCriadoEm()
-                    )
-            );
+            eventos.add(new TimelineEventDTO(estudo.getId(), "ESTUDO_DE_CASO", estudo.getCriadoEm()));
         }
 
-        List<Pei> peis =
-                peiRepository.findByAcompanhamento_Aluno_Id(alunoId);
-
+        List<Pei> peis = peiRepository.findByAcompanhamento_Aluno_Id(alunoId);
         for (Pei pei : peis) {
-            eventos.add(
-                    new TimelineEventDTO(
-                            pei.getId(),
-                            "PEI",
-                            pei.getCriadoEm()
-                    )
-            );
+            eventos.add(new TimelineEventDTO(pei.getId(), "PEI", pei.getCriadoEm()));
         }
 
-        List<Pea> peas =
-                peaRepository.findByAcompanhamento_Aluno_Id(alunoId);
-
+        List<Pea> peas = peaRepository.findByAcompanhamento_Aluno_Id(alunoId);
         for (Pea pea : peas) {
-            eventos.add(
-                    new TimelineEventDTO(
-                            pea.getId(),
-                            "PEA",
-                            pea.getCriadoEm()
-                    )
-            );
+            eventos.add(new TimelineEventDTO(pea.getId(), "PEA", pea.getCriadoEm()));
         }
 
-        List<Atendimento> atendimentos =
-                atendimentoRepository.findByAlunoId(alunoId);
-
+        List<Atendimento> atendimentos = atendimentoRepository.findByAlunoId(alunoId);
         for (Atendimento atendimento : atendimentos) {
-            eventos.add(
-                    new TimelineEventDTO(
-                            atendimento.getId(),
-                            "ATENDIMENTO",
-                            atendimento.getCriadoEm()
-                    )
-            );
+            if (apenasAcessoFuncional && atendimento.getTipoAtendimento() == TipoAtendimento.PSICOLOGICO) {
+                continue;
+            }
+            eventos.add(new TimelineEventDTO(atendimento.getId(), "ATENDIMENTO", atendimento.getCriadoEm()));
         }
 
-        // TA9.2 / TA9.3: relatórios emitidos (RAI/RAE) também compõem a linha do tempo.
         if (raiRepository != null) {
             List<Rai> rais = raiRepository.findByAlunoId(alunoId);
             for (Rai rai : rais) {
-                TipoRelatorio tipo = rai.getTipoRelatorio() != null
-                        ? rai.getTipoRelatorio()
-                        : TipoRelatorio.RAI;
-                eventos.add(
-                        new TimelineEventDTO(
-                                rai.getId(),
-                                tipo.name(),
-                                rai.getCriadoEm()
-                        )
-                );
+                TipoRelatorio tipo = rai.getTipoRelatorio() != null ? rai.getTipoRelatorio() : TipoRelatorio.RAI;
+                eventos.add(new TimelineEventDTO(rai.getId(), tipo.name(), rai.getCriadoEm()));
             }
         }
 
-        // TA8.2 / TA9.2: atas de reunião vinculadas ao estudante compõem a linha do tempo.
-        if (ataReuniaoRepository != null) {
+        if (ataReuniaoRepository != null && !apenasAcessoFuncional) {
             List<AtaReuniao> atas = ataReuniaoRepository.findByAlunoId(alunoId);
             for (AtaReuniao ata : atas) {
-                eventos.add(
-                        new TimelineEventDTO(
-                                ata.getId(),
-                                "ATA",
-                                ata.getCriadoEm()
-                        )
-                );
+                eventos.add(new TimelineEventDTO(ata.getId(), "ATA", ata.getCriadoEm()));
             }
         }
 

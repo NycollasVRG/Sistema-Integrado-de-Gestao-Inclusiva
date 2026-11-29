@@ -7,6 +7,8 @@ import com.br.CLAI.exception.ConflitoException;
 import com.br.CLAI.exception.NaoEncontradoException;
 import com.br.CLAI.exception.RegraDeNegocioException;
 import com.br.CLAI.repository.CargoRepository;
+import com.br.CLAI.repository.VinculoEstudanteProfissionalRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,9 +23,16 @@ public class CargoService {
     private static final Pattern CODIGO_VALIDO_PATTERN = Pattern.compile("^[A-Z][A-Z0-9_]{1,49}$");
 
     private final CargoRepository cargoRepository;
+    private final VinculoEstudanteProfissionalRepository vinculoRepository;
 
     public CargoService(CargoRepository cargoRepository) {
+        this(cargoRepository, null);
+    }
+
+    @Autowired
+    public CargoService(CargoRepository cargoRepository, VinculoEstudanteProfissionalRepository vinculoRepository) {
         this.cargoRepository = cargoRepository;
+        this.vinculoRepository = vinculoRepository;
     }
 
     @Transactional(readOnly = true)
@@ -119,6 +128,11 @@ public class CargoService {
         if (Boolean.TRUE.equals(cargo.getSistema())) {
             throw new RegraDeNegocioException(
                     "Não é permitido excluir um cargo estrutural do sistema."
+            );
+        }
+        if (vinculoRepository != null && vinculoRepository.existsByCargoId(id)) {
+            throw new ConflitoException(
+                    "Não é possível excluir este cargo pois existem vínculos de estudantes que o referenciam. Desative o cargo em vez de excluí-lo."
             );
         }
         cargoRepository.delete(cargo);

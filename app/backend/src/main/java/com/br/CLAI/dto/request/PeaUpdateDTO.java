@@ -1,5 +1,6 @@
 package com.br.CLAI.dto.request;
 
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
@@ -19,14 +20,17 @@ public record PeaUpdateDTO(
         @Size(max = 255, message = "O nome do docente deve ter no máximo 255 caracteres")
         String docente,
 
+        @Pattern(regexp = "(?s).*\\S.*", message = "O objetivo geral não pode ficar em branco")
         String objetivoGeral,
 
         String objetivosEspecificos,
 
         String conteudosProgramaticos,
 
+        @Pattern(regexp = "(?s).*\\S.*", message = "A metodologia não pode ficar em branco")
         String metodologia,
 
+        @Pattern(regexp = "(?s).*\\S.*", message = "A avaliação não pode ficar em branco")
         String avaliacao,
 
         String bibliografiaBasica,

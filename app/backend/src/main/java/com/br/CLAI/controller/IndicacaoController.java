@@ -101,11 +101,13 @@ public class IndicacaoController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('PROFESSOR', 'CLAI_PSICOPEDAGOGO', 'COORDENADOR', 'ADMIN')")
     public ResponseEntity<IndicacaoResponseDTO> buscarPorId(@PathVariable UUID id) {
         return ResponseEntity.ok(service.buscarPorId(id));
     }
 
     @GetMapping("/aluno/{alunoId}")
+    @PreAuthorize("hasAnyRole('PROFESSOR', 'CLAI_PSICOPEDAGOGO', 'COORDENADOR', 'ADMIN')")
     public ResponseEntity<List<IndicacaoResponseDTO>> listarPorAluno(@PathVariable UUID alunoId) {
         return ResponseEntity.ok(service.listarPorAluno(alunoId));
     }

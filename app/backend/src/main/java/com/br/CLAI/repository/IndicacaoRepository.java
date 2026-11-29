@@ -25,5 +25,7 @@ public interface IndicacaoRepository extends JpaRepository<Indicacao, UUID> {
     @EntityGraph(attributePaths = {"aluno", "solicitante", "disciplinasObservadas", "estudoDeCaso"})
     List<Indicacao> findAllByOrderByCriadoEmDesc();
 
+    List<Indicacao> findByEstudoDeCasoId(UUID estudoDeCasoId);
+
     boolean existsByAlunoIdAndStatusAndIdNot(UUID alunoId, StatusIndicacao status, UUID id);
 }

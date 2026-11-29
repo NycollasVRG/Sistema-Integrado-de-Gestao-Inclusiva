@@ -1,5 +1,7 @@
 package com.br.CLAI.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -7,6 +9,8 @@ public class NotificacaoResponseDTO {
     private UUID id;
     private String perfilDestinatario;
     private UUID usuarioDestinatarioId;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private UUID alunoId;
     private String titulo;
     private String mensagem;
     private String linkReferencia;
@@ -17,13 +21,18 @@ public class NotificacaoResponseDTO {
     }
 
     public NotificacaoResponseDTO(UUID id, String perfilDestinatario, String titulo, String mensagem, String linkReferencia, Boolean lida, LocalDateTime criadoEm) {
-        this(id, perfilDestinatario, null, titulo, mensagem, linkReferencia, lida, criadoEm);
+        this(id, perfilDestinatario, null, null, titulo, mensagem, linkReferencia, lida, criadoEm);
     }
 
     public NotificacaoResponseDTO(UUID id, String perfilDestinatario, UUID usuarioDestinatarioId, String titulo, String mensagem, String linkReferencia, Boolean lida, LocalDateTime criadoEm) {
+        this(id, perfilDestinatario, usuarioDestinatarioId, null, titulo, mensagem, linkReferencia, lida, criadoEm);
+    }
+
+    public NotificacaoResponseDTO(UUID id, String perfilDestinatario, UUID usuarioDestinatarioId, UUID alunoId, String titulo, String mensagem, String linkReferencia, Boolean lida, LocalDateTime criadoEm) {
         this.id = id;
         this.perfilDestinatario = perfilDestinatario;
         this.usuarioDestinatarioId = usuarioDestinatarioId;
+        this.alunoId = alunoId;
         this.titulo = titulo;
         this.mensagem = mensagem;
         this.linkReferencia = linkReferencia;
@@ -53,6 +62,14 @@ public class NotificacaoResponseDTO {
 
     public void setUsuarioDestinatarioId(UUID usuarioDestinatarioId) {
         this.usuarioDestinatarioId = usuarioDestinatarioId;
+    }
+
+    public UUID getAlunoId() {
+        return alunoId;
+    }
+
+    public void setAlunoId(UUID alunoId) {
+        this.alunoId = alunoId;
     }
 
     public String getTitulo() {

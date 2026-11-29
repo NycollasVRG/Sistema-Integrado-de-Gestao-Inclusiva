@@ -109,8 +109,11 @@ public class VinculoEstudanteService {
 
     @Transactional(readOnly = true)
     public List<VinculoEstudanteResponseDTO> listarPorEstudante(UUID alunoId) {
-        if (alunoId == null || !alunoRepository.existsById(alunoId)) {
+        if (alunoId == null) {
             throw new RegraDeNegocioException(MSG_ESTUDANTE_NAO_ENCONTRADO);
+        }
+        if (!alunoRepository.existsById(alunoId)) {
+            throw new NaoEncontradoException(MSG_ESTUDANTE_NAO_ENCONTRADO);
         }
         return vinculoRepository.findByAlunoIdOrderByUsuarioNomeAsc(alunoId).stream()
                 .map(VinculoEstudanteResponseDTO::fromEntity)
@@ -121,7 +124,7 @@ public class VinculoEstudanteService {
     public VinculoEstudanteResponseDTO vincular(VinculoEstudanteRequestDTO dto, UUID coordenadorId) {
         Usuario profissional = exigirProfissionalAtivo(dto.usuarioId());
         Aluno aluno = alunoRepository.findById(dto.alunoId())
-                .orElseThrow(() -> new RegraDeNegocioException(MSG_ESTUDANTE_NAO_ENCONTRADO));
+                .orElseThrow(() -> new NaoEncontradoException(MSG_ESTUDANTE_NAO_ENCONTRADO));
 
         if (vinculoRepository.existsByUsuarioIdAndAlunoId(profissional.getId(), aluno.getId())) {
             throw new ConflitoException(MSG_VINCULO_DUPLICADO);
@@ -235,7 +238,7 @@ public class VinculoEstudanteService {
             throw new RegraDeNegocioException(MSG_PROFISSIONAL_NAO_ENCONTRADO);
         }
         return usuarioRepository.findById(usuarioId)
-                .orElseThrow(() -> new RegraDeNegocioException(MSG_PROFISSIONAL_NAO_ENCONTRADO));
+                .orElseThrow(() -> new NaoEncontradoException(MSG_PROFISSIONAL_NAO_ENCONTRADO));
     }
 
     private Usuario exigirProfissionalAtivo(UUID usuarioId) {
@@ -249,7 +252,7 @@ public class VinculoEstudanteService {
     private Cargo resolverCargo(UUID cargoId, Usuario profissional) {
         if (cargoId != null) {
             Cargo cargo = cargoRepository.findById(cargoId)
-                    .orElseThrow(() -> new RegraDeNegocioException("Cargo não encontrado com o ID informado."));
+                    .orElseThrow(() -> new NaoEncontradoException("Cargo não encontrado com o ID informado."));
             if (!Boolean.TRUE.equals(cargo.getAtivo())) {
                 throw new RegraDeNegocioException("Não é possível vincular utilizando um cargo inativo.");
             }

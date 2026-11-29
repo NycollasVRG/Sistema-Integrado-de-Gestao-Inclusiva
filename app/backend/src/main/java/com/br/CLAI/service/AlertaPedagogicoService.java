@@ -426,20 +426,7 @@ public class AlertaPedagogicoService {
     }
 
     private String normalizarParaLike(String valor) {
-        if (valor == null) {
-            return "";
-        }
-        String trimmed = valor.trim();
-        if (trimmed.isEmpty()) {
-            return "";
-        }
-        String semAcentos = Normalizer.normalize(trimmed, Normalizer.Form.NFD)
-                .replaceAll("\\p{M}+", "")
-                .toLowerCase(Locale.ROOT);
-        return semAcentos
-                .replace("!", "!!")
-                .replace("%", "!%")
-                .replace("_", "!_");
+        return com.br.CLAI.util.BuscaTextualUtils.normalizarParaLike(valor);
     }
 
     private AlertaPedagogicoResponseDTO toResponse(AlertaPedagogico entity) {

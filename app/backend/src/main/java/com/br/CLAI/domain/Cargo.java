@@ -6,6 +6,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.BatchSize;
 
 /**
  * Entidade de domínio representando um cargo institucional no SIGI/CLAI.
@@ -14,6 +15,7 @@ import jakarta.persistence.Table;
  */
 @Entity
 @Table(name = "cargo", schema = "sigi")
+@BatchSize(size = 50)
 public class Cargo extends BaseEntity {
 
     @Column(name = "codigo", nullable = false, length = 50)

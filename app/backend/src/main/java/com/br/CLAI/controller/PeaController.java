@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
@@ -79,6 +80,7 @@ public class PeaController {
 
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('PROFESSOR', 'CLAI_PSICOPEDAGOGO', 'COORDENADOR', 'ADMIN')")
     public ResponseEntity<PeaResponseDTO> criar(
             @Valid @RequestBody PeaRequestDTO dto,
             @AuthenticationPrincipal Jwt jwtAutenticado) {
@@ -92,6 +94,7 @@ public class PeaController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('PROFESSOR', 'CLAI_PSICOPEDAGOGO', 'COORDENADOR', 'ADMIN')")
     public ResponseEntity<PeaResponseDTO> atualizar(
             @PathVariable UUID id,
             @Valid @RequestBody PeaUpdateDTO dto,
@@ -104,6 +107,7 @@ public class PeaController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('PROFESSOR', 'CLAI_PSICOPEDAGOGO', 'COORDENADOR', 'ADMIN')")
     public ResponseEntity<Void> excluir(
             @PathVariable UUID id,
             @AuthenticationPrincipal Jwt jwtAutenticado) {

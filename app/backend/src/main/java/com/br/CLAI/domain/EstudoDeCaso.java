@@ -9,6 +9,7 @@ import java.util.List;
 
 @Entity
 @Table(name = "estudo_de_caso", schema = "sigi")
+@BatchSize(size = 50)
 public class EstudoDeCaso extends BaseEntity {
 
     @ManyToOne

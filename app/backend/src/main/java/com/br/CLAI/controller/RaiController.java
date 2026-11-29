@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -40,12 +41,14 @@ public class RaiController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('PROFESSOR', 'CLAI_PSICOPEDAGOGO', 'COORDENADOR', 'ADMIN')")
     public ResponseEntity<RaiResponseDTO> emitirRai(@Valid @RequestBody RaiRequestDTO dto) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(raiService.emitirRai(dto, extrairUsuarioIdAutenticado()));
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('PROFESSOR', 'CLAI_PSICOPEDAGOGO', 'COORDENADOR', 'ADMIN')")
     public ResponseEntity<RaiResponseDTO> atualizarRai(
             @PathVariable UUID id,
             @Valid @RequestBody RaiRequestDTO dto) {
@@ -53,6 +56,7 @@ public class RaiController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('PROFESSOR', 'CLAI_PSICOPEDAGOGO', 'COORDENADOR', 'ADMIN')")
     public ResponseEntity<Void> excluirRai(@PathVariable UUID id) {
         raiService.excluirRai(id, extrairUsuarioIdAutenticado());
         return ResponseEntity.noContent().build();

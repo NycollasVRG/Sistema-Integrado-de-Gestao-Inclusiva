@@ -13,6 +13,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
@@ -22,7 +23,6 @@ import java.util.UUID;
 /** US 12 - Gestão cadastral de alunos e tags de dificuldade. */
 @RestController
 @RequestMapping("/api/alunos")
-@CrossOrigin(origins = "*")
 public class AlunoController {
 
     private final AlunoService service;
@@ -35,6 +35,7 @@ public class AlunoController {
     }
 
     @PostMapping
+    @PreAuthorize("@rbacGuard.temRestricaoModeradaOuSuperior()")
     public ResponseEntity<AlunoResponseDTO> criar(
             @Valid @RequestBody AlunoRequestDTO dto,
             @AuthenticationPrincipal Jwt jwtAutenticado) {
@@ -69,6 +70,7 @@ public class AlunoController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("@rbacGuard.temRestricaoModeradaOuSuperior()")
     public ResponseEntity<AlunoResponseDTO> atualizar(
             @PathVariable UUID id,
             @Valid @RequestBody AlunoRequestDTO dto,
@@ -80,6 +82,7 @@ public class AlunoController {
 
     /** Soft delete. Opcionalmente ?status=EVADIDO (padrão: INATIVO). */
     @DeleteMapping("/{id}")
+    @PreAuthorize("@rbacGuard.temRestricaoModeradaOuSuperior()")
     public ResponseEntity<Void> inativar(
             @PathVariable UUID id,
             @RequestParam(required = false) StatusAluno status,

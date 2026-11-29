@@ -1,5 +1,6 @@
 package com.br.CLAI.dto.request;
 
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -21,6 +22,7 @@ public record PlanoAcaoRequestDTO(
         @Size(max = 30, message = "O telefone do estudante deve ter no máximo 30 caracteres")
         String telefoneEstudante,
 
+        @Email(message = "O e-mail do estudante deve possuir um formato válido")
         @Size(max = 255, message = "O e-mail do estudante deve ter no máximo 255 caracteres")
         String emailEstudante,
 
@@ -33,6 +35,7 @@ public record PlanoAcaoRequestDTO(
         @Size(max = 30, message = "O telefone do responsável deve ter no máximo 30 caracteres")
         String telefoneResponsavel,
 
+        @Email(message = "O e-mail do responsável deve possuir um formato válido")
         @Size(max = 255, message = "O e-mail do responsável deve ter no máximo 255 caracteres")
         String emailResponsavel,
 

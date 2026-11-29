@@ -53,22 +53,28 @@ public class RbacGuard {
         }
         Usuario usuario = new Usuario();
 
-        String userIdStr = jwt.getClaimAsString("userId");
-        if (userIdStr != null && !userIdStr.isBlank()) {
-            usuario.setId(UUID.fromString(userIdStr));
-        }
+        try {
+            String userIdStr = jwt.getClaimAsString("userId");
+            if (userIdStr != null && !userIdStr.isBlank()) {
+                usuario.setId(UUID.fromString(userIdStr));
+            }
 
-        usuario.setEmail(jwt.getSubject());
-        usuario.setNome(jwt.getClaimAsString("nome"));
+            usuario.setEmail(jwt.getSubject());
+            usuario.setNome(jwt.getClaimAsString("nome"));
 
-        String roleStr = jwt.getClaimAsString("role");
-        if (roleStr != null && !roleStr.isBlank()) {
-            usuario.setRole(Role.valueOf(roleStr));
-        }
+            String roleStr = jwt.getClaimAsString("role");
+            if (roleStr != null && !roleStr.isBlank()) {
+                usuario.setRole(Role.valueOf(roleStr));
+            }
 
-        String nivelStr = jwt.getClaimAsString("nivelRestricao");
-        if (nivelStr != null && !nivelStr.isBlank()) {
-            usuario.setNivelRestricao(NivelRestricao.valueOf(nivelStr));
+            String nivelStr = jwt.getClaimAsString("nivelRestricao");
+            if (nivelStr != null && !nivelStr.isBlank()) {
+                usuario.setNivelRestricao(NivelRestricao.valueOf(nivelStr));
+            }
+        } catch (IllegalArgumentException ex) {
+            throw new AuthenticationCredentialsNotFoundException(
+                    "Token JWT contém claims de identidade ou perfil inválidas.", ex
+            );
         }
 
         Boolean authSaude = jwt.getClaimAsBoolean("autorizacaoSaude");
@@ -237,6 +243,9 @@ public class RbacGuard {
         Optional<Usuario> usuarioOpt = getUsuarioAutenticado();
         if (usuarioOpt.isPresent()) {
             Usuario usuario = usuarioOpt.get();
+            if (!Boolean.TRUE.equals(usuario.getAcessoAtivo())) {
+                return false;
+            }
             return usuario.getNivelRestricao() == NivelRestricao.ACESSO_FUNCIONAL
                     || usuario.getRole() == Role.PROFESSOR
                     || usuario.getRole() == Role.ALUNO_APOIADOR;
@@ -282,7 +291,9 @@ public class RbacGuard {
 
         Optional<Usuario> usuarioOpt = getUsuarioAutenticado();
         if (usuarioOpt.isPresent()) {
-            return Boolean.TRUE.equals(usuarioOpt.get().getAutorizacaoSaude());
+            Usuario usuario = usuarioOpt.get();
+            return Boolean.TRUE.equals(usuario.getAcessoAtivo())
+                    && Boolean.TRUE.equals(usuario.getAutorizacaoSaude());
         }
 
         return possuiAlgumaAuthority(auth.getAuthorities(), Set.of("AUTH_SAUDE"));

@@ -3,11 +3,15 @@ package com.br.CLAI.dto.request;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+import java.util.UUID;
+
 public class NotificacaoRequestDTO {
 
     @NotBlank(message = "O perfil destinatário é obrigatório.")
     @Size(max = 50, message = "O perfil destinatário não pode exceder 50 caracteres.")
     private String perfilDestinatario;
+
+    private UUID alunoId;
 
     @NotBlank(message = "O título da notificação é obrigatório.")
     @Size(max = 255, message = "O título não pode exceder 255 caracteres.")
@@ -35,6 +39,14 @@ public class NotificacaoRequestDTO {
 
     public void setPerfilDestinatario(String perfilDestinatario) {
         this.perfilDestinatario = perfilDestinatario;
+    }
+
+    public UUID getAlunoId() {
+        return alunoId;
+    }
+
+    public void setAlunoId(UUID alunoId) {
+        this.alunoId = alunoId;
     }
 
     public String getTitulo() {

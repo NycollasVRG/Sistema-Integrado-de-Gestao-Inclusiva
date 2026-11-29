@@ -15,6 +15,7 @@ import com.br.CLAI.domain.enums.StatusAluno;
 import com.br.CLAI.domain.enums.StatusEstudoCaso;
 import com.br.CLAI.dto.response.AlunoResponseDTO;
 import com.br.CLAI.dto.response.EstudoDeCasoResponseDTO;
+import com.br.CLAI.dto.response.IndicadorRespostaDTO;
 import com.br.CLAI.dto.response.PeaResponseDTO;
 import com.br.CLAI.dto.response.PeiResponseDTO;
 import com.br.CLAI.mapper.AlunoMapper;
@@ -248,7 +249,7 @@ class OsivDisabledLazyLoadingIntegrationTest {
         IndicadorReutilizavelService indicadorService = new IndicadorReutilizavelService(indicadorRepository);
         IndicadorReutilizavelController indicadorController = new IndicadorReutilizavelController(indicadorService);
 
-        List<IndicadorReutilizavelController.IndicadorResposta> indResp = indicadorController.listar();
+        List<IndicadorRespostaDTO> indResp = indicadorController.listar();
         assertEquals(1, indResp.size());
         assertEquals("TDAH", indResp.getFirst().nome());
     }
