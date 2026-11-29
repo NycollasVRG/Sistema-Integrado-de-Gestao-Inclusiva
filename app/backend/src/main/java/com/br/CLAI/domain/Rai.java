@@ -2,6 +2,7 @@ package com.br.CLAI.domain;
 
 import com.br.CLAI.domain.enums.TipoRelatorio;
 import jakarta.persistence.*;
+import org.hibernate.annotations.BatchSize;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -100,8 +101,9 @@ public class Rai extends BaseEntity {
     @Column(name = "assinatura_docente", length = 255)
     private String assinaturaDocente;
 
-    @OneToMany(mappedBy = "rai", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @OneToMany(mappedBy = "rai", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @OrderBy("ordem ASC")
+    @BatchSize(size = 50)
     private List<RaiHabilidade> habilidadesDesenvolvidas = new ArrayList<>();
 
     public Rai() {

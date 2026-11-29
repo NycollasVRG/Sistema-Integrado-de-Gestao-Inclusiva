@@ -41,6 +41,9 @@ public class AuditLog {
     @Column(name = "entidade_id", updatable = false)
     private UUID entidadeId;
 
+    @Column(name = "aluno_id", updatable = false)
+    private UUID alunoId;
+
     @Column(name = "endpoint", nullable = false, length = 500, updatable = false)
     private String endpoint;
 
@@ -66,10 +69,25 @@ public class AuditLog {
             String detalhes,
             LocalDateTime timestamp
     ) {
+        this(usuarioId, acao, entidade, entidadeId, null, endpoint, metodoHttp, detalhes, timestamp);
+    }
+
+    public AuditLog(
+            UUID usuarioId,
+            String acao,
+            String entidade,
+            UUID entidadeId,
+            UUID alunoId,
+            String endpoint,
+            String metodoHttp,
+            String detalhes,
+            LocalDateTime timestamp
+    ) {
         this.usuarioId = usuarioId;
         this.acao = acao;
         this.entidade = entidade;
         this.entidadeId = entidadeId;
+        this.alunoId = alunoId;
         this.endpoint = endpoint;
         this.metodoHttp = metodoHttp;
         this.detalhes = detalhes;
@@ -112,6 +130,10 @@ public class AuditLog {
 
     public UUID getEntidadeId() {
         return entidadeId;
+    }
+
+    public UUID getAlunoId() {
+        return alunoId;
     }
 
     public String getEndpoint() {

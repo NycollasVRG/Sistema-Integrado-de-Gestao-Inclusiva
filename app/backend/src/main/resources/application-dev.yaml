@@ -17,10 +17,10 @@ logging:
   level:
     root: INFO
     com.br.CLAI: DEBUG
-    org.springframework.security: DEBUG
-    org.springframework.web: DEBUG
+    org.springframework.security: INFO
+    org.springframework.web: INFO
     org.hibernate.SQL: DEBUG
-    org.hibernate.orm.jdbc.bind: TRACE
+    org.hibernate.orm.jdbc.bind: WARN
 
 sigi:
   security:

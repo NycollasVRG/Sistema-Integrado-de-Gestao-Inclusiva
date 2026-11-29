@@ -9,6 +9,7 @@ import java.util.Set;
 
 @Entity
 @Table(name = "aluno", schema = "sigi")
+@BatchSize(size = 50)
 public class Aluno extends BaseEntity {
 
     @Column(name = "nome", nullable = false)

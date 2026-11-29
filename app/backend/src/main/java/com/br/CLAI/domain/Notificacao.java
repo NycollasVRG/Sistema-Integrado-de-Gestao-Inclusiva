@@ -21,6 +21,9 @@ public class Notificacao extends BaseEntity {
     @Column(name = "usuario_destinatario_id")
     private UUID usuarioDestinatarioId;
 
+    @Column(name = "aluno_id")
+    private UUID alunoId;
+
     @Column(nullable = false, length = 255)
     private String titulo;
 
@@ -42,8 +45,14 @@ public class Notificacao extends BaseEntity {
 
     public Notificacao(String perfilDestinatario, UUID usuarioDestinatarioId, String titulo,
                        String mensagem, String linkReferencia) {
+        this(perfilDestinatario, usuarioDestinatarioId, null, titulo, mensagem, linkReferencia);
+    }
+
+    public Notificacao(String perfilDestinatario, UUID usuarioDestinatarioId, UUID alunoId, String titulo,
+                       String mensagem, String linkReferencia) {
         this.perfilDestinatario = perfilDestinatario;
         this.usuarioDestinatarioId = usuarioDestinatarioId;
+        this.alunoId = alunoId;
         this.titulo = titulo;
         this.mensagem = mensagem;
         this.linkReferencia = linkReferencia;
@@ -75,6 +84,14 @@ public class Notificacao extends BaseEntity {
 
     public void setUsuarioDestinatarioId(UUID usuarioDestinatarioId) {
         this.usuarioDestinatarioId = usuarioDestinatarioId;
+    }
+
+    public UUID getAlunoId() {
+        return alunoId;
+    }
+
+    public void setAlunoId(UUID alunoId) {
+        this.alunoId = alunoId;
     }
 
     public String getTitulo() {
