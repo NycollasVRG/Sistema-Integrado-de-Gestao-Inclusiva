@@ -124,7 +124,7 @@ export const FormularioEstudoDeCaso: React.FC<FormularioEstudoDeCasoProps> = ({
     setErroHistorico(null);
     setErroIndicadores(null);
     setTentouConcluir(false);
-  }, [estudoExistente, aluno]);
+  }, [estudoExistente, aluno.id]);
 
   // Alterna seleção de indicador / dificuldade
   const toggleIndicador = (id: string) => {
@@ -199,12 +199,16 @@ export const FormularioEstudoDeCaso: React.FC<FormularioEstudoDeCasoProps> = ({
 
   const dataUltimaAlteracao = formatarDataHora(estudoExistente?.atualizadoEm);
 
+  const indicadoresIniciais = estudoExistente?.indicadoresIds ?? [];
+  const indicadoresMudaram =
+    indicadoresSelecionados.length !== indicadoresIniciais.length ||
+    indicadoresSelecionados.some((id) => !indicadoresIniciais.includes(id));
+
   const isDirty =
     !somenteLeitura &&
     (diagnostico !== (estudoExistente?.diagnosticoInicial || '') ||
       historico !== (estudoExistente?.historico || '') ||
-      JSON.stringify(indicadoresSelecionados) !==
-        JSON.stringify(estudoExistente?.indicadoresIds || []));
+      indicadoresMudaram);
 
   // Exige confirmação antes de qualquer ação que descarte alterações não salvas
   const comConfirmacaoDeDescarte = (acao: () => void) => {
