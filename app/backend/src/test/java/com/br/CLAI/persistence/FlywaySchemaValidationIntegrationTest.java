@@ -66,6 +66,7 @@ class FlywaySchemaValidationIntegrationTest {
                 "V14__alinhamento_anexos_oficiais_clai.sql",
                 "V15__create_cargo.sql",
                 "V16__create_vinculo_estudante_profissional.sql",
+                "V17__hardening_constraints_indexes_audit_and_pei_permissoes.sql",
                 "R__01_seed_us11_rbac.sql",
                 "R__02_seed_us02_estudo_caso.sql",
                 "R__03_seed_us03_planejamento_pedagogico.sql",
@@ -76,8 +77,8 @@ class FlywaySchemaValidationIntegrationTest {
                 "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'sigi' AND table_type = 'BASE TABLE'",
                 Integer.class
         );
-        assertEquals(27, totalTabelasSigi,
-                "26 tabelas de domínio (incluindo audit_log, alerta_pedagogico, rai_habilidade, cargo e vinculo_estudante_profissional) + flyway_schema_history no schema sigi.");
+        assertEquals(28, totalTabelasSigi,
+                "27 tabelas de domínio (incluindo pei_anexo_role_permitida, audit_log, alerta_pedagogico, rai_habilidade, cargo e vinculo_estudante_profissional) + flyway_schema_history no schema sigi.");
 
         Integer indiceEstudoAtivo = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM pg_indexes WHERE schemaname = 'sigi' AND indexname = 'idx_estudo_caso_ativo'",
@@ -128,7 +129,8 @@ class FlywaySchemaValidationIntegrationTest {
                 "V13__create_alerta_pedagogico.sql",
                 "V14__alinhamento_anexos_oficiais_clai.sql",
                 "V15__create_cargo.sql",
-                "V16__create_vinculo_estudante_profissional.sql"
+                "V16__create_vinculo_estudante_profissional.sql",
+                "V17__hardening_constraints_indexes_audit_and_pei_permissoes.sql"
         ), scriptsPrd);
 
         try (Connection prdConn = DriverManager.getConnection(prdUrl, postgres.getUsername(), postgres.getPassword());

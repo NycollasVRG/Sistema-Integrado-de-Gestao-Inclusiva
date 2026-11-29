@@ -105,8 +105,8 @@ class OrdenacaoETimelineServiceTest {
         when(alunoRepository.findById(alunoId)).thenReturn(Optional.of(aluno));
         when(estudoDeCasoRepository.findByAlunoId(alunoId))
                 .thenReturn(List.of(encerradoAntigo, rascunhoMaisNovo, encerradoRecente));
-        when(peiRepository.findByAcompanhamento_Aluno_Id(alunoId)).thenReturn(List.of());
-        when(peaRepository.findByAcompanhamento_Aluno_Id(alunoId)).thenReturn(List.of());
+        when(peiRepository.countByAcompanhamento_Aluno_Id(alunoId)).thenReturn(0L);
+        when(peaRepository.countByAcompanhamento_Aluno_Id(alunoId)).thenReturn(0L);
         when(anexoEstudanteRepository.findByAlunoIdOrderByCriadoEmDesc(alunoId)).thenReturn(List.of());
         when(rbacGuard.podeAcessarDadosSensiveis()).thenReturn(true);
 

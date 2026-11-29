@@ -130,9 +130,10 @@ class AtaReuniaoSecurityIntegrationTest {
     }
 
     @Test
-    @DisplayName("PROFESSOR recebe 403 ao criar ata, mas pode ler atas (200)")
-    void professorDeveReceber403NaEscritaE200NaLeitura() throws Exception {
+    @DisplayName("PROFESSOR recebe 403 tanto ao criar quanto ao ler atas restritas")
+    void professorDeveReceber403NaEscritaENaLeitura() throws Exception {
         String tokenProf = jwtService.gerarToken(professor);
+        String tokenPsico = jwtService.gerarToken(psicopedagogo);
         UUID alunoId = UUID.randomUUID();
         UUID ataId = UUID.randomUUID();
 
@@ -153,10 +154,16 @@ class AtaReuniaoSecurityIntegrationTest {
 
         verify(ataReuniaoService, never()).criar(any(), any());
 
+        mockMvc.perform(get("/api/atas/{id}", ataId)
+                        .header("Authorization", "Bearer " + tokenProf))
+                .andExpect(status().isForbidden());
+
+        verify(ataReuniaoService, never()).buscarPorId(any());
+
         when(ataReuniaoService.buscarPorId(ataId)).thenReturn(criarResponseExemplo(ataId, alunoId));
 
         mockMvc.perform(get("/api/atas/{id}", ataId)
-                        .header("Authorization", "Bearer " + tokenProf))
+                        .header("Authorization", "Bearer " + tokenPsico))
                 .andExpect(status().isOk());
     }
 

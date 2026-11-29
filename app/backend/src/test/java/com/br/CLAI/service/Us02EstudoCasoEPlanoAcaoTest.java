@@ -119,14 +119,17 @@ class Us02EstudoCasoEPlanoAcaoTest {
         jwtService = new JwtService(securityConfig.jwtEncoder(), 28800000L);
         RbacGuard rbacGuard = new RbacGuard();
 
-        EstudoDeCasoMapper estudoMapper = new EstudoDeCasoMapper(rbacGuard, usuarioRepository);
+        EstudoDeCasoMapper estudoMapper = new EstudoDeCasoMapper(rbacGuard);
         EstudoDeCasoValidator estudoValidator = new EstudoDeCasoValidator();
         EstudoDeCasoService estudoService = new EstudoDeCasoService(
                 estudoDeCasoRepository,
                 alunoRepository,
                 indicadorRepository,
                 estudoValidator,
-                estudoMapper
+                estudoMapper,
+                null,
+                null,
+                usuarioRepository
         );
 
         PlanoAcaoMapper planoMapper = new PlanoAcaoMapper();
@@ -355,37 +358,60 @@ class Us02EstudoCasoEPlanoAcaoTest {
     // =========================================================================
 
     @Test
-    @DisplayName("TA2.2: PATCH /api/estudos-de-caso/{id}/reabrir deve reverter para RASCUNHO e expor atualizadoPor (id e nome)")
+    @DisplayName("TA2.2: Estudo concluído permanece imutável, reabrir gera nova versão RASCUNHO (v2) e concluído também pode ser excluído (DELETE)")
     void ta22DeveReabrirEstudoConcluidoERegistrarAuditoria() throws Exception {
         String tokenCoordenador = jwtService.gerarToken(coordenadorUser);
 
         EstudoDeCaso concluido = new EstudoDeCaso(alunoTeste, StatusEstudoCaso.ENCERRADO, "Diagnóstico validado");
         UUID estudoId = UUID.fromString("44444444-4444-4444-4444-444444444444");
         concluido.setId(estudoId);
+        concluido.setVersao(1);
         concluido.setHistorico("Histórico escolar completo");
         concluido.setIndicadores(List.of(indicadorTeste));
         concluido.setAtualizadoPor(psicopedagogaUser.getId());
         estudosEmMemoria.add(concluido);
 
-        mockMvc.perform(patch("/api/estudos-de-caso/{id}/reabrir", estudoId)
+        // 1. PUT direto sobre estudo concluído deve ser bloqueado (imutabilidade de conteúdo)
+        mockMvc.perform(put("/api/estudos-de-caso/{id}", estudoId)
+                        .header("Authorization", "Bearer " + tokenCoordenador)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"ENCERRADO\",\"diagnosticoInicial\":\"Tentativa de mutar concluído\",\"historico\":\"H\",\"indicadoresIds\":[\"" + indicadorId + "\"]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        // 2. PATCH /reabrir cria NOVA versão em RASCUNHO (versao=2, estudoOrigemId=estudoId), mantendo o concluído intacto
+        var reaberturaResult = mockMvc.perform(patch("/api/estudos-de-caso/{id}/reabrir", estudoId)
                         .header("Authorization", "Bearer " + tokenCoordenador))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(estudoId.toString()))
                 .andExpect(jsonPath("$.status").value("RASCUNHO"))
+                .andExpect(jsonPath("$.versao").value(2))
+                .andExpect(jsonPath("$.estudoOrigemId").value(estudoId.toString()))
                 .andExpect(jsonPath("$.atualizadoEm").isNotEmpty())
                 .andExpect(jsonPath("$.atualizadoPor.id").value(coordenadorUser.getId().toString()))
-                .andExpect(jsonPath("$.atualizadoPor.nome").value("Prof. Carlos Coordenador"));
+                .andExpect(jsonPath("$.atualizadoPor.nome").value("Prof. Carlos Coordenador"))
+                .andReturn();
 
-        assertEquals(StatusEstudoCaso.RASCUNHO, concluido.getStatus());
-        assertEquals(coordenadorUser.getId(), concluido.getAtualizadoPor());
-        assertNotNull(concluido.getAtualizadoEm());
+        assertEquals(StatusEstudoCaso.ENCERRADO, concluido.getStatus(), "O estudo concluído original deve permanecer imutável em ENCERRADO.");
+        assertEquals(2, estudosEmMemoria.size());
+        EstudoDeCaso novaVersaoRascunho = estudosEmMemoria.stream()
+                .filter(e -> !estudoId.equals(e.getId()))
+                .findFirst()
+                .orElseThrow();
+        assertEquals(StatusEstudoCaso.RASCUNHO, novaVersaoRascunho.getStatus());
 
-        // Tentar reabrir novamente quando já é RASCUNHO deve retornar HTTP 400 RFC 9457
-        mockMvc.perform(patch("/api/estudos-de-caso/{id}/reabrir", estudoId)
+        // 3. Tentar reabrir a nova versão que já está em RASCUNHO deve retornar HTTP 400 RFC 9457
+        mockMvc.perform(patch("/api/estudos-de-caso/{id}/reabrir", novaVersaoRascunho.getId())
                         .header("Authorization", "Bearer " + tokenCoordenador))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.title").value("Erro de Regra de Negócio"));
+
+        // 4. Novidade aprovada: também é permitido remover (soft-delete) um Estudo de Caso concluído
+        mockMvc.perform(delete("/api/estudos-de-caso/{id}", estudoId)
+                        .header("Authorization", "Bearer " + tokenCoordenador))
+                .andExpect(status().isNoContent());
+
+        verify(estudoDeCasoRepository).delete(concluido);
     }
 
     // =========================================================================

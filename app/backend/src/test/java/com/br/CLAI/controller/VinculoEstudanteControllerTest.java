@@ -186,13 +186,13 @@ class VinculoEstudanteControllerTest {
     }
 
     @Test
-    @DisplayName("Retorna 400 Bad Request quando o professor/profissional, estudante ou cargo não existir ou estiver inativo")
-    void deveRetornarBadRequestQuandoProfissionalOuEntidadeNaoExistir() throws Exception {
+    @DisplayName("Retorna 404 Not Found quando o professor/profissional, estudante ou cargo não existir e 400 Bad Request quando estiver inativo")
+    void deveRetornarNotFoundQuandoEntidadeNaoExistirEBadRequestQuandoInativo() throws Exception {
         UUID professorInexistente = UUID.randomUUID();
         UUID alunoInexistente = UUID.randomUUID();
         UUID cargoInexistente = UUID.randomUUID();
 
-        // POST com professor inexistente -> 400 Bad Request
+        // POST com professor inexistente -> 404 Not Found
         mockMvc.perform(post("/api/vinculos")
                         .header("Authorization", "Bearer " + tokenCoordenador)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -202,22 +202,22 @@ class VinculoEstudanteControllerTest {
                                   "alunoId": "%s"
                                 }
                                 """.formatted(professorInexistente, alunoA.getId())))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400));
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
 
-        // PUT sincronizar com professor inexistente -> 400 Bad Request
+        // PUT sincronizar com professor inexistente -> 404 Not Found
         mockMvc.perform(put("/api/vinculos/profissionais/" + professorInexistente + "/estudantes")
                         .header("Authorization", "Bearer " + tokenCoordenador)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"alunosIds\": [\"" + alunoA.getId() + "\"]}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400));
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
 
-        // GET vínculos de professor inexistente -> 400 Bad Request
+        // GET vínculos de professor inexistente -> 404 Not Found
         mockMvc.perform(get("/api/vinculos/profissionais/" + professorInexistente)
                         .header("Authorization", "Bearer " + tokenCoordenador))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400));
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
 
         // POST com profissional inativo -> 400 Bad Request
         Usuario professorInativo = criarUsuario(
@@ -236,7 +236,7 @@ class VinculoEstudanteControllerTest {
                                 """.formatted(professorInativo.getId(), alunoA.getId())))
                 .andExpect(status().isBadRequest());
 
-        // POST com estudante inexistente -> 400 Bad Request
+        // POST com estudante inexistente -> 404 Not Found
         mockMvc.perform(post("/api/vinculos")
                         .header("Authorization", "Bearer " + tokenCoordenador)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -246,9 +246,9 @@ class VinculoEstudanteControllerTest {
                                   "alunoId": "%s"
                                 }
                                 """.formatted(professor.getId(), alunoInexistente)))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isNotFound());
 
-        // POST com cargo inexistente -> 400 Bad Request
+        // POST com cargo inexistente -> 404 Not Found
         mockMvc.perform(post("/api/vinculos")
                         .header("Authorization", "Bearer " + tokenCoordenador)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -259,7 +259,7 @@ class VinculoEstudanteControllerTest {
                                   "cargoId": "%s"
                                 }
                                 """.formatted(professor.getId(), alunoA.getId(), cargoInexistente)))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isNotFound());
     }
 
     @Test

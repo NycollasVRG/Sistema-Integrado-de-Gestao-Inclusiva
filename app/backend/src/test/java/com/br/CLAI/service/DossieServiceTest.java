@@ -244,7 +244,8 @@ class DossieServiceTest {
         lenient().when(anexoEstudanteRepository.findByAlunoIdOrderByCriadoEmDesc(alunoId))
                 .thenReturn(List.of(laudoMedico, diagnosticoNeuro, documentoPedagogico));
         lenient().when(indicacaoRepository.findByAlunoIdOrderByCriadoEmDesc(alunoId)).thenReturn(List.of());
-        lenient().when(notificacaoRepository.findAll()).thenReturn(List.of(notificacaoConvocacao));
+        lenient().when(notificacaoRepository.buscarRelacionadasAoEstudante(any(UUID.class), anyCollection(), anyString(), anyString()))
+                .thenReturn(List.of(notificacaoConvocacao));
         lenient().when(auditLogRepository.save(any(AuditLog.class))).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(auditLogRepository.buscarRelacionadosAoEstudante(anyCollection(), anyString()))
                 .thenReturn(List.of(logPei, logLaudoSuperRestrito));
