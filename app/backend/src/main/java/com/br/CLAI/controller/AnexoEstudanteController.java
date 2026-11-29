@@ -4,10 +4,8 @@ import com.br.CLAI.domain.enums.TipoClassificacaoAnexo;
 import com.br.CLAI.dto.request.AtualizarPermissoesLaudoRequestDTO;
 import com.br.CLAI.dto.response.AnexoEstudanteResponseDTO;
 import com.br.CLAI.service.AnexoEstudanteService;
+import com.br.CLAI.util.ArquivoUploadUtils;
 import jakarta.validation.Valid;
-import org.springframework.http.CacheControl;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -24,7 +22,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 
@@ -39,6 +36,7 @@ public class AnexoEstudanteController {
     }
 
     @PostMapping(value = "/alunos/{id}/anexos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('PROFESSOR', 'CLAI_PSICOPEDAGOGO', 'COORDENADOR', 'ADMIN')")
     public ResponseEntity<AnexoEstudanteResponseDTO> uploadAnexo(
             @PathVariable("id") UUID id,
             @RequestParam(value = "arquivo", required = false) MultipartFile arquivo,
@@ -97,24 +95,11 @@ public class AnexoEstudanteController {
     ) {
         AnexoEstudanteService.AnexoDownloadPayload payload =
                 anexoEstudanteService.downloadAnexo(anexoId, jwtAutenticado);
-
-        MediaType mediaType;
-        try {
-            mediaType = MediaType.parseMediaType(payload.contentType());
-        } catch (Exception ex) {
-            mediaType = MediaType.APPLICATION_OCTET_STREAM;
-        }
-
-        ContentDisposition contentDisposition = ContentDisposition.attachment()
-                .filename(payload.nomeOriginal(), StandardCharsets.UTF_8)
-                .build();
-
-        return ResponseEntity.ok()
-                .contentType(mediaType)
-                .contentLength(payload.conteudo().length)
-                .cacheControl(CacheControl.noStore().mustRevalidate())
-                .header(HttpHeaders.CONTENT_DISPOSITION, contentDisposition.toString())
-                .body(payload.conteudo());
+        return ArquivoUploadUtils.construirRespostaDownload(
+                payload.nomeOriginal(),
+                payload.contentType(),
+                payload.conteudo()
+        );
     }
 }
 

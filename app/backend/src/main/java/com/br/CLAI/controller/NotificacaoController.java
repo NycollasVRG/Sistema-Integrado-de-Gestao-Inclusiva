@@ -3,12 +3,14 @@ package com.br.CLAI.controller;
 import com.br.CLAI.domain.Usuario;
 import com.br.CLAI.dto.request.NotificacaoRequestDTO;
 import com.br.CLAI.dto.response.NotificacaoResponseDTO;
+import com.br.CLAI.exception.AcessoNegadoException;
 import com.br.CLAI.security.RbacGuard;
 import com.br.CLAI.service.NotificacaoService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -42,6 +44,7 @@ public class NotificacaoController {
 
     /** Cria uma notificação genérica, reutilizável pelas US 01, US 08 e US 10. */
     @PostMapping
+    @PreAuthorize("@rbacGuard.temRestricaoModeradaOuSuperior()")
     public ResponseEntity<NotificacaoResponseDTO> criar(
             @Valid @RequestBody NotificacaoRequestDTO dto) {
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -52,6 +55,14 @@ public class NotificacaoController {
     public ResponseEntity<List<NotificacaoResponseDTO>> buscarNotificacoes(
             @RequestParam(name = "perfil", defaultValue = "COORDENADOR") String perfil,
             @RequestParam(name = "apenasNaoLidas", defaultValue = "false") Boolean apenasNaoLidas) {
+        rbacGuard.getUsuarioAutenticado().ifPresent(usuario -> {
+            boolean proprioPerfil = usuario.getRole() != null && usuario.getRole().name().equalsIgnoreCase(perfil.trim());
+            if (!proprioPerfil && !rbacGuard.temSuperRestricao()) {
+                throw new AcessoNegadoException(
+                        "Acesso negado: você não possui permissão para consultar notificações destinadas ao perfil " + perfil + "."
+                );
+            }
+        });
         return ResponseEntity.ok(notificacaoService.buscarPorPerfil(perfil, apenasNaoLidas));
     }
 
