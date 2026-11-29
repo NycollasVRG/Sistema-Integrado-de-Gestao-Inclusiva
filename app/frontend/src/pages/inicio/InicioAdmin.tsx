@@ -23,18 +23,24 @@ import { CardResumoKpi } from '../../components/inicio/CardResumoKpi';
 
 interface EstadoAdmin {
   usuarios: UsuarioAdminDTO[];
+  usuariosCarregados: boolean;
   totalEstudantes: number | null;
   alertasAtivos: AlertaPedagogicoDTO[];
+  alertasCarregados: boolean;
   logsRecentes: AuditLogDTO[];
   totalLogs: number | null;
+  falhaParcial: boolean;
 }
 
 const ESTADO_INICIAL: EstadoAdmin = {
   usuarios: [],
+  usuariosCarregados: false,
   totalEstudantes: null,
   alertasAtivos: [],
+  alertasCarregados: false,
   logsRecentes: [],
   totalLogs: null,
+  falhaParcial: false,
 };
 
 export const InicioAdmin: React.FC = () => {
@@ -63,14 +69,22 @@ export const InicioAdmin: React.FC = () => {
     ])
       .then(([resUsuarios, resEstudantes, resAlertas, resAuditoria]) => {
         if (signal.aborted) return;
+        const houveFalha =
+          resUsuarios.status === 'rejected' ||
+          resEstudantes.status === 'rejected' ||
+          resAlertas.status === 'rejected' ||
+          resAuditoria.status === 'rejected';
         setDados({
           usuarios: resUsuarios.status === 'fulfilled' ? resUsuarios.value : [],
+          usuariosCarregados: resUsuarios.status === 'fulfilled',
           totalEstudantes:
             resEstudantes.status === 'fulfilled' ? resEstudantes.value.totalElements : null,
           alertasAtivos: resAlertas.status === 'fulfilled' ? resAlertas.value : [],
+          alertasCarregados: resAlertas.status === 'fulfilled',
           logsRecentes: resAuditoria.status === 'fulfilled' ? resAuditoria.value.logs : [],
           totalLogs:
             resAuditoria.status === 'fulfilled' ? resAuditoria.value.totalElementos : null,
+          falhaParcial: houveFalha,
         });
       })
       .finally(() => {
@@ -105,15 +119,36 @@ export const InicioAdmin: React.FC = () => {
         onAtualizar={recarregar}
       />
 
+      {!carregando && dados.falhaParcial && (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2"
+        >
+          <span className="inline-flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+            Alguns indicadores administrativos não puderam ser carregados no momento.
+          </span>
+          <button
+            type="button"
+            onClick={recarregar}
+            className="font-bold text-ifpb-teal hover:underline cursor-pointer"
+          >
+            Tentar novamente
+          </button>
+        </div>
+      )}
+
       <section
         aria-label="Indicadores administrativos"
         className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
       >
         <CardResumoKpi
           titulo="Usuários Ativos"
-          valor={usuariosAtivos}
+          valor={dados.usuariosCarregados ? usuariosAtivos : '—'}
           descricao={
-            usuariosRevogados > 0
+            !dados.usuariosCarregados
+              ? 'Indisponível no momento'
+              : usuariosRevogados > 0
               ? `${usuariosRevogados} revogado(s) de ${dados.usuarios.length}`
               : `${dados.usuarios.length} cadastrado(s)`
           }
@@ -130,7 +165,7 @@ export const InicioAdmin: React.FC = () => {
         />
         <CardResumoKpi
           titulo="Alertas Ativos"
-          valor={dados.alertasAtivos.length}
+          valor={dados.alertasCarregados ? dados.alertasAtivos.length : '—'}
           icone={AlertTriangle}
           carregando={carregando}
           to="/dashboard"

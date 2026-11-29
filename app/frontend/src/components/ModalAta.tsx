@@ -91,8 +91,15 @@ function formatarTamanho(bytes: number): string {
 /**
  * Registro completo da ata em etapas: dados + compromissos -> rascunho salvo ->
  * documento assinado e/ou assinaturas digitais -> finalização (TA8.1 / TA8.4).
+ * Desmonta o conteúdo quando fechado para garantir estado limpo a cada abertura ou troca de estudante.
  */
-export const ModalAta: React.FC<ModalAtaProps> = ({
+export const ModalAta: React.FC<ModalAtaProps> = (props) => {
+  if (!props.isOpen) return null;
+  const chave = `${props.aluno.id}-${props.ataExistente?.id ?? 'nova'}`;
+  return <ModalAtaConteudo key={chave} {...props} />;
+};
+
+const ModalAtaConteudo: React.FC<ModalAtaProps> = ({
   isOpen,
   onClose,
   aluno,

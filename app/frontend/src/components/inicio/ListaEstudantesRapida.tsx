@@ -1,13 +1,15 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Eye, Search, Users } from 'lucide-react';
+import { ArrowRight, Eye, RotateCw, Search, Users } from 'lucide-react';
 import type { EstudanteResumo } from '../../types/gestaoEstudantes';
+import { GestaoEstudantesService } from '../../services/gestaoEstudantesService';
 import { BadgeStatusEstudante } from '../BadgeStatusEstudante';
 
 interface ListaEstudantesRapidaProps {
   titulo?: string;
   subtitulo?: string;
   estudantes: EstudanteResumo[];
+  totalDisponivel?: number | null;
   carregando: boolean;
   erro?: string | null;
   mostrarBuscaLocal?: boolean;
@@ -19,6 +21,7 @@ export const ListaEstudantesRapida: React.FC<ListaEstudantesRapidaProps> = ({
   titulo = 'Estudantes em Acompanhamento',
   subtitulo = 'Acesso rápido aos prontuários ativos',
   estudantes,
+  totalDisponivel = null,
   carregando,
   erro,
   mostrarBuscaLocal = false,
@@ -26,10 +29,57 @@ export const ListaEstudantesRapida: React.FC<ListaEstudantesRapidaProps> = ({
   onAbrirProntuario,
 }) => {
   const [filtro, setFiltro] = useState('');
+  const [resultadosRemotos, setResultadosRemotos] = useState<EstudanteResumo[] | null>(null);
+  const [buscandoRemoto, setBuscandoRemoto] = useState(false);
+
+  const precisaBuscaRemota =
+    mostrarBuscaLocal && (totalDisponivel === null || totalDisponivel > estudantes.length);
+
+  const atualizarFiltro = (valor: string) => {
+    setFiltro(valor);
+    if (!valor.trim() || !precisaBuscaRemota) {
+      setResultadosRemotos(null);
+      setBuscandoRemoto(false);
+    } else {
+      setBuscandoRemoto(true);
+    }
+  };
+
+  useEffect(() => {
+    const termo = filtro.trim();
+    if (!termo || !precisaBuscaRemota) return;
+
+    const controlador = new AbortController();
+    const timer = window.setTimeout(() => {
+      GestaoEstudantesService.listar(
+        { termo, curso: '', turma: '', tag: '', ativo: true, page: 0, size: 20 },
+        controlador.signal,
+      )
+        .then((pagina) => {
+          if (!controlador.signal.aborted) {
+            setResultadosRemotos(pagina.content);
+          }
+        })
+        .catch(() => {
+          // Mantém filtragem local caso a consulta remota falhe.
+        })
+        .finally(() => {
+          if (!controlador.signal.aborted) {
+            setBuscandoRemoto(false);
+          }
+        });
+    }, 300);
+
+    return () => {
+      window.clearTimeout(timer);
+      controlador.abort();
+    };
+  }, [filtro, precisaBuscaRemota]);
 
   const estudantesFiltrados = useMemo(() => {
     const termo = filtro.trim().toLocaleLowerCase('pt-BR');
     if (!termo) return estudantes;
+    if (resultadosRemotos !== null) return resultadosRemotos;
     return estudantes.filter(
       (est) =>
         est.nomeCompleto.toLocaleLowerCase('pt-BR').includes(termo) ||
@@ -37,7 +87,7 @@ export const ListaEstudantesRapida: React.FC<ListaEstudantesRapidaProps> = ({
         est.curso.toLocaleLowerCase('pt-BR').includes(termo) ||
         est.turma.toLocaleLowerCase('pt-BR').includes(termo),
     );
-  }, [estudantes, filtro]);
+  }, [estudantes, filtro, resultadosRemotos]);
 
   return (
     <section className="bg-white rounded-xl border border-gray-200 shadow-2xs overflow-hidden">
@@ -69,10 +119,16 @@ export const ListaEstudantesRapida: React.FC<ListaEstudantesRapidaProps> = ({
             <input
               type="text"
               value={filtro}
-              onChange={(e) => setFiltro(e.target.value)}
+              onChange={(e) => atualizarFiltro(e.target.value)}
               placeholder="Filtrar por nome, matrícula, curso ou turma..."
-              className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ifpb-teal/30 focus:border-ifpb-teal"
+              className="w-full pl-9 pr-9 py-2 text-sm bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ifpb-teal/30 focus:border-ifpb-teal"
             />
+            {buscandoRemoto && (
+              <RotateCw
+                className="w-4 h-4 text-ifpb-teal animate-spin absolute right-3 top-1/2 -translate-y-1/2"
+                aria-label="Pesquisando estudantes"
+              />
+            )}
           </div>
         </div>
       )}

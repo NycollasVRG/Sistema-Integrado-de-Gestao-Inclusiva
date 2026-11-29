@@ -68,6 +68,7 @@ export const InicioAlunoApoiador: React.FC<InicioAlunoApoiadorProps> = ({
         titulo="Estudantes Acompanhados"
         subtitulo={subtituloLista}
         estudantes={estudantes}
+        totalDisponivel={totalEstudantes}
         carregando={carregando}
         erro={erro}
         mostrarBuscaLocal

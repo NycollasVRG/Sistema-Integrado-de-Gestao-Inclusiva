@@ -5,8 +5,6 @@ import { SidebarMenu } from './SidebarMenu';
 
 interface LayoutAutenticadoProps {
   subTitle?: string;
-  searchTerm?: string;
-  onSearch?: (term: string) => void;
   children: React.ReactNode;
 }
 
@@ -16,8 +14,6 @@ interface LayoutAutenticadoProps {
  */
 export const LayoutAutenticado: React.FC<LayoutAutenticadoProps> = ({
   subTitle,
-  searchTerm,
-  onSearch,
   children,
 }) => {
   const location = useLocation();
@@ -29,8 +25,6 @@ export const LayoutAutenticado: React.FC<LayoutAutenticadoProps> = ({
       {/* NAV */}
       <HeaderIFPB
         subTitle={subTitle}
-        searchTerm={searchTerm}
-        onSearch={onSearch}
         menuMobileAberto={menuMobileAberto}
         onToggleMenuMobile={() =>
           setRotaMenuAberto((atual) => (atual === location.pathname ? null : location.pathname))

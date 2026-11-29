@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -25,6 +25,7 @@ import type { NivelRestricao } from '../types/auth';
 import type { CargoDTO, CargoRequestDTO } from '../types/cargo';
 import { CardAcessoRestrito } from '../components/CardAcessoRestrito';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 
 interface PainelCargosProps {
   onNotificar?: (tipo: 'sucesso' | 'erro' | 'alerta', titulo: string, mensagem: string) => void;
@@ -76,21 +77,15 @@ const ModalFormularioCargo: React.FC<ModalFormularioCargoProps> = ({
   );
   const [ativo, setAtivo] = useState(cargoEmEdicao?.ativo ?? true);
   const [erroLocal, setErroLocal] = useState<string | null>(null);
+  const tituloId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const aoPressionarEsc = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !salvando) {
-        onFechar();
-      }
-    };
-    const overflowOriginal = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', aoPressionarEsc);
-    return () => {
-      document.body.style.overflow = overflowOriginal;
-      window.removeEventListener('keydown', aoPressionarEsc);
-    };
-  }, [salvando, onFechar]);
+  useModalBehavior({
+    isOpen: true,
+    isLoading: salvando,
+    onClose: onFechar,
+    dialogRef,
+  });
 
   const handleNomeChange = (valor: string) => {
     setNome(valor);
@@ -139,7 +134,7 @@ const ModalFormularioCargo: React.FC<ModalFormularioCargoProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="modal-cargo-titulo"
+      aria-labelledby={tituloId}
     >
       <div
         className="fixed inset-0 bg-black/50 backdrop-blur-[1px]"
@@ -149,14 +144,18 @@ const ModalFormularioCargo: React.FC<ModalFormularioCargoProps> = ({
         aria-hidden="true"
       />
 
-      <div className="relative z-10 w-full max-w-lg rounded-xl bg-white shadow-xl border border-gray-200 overflow-hidden">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="relative z-10 w-full max-w-lg rounded-xl bg-white shadow-xl border border-gray-200 overflow-hidden focus:outline-none"
+      >
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-lg bg-ifpb-tealLight text-ifpb-teal">
               <Briefcase className="w-5 h-5" />
             </div>
             <div>
-              <h2 id="modal-cargo-titulo" className="text-base font-bold text-gray-900">
+              <h2 id={tituloId} className="text-base font-bold text-gray-900">
                 {editando ? 'Editar Cargo' : 'Novo Cargo'}
               </h2>
               <p className="text-xs text-gray-500">

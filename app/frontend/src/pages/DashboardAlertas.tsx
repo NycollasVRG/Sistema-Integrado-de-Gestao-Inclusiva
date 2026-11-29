@@ -272,9 +272,11 @@ export function DashboardAlertas({ onNotificar }: DashboardAlertasProps) {
           return (
             <button
               key={id}
+              id={`tab-dashboard-${id.toLowerCase()}`}
               type="button"
               role="tab"
               aria-selected={ativa}
+              aria-controls={`painel-dashboard-${id.toLowerCase()}`}
               onClick={() => setAba(id)}
               className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold border transition-colors cursor-pointer ${
                 ativa
@@ -296,76 +298,82 @@ export function DashboardAlertas({ onNotificar }: DashboardAlertasProps) {
         })}
       </div>
 
-      {carregando && alertas.length === 0 ? (
-        <div className="bg-white rounded-xl border border-gray-200 p-12 text-center">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-ifpb-teal mb-3" />
-          <p className="text-sm font-medium text-gray-600">Carregando alertas...</p>
-        </div>
-      ) : aba === 'ATIVOS' ? (
-        <div className="space-y-6">
-          <section aria-labelledby="titulo-alertas-vermelhos" className="space-y-3">
-            <h2 id="titulo-alertas-vermelhos" className="text-sm font-bold uppercase tracking-wider text-ifpb-red">
-              Alertas vermelhos — retenção e jubilamento ({vermelhos.length})
-            </h2>
-            {vermelhos.length === 0 ? (
-              <p className="rounded-xl border border-gray-200 bg-white p-6 text-center text-sm text-gray-600">
-                Nenhum alerta vermelho ativo{temFiltroAtivo(filtros) ? ' para os filtros selecionados' : ''}.
-              </p>
-            ) : (
-              <ul className="space-y-3" aria-label="Alertas vermelhos ativos">
-                {vermelhos.map((a) => (
-                  <ItemAlertaDashboard
-                    key={a.id}
-                    alerta={a}
-                    onTratar={setATratar}
-                    onAbrirProntuario={abrirProntuario}
-                  />
-                ))}
-              </ul>
-            )}
-          </section>
+      <div
+        id={`painel-dashboard-${aba.toLowerCase()}`}
+        role="tabpanel"
+        aria-labelledby={`tab-dashboard-${aba.toLowerCase()}`}
+      >
+        {carregando && alertas.length === 0 ? (
+          <div className="bg-white rounded-xl border border-gray-200 p-12 text-center">
+            <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-ifpb-teal mb-3" />
+            <p className="text-sm font-medium text-gray-600">Carregando alertas...</p>
+          </div>
+        ) : aba === 'ATIVOS' ? (
+          <div className="space-y-6">
+            <section aria-labelledby="titulo-alertas-vermelhos" className="space-y-3">
+              <h2 id="titulo-alertas-vermelhos" className="text-sm font-bold uppercase tracking-wider text-ifpb-red">
+                Alertas vermelhos — retenção e jubilamento ({vermelhos.length})
+              </h2>
+              {vermelhos.length === 0 ? (
+                <p className="rounded-xl border border-gray-200 bg-white p-6 text-center text-sm text-gray-600">
+                  Nenhum alerta vermelho ativo{temFiltroAtivo(filtros) ? ' para os filtros selecionados' : ''}.
+                </p>
+              ) : (
+                <ul className="space-y-3" aria-label="Alertas vermelhos ativos">
+                  {vermelhos.map((a) => (
+                    <ItemAlertaDashboard
+                      key={a.id}
+                      alerta={a}
+                      onTratar={setATratar}
+                      onAbrirProntuario={abrirProntuario}
+                    />
+                  ))}
+                </ul>
+              )}
+            </section>
 
-          <section aria-labelledby="titulo-alertas-pedagogicos" className="space-y-3">
-            <h2 id="titulo-alertas-pedagogicos" className="text-sm font-bold uppercase tracking-wider text-amber-700">
-              Alertas pedagógicos — incoerência avaliativa ({pedagogicos.length})
-            </h2>
-            {pedagogicos.length === 0 ? (
-              <p className="rounded-xl border border-gray-200 bg-white p-6 text-center text-sm text-gray-600">
-                Nenhum alerta pedagógico ativo{temFiltroAtivo(filtros) ? ' para os filtros selecionados' : ''}.
-              </p>
-            ) : (
-              <ul className="space-y-3" aria-label="Alertas pedagógicos ativos">
-                {pedagogicos.map((a) => (
-                  <ItemAlertaDashboard
-                    key={a.id}
-                    alerta={a}
-                    onTratar={setATratar}
-                    onAbrirProntuario={abrirProntuario}
-                  />
-                ))}
-              </ul>
-            )}
-          </section>
-        </div>
-      ) : historico.length === 0 ? (
-        <div className="bg-white rounded-xl border border-gray-200 p-12 text-center">
-          <History className="w-10 h-10 text-gray-300 mx-auto mb-2" />
-          <p className="text-sm text-gray-600">
-            Nenhum alerta tratado{temFiltroAtivo(filtros) ? ' para os filtros selecionados' : ' até o momento'}.
-          </p>
-        </div>
-      ) : (
-        <ul className="space-y-3" aria-label="Histórico de alertas tratados">
-          {historico.map((a) => (
-            <ItemAlertaDashboard
-              key={a.id}
-              alerta={a}
-              onAbrirProntuario={abrirProntuario}
-              usuarioId={sessao?.userId}
-            />
-          ))}
-        </ul>
-      )}
+            <section aria-labelledby="titulo-alertas-pedagogicos" className="space-y-3">
+              <h2 id="titulo-alertas-pedagogicos" className="text-sm font-bold uppercase tracking-wider text-amber-700">
+                Alertas pedagógicos — incoerência avaliativa ({pedagogicos.length})
+              </h2>
+              {pedagogicos.length === 0 ? (
+                <p className="rounded-xl border border-gray-200 bg-white p-6 text-center text-sm text-gray-600">
+                  Nenhum alerta pedagógico ativo{temFiltroAtivo(filtros) ? ' para os filtros selecionados' : ''}.
+                </p>
+              ) : (
+                <ul className="space-y-3" aria-label="Alertas pedagógicos ativos">
+                  {pedagogicos.map((a) => (
+                    <ItemAlertaDashboard
+                      key={a.id}
+                      alerta={a}
+                      onTratar={setATratar}
+                      onAbrirProntuario={abrirProntuario}
+                    />
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+        ) : historico.length === 0 ? (
+          <div className="bg-white rounded-xl border border-gray-200 p-12 text-center">
+            <History className="w-10 h-10 text-gray-300 mx-auto mb-2" />
+            <p className="text-sm text-gray-600">
+              Nenhum alerta tratado{temFiltroAtivo(filtros) ? ' para os filtros selecionados' : ' até o momento'}.
+            </p>
+          </div>
+        ) : (
+          <ul className="space-y-3" aria-label="Histórico de alertas tratados">
+            {historico.map((a) => (
+              <ItemAlertaDashboard
+                key={a.id}
+                alerta={a}
+                onAbrirProntuario={abrirProntuario}
+                usuarioId={sessao?.userId}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
 
       {aTratar && (
         <ConfirmModal

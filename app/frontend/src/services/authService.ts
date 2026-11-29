@@ -9,11 +9,34 @@ export async function autenticar(email: string, senha: string): Promise<SessaoUs
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ email: email.trim(), senha }),
   });
-  const dados = (await res.json()) as Partial<SessaoUsuario> | null;
+  const dados = (await res.json()) as (Partial<SessaoUsuario> & { id?: string }) | null;
   if (!dados || typeof dados.token !== 'string' || !dados.token.trim()) {
     throw new Error('Não foi possível entrar. Tente novamente.');
   }
-  const sessao = dados as SessaoUsuario;
+  const userId =
+    typeof dados.userId === 'string' && dados.userId.trim()
+      ? dados.userId.trim()
+      : typeof dados.id === 'string' && dados.id.trim()
+        ? dados.id.trim()
+        : '';
+  const role =
+    typeof dados.role === 'string' && dados.role.trim()
+      ? (dados.role.trim() as SessaoUsuario['role'])
+      : null;
+  if (!userId || !role) {
+    throw new Error('Não foi possível validar o perfil da sessão. Tente novamente.');
+  }
+  const sessao: SessaoUsuario = {
+    token: dados.token,
+    tipoToken: dados.tipoToken ?? 'Bearer',
+    userId,
+    nome: dados.nome ?? '',
+    email: dados.email ?? email.trim(),
+    role,
+    nivelRestricao: dados.nivelRestricao ?? 'ACESSO_FUNCIONAL',
+    autorizacaoSaude: dados.autorizacaoSaude === true,
+    tokenVersion: typeof dados.tokenVersion === 'number' ? dados.tokenVersion : 0,
+  };
   salvarSessao(sessao);
   return sessao;
 }

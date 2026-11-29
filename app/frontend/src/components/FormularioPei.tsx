@@ -72,6 +72,17 @@ const CampoBloqueado: React.FC<CampoBloqueadoProps> = ({ id, rotulo, valor, mono
   </div>
 );
 
+interface DocenteLinhaPei {
+  chave: string;
+  nome: string;
+}
+
+let contadorDocentesPei = 0;
+function novaChaveDocentePei(): string {
+  contadorDocentesPei += 1;
+  return `doc-pei-${contadorDocentesPei}`;
+}
+
 export const FormularioPei: React.FC<FormularioPeiProps> = ({
   aluno,
   peiExistente,
@@ -98,11 +109,13 @@ export const FormularioPei: React.FC<FormularioPeiProps> = ({
   const [assinaturaSetorPedagogico, setAssinaturaSetorPedagogico] = useState<string>('');
   const [assinaturaCoordenadorCurso, setAssinaturaCoordenadorCurso] = useState<string>('');
   const [assinaturaEstudanteResponsavel, setAssinaturaEstudanteResponsavel] = useState<string>('');
-  const [assinaturasDocentes, setAssinaturasDocentes] = useState<string[]>(['']);
+  const [assinaturasDocentes, setAssinaturasDocentes] = useState<DocenteLinhaPei[]>(() => [
+    { chave: novaChaveDocentePei(), nome: '' },
+  ]);
 
   const [erros, setErros] = useState<Record<string, string>>({});
   const [tentouSalvar, setTentouSalvar] = useState<boolean>(false);
-  const [confirmarSaida, setConfirmarSaida] = useState<boolean>(false);
+  const [acaoPendente, setAcaoPendente] = useState<(() => void) | null>(null);
 
   useEffect(() => {
     setSemestreAno(peiExistente?.semestreAno || '');
@@ -115,10 +128,12 @@ export const FormularioPei: React.FC<FormularioPeiProps> = ({
     setAssinaturaSetorPedagogico(peiExistente?.assinaturaSetorPedagogico || '');
     setAssinaturaCoordenadorCurso(peiExistente?.assinaturaCoordenadorCurso || '');
     setAssinaturaEstudanteResponsavel(peiExistente?.assinaturaEstudanteResponsavel || '');
-    setAssinaturasDocentes(
+    const docentesIniciais =
       peiExistente?.assinaturasDocentes && peiExistente.assinaturasDocentes.length > 0
         ? peiExistente.assinaturasDocentes
-        : ['']
+        : [''];
+    setAssinaturasDocentes(
+      docentesIniciais.map((nome) => ({ chave: novaChaveDocentePei(), nome }))
     );
     setErros({});
     setTentouSalvar(false);
@@ -213,7 +228,9 @@ export const FormularioPei: React.FC<FormularioPeiProps> = ({
     assinaturaSetorPedagogico: assinaturaSetorPedagogico.trim(),
     assinaturaCoordenadorCurso: assinaturaCoordenadorCurso.trim(),
     assinaturaEstudanteResponsavel: assinaturaEstudanteResponsavel.trim(),
-    assinaturasDocentes: assinaturasDocentes.map((d) => d.trim()).filter((d) => d.length > 0),
+    assinaturasDocentes: assinaturasDocentes
+      .map((d) => d.nome.trim())
+      .filter((d) => d.length > 0),
   });
 
   const handleSalvar = async () => {
@@ -240,21 +257,37 @@ export const FormularioPei: React.FC<FormularioPeiProps> = ({
         : 'border-gray-300 focus:border-ifpb-teal focus:ring-ifpb-tealLight'
     }`;
 
+  const docentesIniciaisComparacao =
+    peiExistente?.assinaturasDocentes && peiExistente.assinaturasDocentes.length > 0
+      ? peiExistente.assinaturasDocentes
+      : [''];
+
+  const docentesMudaram =
+    assinaturasDocentes.length !== docentesIniciaisComparacao.length ||
+    assinaturasDocentes.some((d, idx) => d.nome !== docentesIniciaisComparacao[idx]);
+
   const isDirty =
     semestreAno !== (peiExistente?.semestreAno || '') ||
     historicoEstudante !== (peiExistente?.historicoEstudante || '') ||
     necessidadesEspecificas !== (peiExistente?.necessidadesEspecificas || '') ||
     habilidades !== (peiExistente?.habilidadesInteresses || '') ||
     dificuldadesApresentadas !== (peiExistente?.dificuldadesApresentadas || '') ||
-    propostas !== (peiExistente?.propostasAdaptacoes || '');
+    propostas !== (peiExistente?.propostasAdaptacoes || '') ||
+    assinaturaClai !== (peiExistente?.assinaturaClai || '') ||
+    assinaturaSetorPedagogico !== (peiExistente?.assinaturaSetorPedagogico || '') ||
+    assinaturaCoordenadorCurso !== (peiExistente?.assinaturaCoordenadorCurso || '') ||
+    assinaturaEstudanteResponsavel !== (peiExistente?.assinaturaEstudanteResponsavel || '') ||
+    docentesMudaram;
 
-  const handleVoltar = () => {
+  const comConfirmacaoDeDescarte = (acao: () => void) => {
     if (isDirty) {
-      setConfirmarSaida(true);
+      setAcaoPendente(() => acao);
       return;
     }
-    onVoltar();
+    acao();
   };
+
+  const handleVoltar = () => comConfirmacaoDeDescarte(onVoltar);
 
   const listaErros = Object.values(erros);
 
@@ -579,7 +612,7 @@ export const FormularioPei: React.FC<FormularioPeiProps> = ({
             {onAbrirPea && (
               <button
                 type="button"
-                onClick={() => onAbrirPea(null)}
+                onClick={() => comConfirmacaoDeDescarte(() => onAbrirPea(null))}
                 disabled={isLoading}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-ifpb-teal bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors cursor-pointer self-start sm:self-auto"
               >
@@ -627,7 +660,7 @@ export const FormularioPei: React.FC<FormularioPeiProps> = ({
                     <div className="pt-1 flex justify-end">
                       <button
                         type="button"
-                        onClick={() => onAbrirPea(pea)}
+                        onClick={() => comConfirmacaoDeDescarte(() => onAbrirPea(pea))}
                         className="inline-flex items-center gap-1 text-xs font-semibold text-ifpb-teal hover:underline cursor-pointer"
                       >
                         <span>Ver / Editar PEA</span>
@@ -763,7 +796,12 @@ export const FormularioPei: React.FC<FormularioPeiProps> = ({
               <span className="text-xs font-bold text-ifpb-dark uppercase">Assinatura dos Docentes</span>
               <button
                 type="button"
-                onClick={() => setAssinaturasDocentes((prev) => [...prev, ''])}
+                onClick={() =>
+                  setAssinaturasDocentes((prev) => [
+                    ...prev,
+                    { chave: novaChaveDocentePei(), nome: '' },
+                  ])
+                }
                 disabled={isLoading}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-ifpb-teal bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 cursor-pointer"
               >
@@ -773,15 +811,17 @@ export const FormularioPei: React.FC<FormularioPeiProps> = ({
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               {assinaturasDocentes.map((doc, idx) => (
-                <div key={idx} className="flex items-center gap-2">
+                <div key={doc.chave} className="flex items-center gap-2">
                   <input
                     type="text"
                     maxLength={255}
-                    value={doc}
+                    value={doc.nome}
                     disabled={isLoading}
                     onChange={(e) =>
                       setAssinaturasDocentes((prev) =>
-                        prev.map((item, i) => (i === idx ? e.target.value : item))
+                        prev.map((item) =>
+                          item.chave === doc.chave ? { ...item, nome: e.target.value } : item
+                        )
                       )
                     }
                     placeholder={`Docente ${idx + 1}`}
@@ -791,7 +831,9 @@ export const FormularioPei: React.FC<FormularioPeiProps> = ({
                     <button
                       type="button"
                       onClick={() =>
-                        setAssinaturasDocentes((prev) => prev.filter((_, i) => i !== idx))
+                        setAssinaturasDocentes((prev) =>
+                          prev.filter((item) => item.chave !== doc.chave)
+                        )
                       }
                       className="p-2 text-red-600 hover:bg-red-50 rounded-lg cursor-pointer"
                       aria-label="Remover docente"
@@ -830,18 +872,19 @@ export const FormularioPei: React.FC<FormularioPeiProps> = ({
         </div>
       </form>
 
-      {confirmarSaida && (
+      {acaoPendente && (
         <ConfirmModal
           titulo="Descartar alterações?"
-          mensagem="Existem alterações não salvas no PEI. Deseja realmente sair e descartar as alterações?"
-          textoConfirmar="Descartar e Sair"
+          mensagem="Existem alterações não salvas no PEI. Deseja realmente continuar e descartar as alterações?"
+          textoConfirmar="Descartar e Continuar"
           textoCancelar="Continuar Editando"
           variante="perigo"
           onConfirmar={() => {
-            setConfirmarSaida(false);
-            onVoltar();
+            const acao = acaoPendente;
+            setAcaoPendente(null);
+            acao();
           }}
-          onCancelar={() => setConfirmarSaida(false)}
+          onCancelar={() => setAcaoPendente(null)}
         />
       )}
     </div>

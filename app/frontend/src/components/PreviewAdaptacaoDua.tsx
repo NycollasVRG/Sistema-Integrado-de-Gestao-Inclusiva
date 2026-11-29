@@ -61,7 +61,8 @@ export function PreviewAdaptacaoDua({
     })),
   );
   const [editandoIndice, setEditandoIndice] = useState<number | null>(null);
-  const [rascunhoEdicao, setRascunhoEdicao] = useState('');
+  const [rascunhoTextoCompleto, setRascunhoTextoCompleto] = useState('');
+  const [rascunhoQuestao, setRascunhoQuestao] = useState('');
   const [rejeitandoIndice, setRejeitandoIndice] = useState<number | null>(null);
   const [rascunhoJustificativa, setRascunhoJustificativa] = useState('');
   const [complexidadeConfirmada, setComplexidadeConfirmada] = useState(false);
@@ -78,13 +79,13 @@ export function PreviewAdaptacaoDua({
 
   function iniciarEdicaoTexto(): void {
     setTextoAprovado(false);
-    setRascunhoEdicao(textoFinal);
+    setRascunhoTextoCompleto(textoFinal);
     setEditandoTexto(true);
   }
 
   function salvarEdicaoTexto(): void {
-    if (!rascunhoEdicao.trim()) return;
-    setTextoFinal(rascunhoEdicao);
+    if (!rascunhoTextoCompleto.trim()) return;
+    setTextoFinal(rascunhoTextoCompleto);
     setTextoAprovado(true);
     setEditandoTexto(false);
   }
@@ -99,10 +100,10 @@ export function PreviewAdaptacaoDua({
   }
 
   function salvarEdicaoQuestao(indice: number): void {
-    if (!rascunhoEdicao.trim()) return;
+    if (!rascunhoQuestao.trim()) return;
     atualizarQuestao(indice, {
       status: 'EDITADA',
-      textoFinal: rascunhoEdicao,
+      textoFinal: rascunhoQuestao,
       justificativaRejeicao: '',
     });
     setEditandoIndice(null);
@@ -257,8 +258,8 @@ export function PreviewAdaptacaoDua({
                 </label>
                 <textarea
                   id="texto-final-dua"
-                  value={rascunhoEdicao}
-                  onChange={(evento) => setRascunhoEdicao(evento.target.value)}
+                  value={rascunhoTextoCompleto}
+                  onChange={(evento) => setRascunhoTextoCompleto(evento.target.value)}
                   rows={12}
                   className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm whitespace-pre-wrap focus:outline-none focus:ring-2 focus:ring-ifpb-teal/30 focus:border-ifpb-teal"
                 />
@@ -266,7 +267,7 @@ export function PreviewAdaptacaoDua({
                   <button
                     type="button"
                     onClick={salvarEdicaoTexto}
-                    disabled={!rascunhoEdicao.trim()}
+                    disabled={!rascunhoTextoCompleto.trim()}
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-white bg-ifpb-teal hover:bg-ifpb-tealHover transition-colors cursor-pointer disabled:opacity-50"
                   >
                     <Save className="w-3.5 h-3.5" />
@@ -370,8 +371,8 @@ export function PreviewAdaptacaoDua({
                         </label>
                         <textarea
                           id={`questao-edicao-${indice}`}
-                          value={rascunhoEdicao}
-                          onChange={(evento) => setRascunhoEdicao(evento.target.value)}
+                          value={rascunhoQuestao}
+                          onChange={(evento) => setRascunhoQuestao(evento.target.value)}
                           rows={6}
                           className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm whitespace-pre-wrap focus:outline-none focus:ring-2 focus:ring-ifpb-teal/30 focus:border-ifpb-teal"
                         />
@@ -379,7 +380,7 @@ export function PreviewAdaptacaoDua({
                           <button
                             type="button"
                             onClick={() => salvarEdicaoQuestao(indice)}
-                            disabled={!rascunhoEdicao.trim()}
+                            disabled={!rascunhoQuestao.trim()}
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-ifpb-teal hover:bg-ifpb-tealHover transition-colors cursor-pointer disabled:opacity-50"
                           >
                             <Save className="w-3.5 h-3.5" />
@@ -447,7 +448,7 @@ export function PreviewAdaptacaoDua({
                           type="button"
                           onClick={() => {
                             setEditandoIndice(indice);
-                            setRascunhoEdicao(questao.textoFinal);
+                            setRascunhoQuestao(questao.textoFinal);
                             setRejeitandoIndice(null);
                           }}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-ifpb-teal border border-ifpb-teal/30 hover:bg-ifpb-tealLight transition-colors cursor-pointer"

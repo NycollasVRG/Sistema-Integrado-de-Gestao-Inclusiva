@@ -16,9 +16,11 @@ import { useAuth } from '../contexts/AuthContext';
 import type { Aluno, ProblemDetailRFC9457 } from '../types/estudoDeCaso';
 import type { DadosFormularioPlanoAcao, PlanoAcaoResponseDTO } from '../types/planoAcao';
 import { imprimirAnexoIIPlanoAcao } from '../utils/impressaoAnexosClai';
+import { dataLocalISO } from '../utils/data';
 import { ConfirmModal } from './ConfirmModal';
 
 const VALOR_NOVO_PLANO = '__NOVO_PLANO__';
+const REGEX_EMAIL_SIMPLES = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type CampoPlanoAcao = keyof DadosFormularioPlanoAcao;
 
@@ -71,6 +73,15 @@ function validar(
   }
   if (!valores.propostasIntervencao.trim()) {
     erros.propostasIntervencao = 'A Descrição das Propostas Iniciais de Intervenção é obrigatória.';
+  }
+  if (valores.dataNascimento && valores.dataNascimento > dataLocalISO()) {
+    erros.dataNascimento = 'A data de nascimento não pode ser uma data futura.';
+  }
+  if (valores.emailEstudante.trim() && !REGEX_EMAIL_SIMPLES.test(valores.emailEstudante.trim())) {
+    erros.emailEstudante = 'Informe um endereço de e-mail válido para o estudante.';
+  }
+  if (valores.emailResponsavel.trim() && !REGEX_EMAIL_SIMPLES.test(valores.emailResponsavel.trim())) {
+    erros.emailResponsavel = 'Informe um endereço de e-mail válido para o responsável.';
   }
   if (validarClinico) {
     if (valores.possuiComorbidade === true && !valores.comorbidadeDetalhes.trim()) {
@@ -439,6 +450,12 @@ export const FormularioPlanoAcao: React.FC<FormularioPlanoAcaoProps> = ({
                 onChange={(e) => atualizarCampo('dataNascimento', e.target.value)}
                 className={classeCampo('dataNascimento')}
               />
+              {erros.dataNascimento && (
+                <p className="text-xs text-ifpb-red font-semibold flex items-center">
+                  <AlertTriangle className="w-3.5 h-3.5 mr-1 shrink-0" />
+                  {erros.dataNascimento}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1">
@@ -471,6 +488,12 @@ export const FormularioPlanoAcao: React.FC<FormularioPlanoAcaoProps> = ({
                 placeholder="estudante@academico.ifpb.edu.br"
                 className={classeCampo('emailEstudante')}
               />
+              {erros.emailEstudante && (
+                <p className="text-xs text-ifpb-red font-semibold flex items-center">
+                  <AlertTriangle className="w-3.5 h-3.5 mr-1 shrink-0" />
+                  {erros.emailEstudante}
+                </p>
+              )}
             </div>
           </div>
         </section>
@@ -539,6 +562,12 @@ export const FormularioPlanoAcao: React.FC<FormularioPlanoAcaoProps> = ({
                 placeholder="responsavel@email.com"
                 className={classeCampo('emailResponsavel')}
               />
+              {erros.emailResponsavel && (
+                <p className="text-xs text-ifpb-red font-semibold flex items-center">
+                  <AlertTriangle className="w-3.5 h-3.5 mr-1 shrink-0" />
+                  {erros.emailResponsavel}
+                </p>
+              )}
             </div>
           </div>
         </section>

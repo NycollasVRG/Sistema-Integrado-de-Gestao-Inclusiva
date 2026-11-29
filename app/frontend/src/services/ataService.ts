@@ -17,6 +17,15 @@ export type { AtaAssinaturasRequestDTO } from '../types/ata';
  * termo aditivo e acompanhamento de compromissos de Atas de Reunião.
  * Toda a cifragem do documento é feita no backend (AES-256-GCM).
  */
+function normalizarAta(ata: AtaReuniaoResponseDTO): AtaReuniaoResponseDTO {
+  return {
+    ...ata,
+    assinaturas: Array.isArray(ata.assinaturas) ? ata.assinaturas : [],
+    compromissos: Array.isArray(ata.compromissos) ? ata.compromissos : [],
+    termosAditivos: Array.isArray(ata.termosAditivos) ? ata.termosAditivos : [],
+  };
+}
+
 export const AtaService = {
   /** GET /api/atas/aluno/{alunoId} */
   async listarPorAluno(alunoId: string, signal?: AbortSignal): Promise<AtaReuniaoResponseDTO[]> {
@@ -24,13 +33,14 @@ export const AtaService = {
       signal,
       ignorarAcessoNegadoGlobal: true,
     });
-    return (await res.json()) as AtaReuniaoResponseDTO[];
+    const lista = (await res.json()) as AtaReuniaoResponseDTO[];
+    return Array.isArray(lista) ? lista.map(normalizarAta) : [];
   },
 
   /** GET /api/atas/{id} */
   async buscarPorId(id: string, signal?: AbortSignal): Promise<AtaReuniaoResponseDTO> {
     const res = await apiFetch(`/api/atas/${encodeURIComponent(id)}`, { signal });
-    return (await res.json()) as AtaReuniaoResponseDTO;
+    return normalizarAta((await res.json()) as AtaReuniaoResponseDTO);
   },
 
   /** POST /api/atas — cria sempre em RASCUNHO. */
@@ -40,7 +50,7 @@ export const AtaService = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(dto),
     });
-    return (await res.json()) as AtaReuniaoResponseDTO;
+    return normalizarAta((await res.json()) as AtaReuniaoResponseDTO);
   },
 
   /** PUT /api/atas/{id} — permitido somente em RASCUNHO (409 quando FINALIZADA). */
@@ -50,7 +60,7 @@ export const AtaService = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(dto),
     });
-    return (await res.json()) as AtaReuniaoResponseDTO;
+    return normalizarAta((await res.json()) as AtaReuniaoResponseDTO);
   },
 
   /** POST /api/atas/{id}/documento-assinado (multipart/form-data, campo `arquivo`). */
@@ -61,7 +71,7 @@ export const AtaService = {
       method: 'POST',
       body: formData,
     });
-    return (await res.json()) as AtaReuniaoResponseDTO;
+    return normalizarAta((await res.json()) as AtaReuniaoResponseDTO);
   },
 
   /** GET /api/atas/{id}/documento-assinado — download descriptografado em memória. */
@@ -90,7 +100,7 @@ export const AtaService = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(dto),
     });
-    return (await res.json()) as AtaReuniaoResponseDTO;
+    return normalizarAta((await res.json()) as AtaReuniaoResponseDTO);
   },
 
   /** POST /api/atas/{id}/finalizar */
@@ -98,7 +108,7 @@ export const AtaService = {
     const res = await apiFetch(`/api/atas/${encodeURIComponent(id)}/finalizar`, {
       method: 'POST',
     });
-    return (await res.json()) as AtaReuniaoResponseDTO;
+    return normalizarAta((await res.json()) as AtaReuniaoResponseDTO);
   },
 
   /** POST /api/atas/{id}/termos-aditivos — somente para ata FINALIZADA. */

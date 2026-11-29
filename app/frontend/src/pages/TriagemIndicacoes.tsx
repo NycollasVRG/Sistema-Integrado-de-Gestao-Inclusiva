@@ -142,9 +142,11 @@ export function TriagemIndicacoes({ onNotificar }: TriagemIndicacoesProps) {
           return (
             <button
               key={id}
+              id={`tab-triagem-${id.toLowerCase()}`}
               type="button"
               role="tab"
               aria-selected={ativa}
+              aria-controls={`painel-triagem-${id.toLowerCase()}`}
               onClick={() => setAba(id)}
               className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold border transition-colors cursor-pointer ${
                 ativa
@@ -171,98 +173,104 @@ export function TriagemIndicacoes({ onNotificar }: TriagemIndicacoesProps) {
         </p>
       )}
 
-      {carregando && indicacoes.length === 0 ? (
-        <div className="bg-white rounded-xl border border-gray-200 p-12 text-center">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-ifpb-teal mb-3" />
-          <p className="text-sm font-medium text-gray-600">Carregando indicações...</p>
-        </div>
-      ) : visiveis.length === 0 && !erro ? (
-        <div className="bg-white rounded-xl border border-gray-200 p-12 text-center">
-          <ClipboardList className="w-10 h-10 text-gray-300 mx-auto mb-2" />
-          <p className="text-sm text-gray-600">{MENSAGEM_VAZIA[aba]}</p>
-        </div>
-      ) : (
-        <ul className="space-y-4" aria-label="Lista de indicações">
-          {visiveis.map((indicacao) => (
-            <li
-              key={indicacao.id}
-              className="bg-white border border-gray-200 rounded-xl shadow-sm p-5 space-y-4"
-            >
-              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
-                <div className="min-w-0">
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/estudantes/${indicacao.alunoId}/prontuario`)}
-                    className="text-base font-bold text-gray-900 hover:text-ifpb-teal hover:underline text-left cursor-pointer transition-colors"
-                    title={`Abrir prontuário de ${indicacao.nomeEstudante}`}
-                  >
-                    {indicacao.nomeEstudante}
-                  </button>
-                  <p className="text-xs text-gray-500 mt-0.5">
-                    Matrícula <span className="font-mono">{indicacao.matriculaAluno}</span>
-                    {' • '}Indicado por{' '}
-                    <span className="font-medium text-gray-700">{indicacao.solicitanteNome ?? 'não informado'}</span>
-                    {' • '}
-                    {formatarDataHora(indicacao.criadoEm)}
+      <div
+        id={`painel-triagem-${aba.toLowerCase()}`}
+        role="tabpanel"
+        aria-labelledby={`tab-triagem-${aba.toLowerCase()}`}
+      >
+        {carregando && indicacoes.length === 0 ? (
+          <div className="bg-white rounded-xl border border-gray-200 p-12 text-center">
+            <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-ifpb-teal mb-3" />
+            <p className="text-sm font-medium text-gray-600">Carregando indicações...</p>
+          </div>
+        ) : visiveis.length === 0 && !erro ? (
+          <div className="bg-white rounded-xl border border-gray-200 p-12 text-center">
+            <ClipboardList className="w-10 h-10 text-gray-300 mx-auto mb-2" />
+            <p className="text-sm text-gray-600">{MENSAGEM_VAZIA[aba]}</p>
+          </div>
+        ) : (
+          <ul className="space-y-4" aria-label="Lista de indicações">
+            {visiveis.map((indicacao) => (
+              <li
+                key={indicacao.id}
+                className="bg-white border border-gray-200 rounded-xl shadow-sm p-5 space-y-4"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+                  <div className="min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/estudantes/${indicacao.alunoId}/prontuario`)}
+                      className="text-base font-bold text-gray-900 hover:text-ifpb-teal hover:underline text-left cursor-pointer transition-colors"
+                      title={`Abrir prontuário de ${indicacao.nomeEstudante}`}
+                    >
+                      {indicacao.nomeEstudante}
+                    </button>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      Matrícula <span className="font-mono">{indicacao.matriculaAluno}</span>
+                      {' • '}Indicado por{' '}
+                      <span className="font-medium text-gray-700">{indicacao.solicitanteNome ?? 'não informado'}</span>
+                      {' • '}
+                      {formatarDataHora(indicacao.criadoEm)}
+                    </p>
+                  </div>
+                  <BadgeStatusIndicacao status={indicacao.status} />
+                </div>
+
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">
+                    Disciplinas observadas
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {indicacao.disciplinasObservadas.map((disciplina) => (
+                      <span
+                        key={disciplina}
+                        className="rounded-full bg-ifpb-tealLight text-ifpb-teal text-xs font-semibold px-2.5 py-1"
+                      >
+                        {disciplina}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">
+                    Justificativa pedagógica
+                  </p>
+                  <p className="text-sm text-gray-800 whitespace-pre-wrap break-words">
+                    {indicacao.justificativaPedagogica}
                   </p>
                 </div>
-                <BadgeStatusIndicacao status={indicacao.status} />
-              </div>
 
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">
-                  Disciplinas observadas
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {indicacao.disciplinasObservadas.map((disciplina) => (
-                    <span
-                      key={disciplina}
-                      className="rounded-full bg-ifpb-tealLight text-ifpb-teal text-xs font-semibold px-2.5 py-1"
+                <DecisaoIndicacao
+                  indicacao={indicacao}
+                  onAbrirEstudo={() => navigate(`/estudantes/${indicacao.alunoId}/estudo-de-caso`)}
+                />
+
+                {indicacao.status === 'PENDENTE' && (
+                  <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-3 border-t border-gray-100">
+                    <button
+                      type="button"
+                      onClick={() => setDecisao({ indicacao, modo: 'REJEITAR' })}
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg text-xs font-bold text-red-700 border border-red-300 bg-white hover:bg-red-50 transition-colors cursor-pointer"
                     >
-                      {disciplina}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">
-                  Justificativa pedagógica
-                </p>
-                <p className="text-sm text-gray-800 whitespace-pre-wrap break-words">
-                  {indicacao.justificativaPedagogica}
-                </p>
-              </div>
-
-              <DecisaoIndicacao
-                indicacao={indicacao}
-                onAbrirEstudo={() => navigate(`/estudantes/${indicacao.alunoId}/estudo-de-caso`)}
-              />
-
-              {indicacao.status === 'PENDENTE' && (
-                <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-3 border-t border-gray-100">
-                  <button
-                    type="button"
-                    onClick={() => setDecisao({ indicacao, modo: 'REJEITAR' })}
-                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg text-xs font-bold text-red-700 border border-red-300 bg-white hover:bg-red-50 transition-colors cursor-pointer"
-                  >
-                    <XCircle className="w-4 h-4" />
-                    Rejeitar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDecisao({ indicacao, modo: 'APROVAR' })}
-                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg text-xs font-bold text-white bg-ifpb-teal hover:bg-ifpb-tealHover shadow-xs transition-colors cursor-pointer"
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    Aprovar e Iniciar Estudo de Caso
-                  </button>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+                      <XCircle className="w-4 h-4" />
+                      Rejeitar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDecisao({ indicacao, modo: 'APROVAR' })}
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg text-xs font-bold text-white bg-ifpb-teal hover:bg-ifpb-tealHover shadow-xs transition-colors cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                      Aprovar e Iniciar Estudo de Caso
+                    </button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       {decisao && (
         <ModalDecisaoIndicacao

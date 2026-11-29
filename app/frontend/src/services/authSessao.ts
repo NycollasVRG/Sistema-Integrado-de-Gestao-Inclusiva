@@ -23,13 +23,24 @@ export function lerSessao(): SessaoUsuario | null {
   try {
     const bruto = localStorage.getItem(CHAVE_SESSAO);
     if (!bruto) return null;
-    const sessao = JSON.parse(bruto) as SessaoUsuario;
-    if (!sessao || typeof sessao.token !== 'string' || !sessao.token) return null;
+    const sessao = JSON.parse(bruto) as Partial<SessaoUsuario> | null;
+    if (
+      !sessao ||
+      typeof sessao.token !== 'string' ||
+      !sessao.token.trim() ||
+      typeof sessao.userId !== 'string' ||
+      !sessao.userId.trim() ||
+      typeof sessao.role !== 'string' ||
+      !sessao.role.trim()
+    ) {
+      localStorage.removeItem(CHAVE_SESSAO);
+      return null;
+    }
     if (tokenExpiradoLocalmente(sessao.token)) {
       localStorage.removeItem(CHAVE_SESSAO);
       return null;
     }
-    return sessao;
+    return sessao as SessaoUsuario;
   } catch {
     return null;
   }

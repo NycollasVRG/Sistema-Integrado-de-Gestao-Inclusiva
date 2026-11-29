@@ -26,9 +26,20 @@ import {
   type TipoRelatorio,
 } from '../types/rai';
 import { imprimirAnexoVRai } from '../utils/impressaoAnexosClai';
+import { dataLocalISO } from '../utils/data';
 import { ConfirmModal } from './ConfirmModal';
 
 const VALOR_NOVO_RAI = '__NOVO_RAI__';
+
+interface HabilidadeLinha extends RaiHabilidadeDTO {
+  chave: string;
+}
+
+let contadorHabilidadesRai = 0;
+function novaChaveHabilidade(): string {
+  contadorHabilidadesRai += 1;
+  return `hab-rai-${contadorHabilidadesRai}`;
+}
 
 interface FormularioRaiProps {
   aluno: Aluno;
@@ -48,13 +59,18 @@ function bimestreAtual(): number {
   return Math.floor(new Date().getMonth() / 3) + 1;
 }
 
-function criarHabilidadeVazia(ordem: number): RaiHabilidadeDTO {
+function criarHabilidadeVazia(ordem: number): HabilidadeLinha {
   return {
+    chave: novaChaveHabilidade(),
     ordem,
     habilidadeDesenvolvida: '',
     nivelAprendizado: 'SATISFATORIO',
     observacoes: '',
   };
+}
+
+function listasIguais(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((v, i) => v === b[i]);
 }
 
 export const FormularioRai: React.FC<FormularioRaiProps> = ({
@@ -71,11 +87,14 @@ export const FormularioRai: React.FC<FormularioRaiProps> = ({
   isLoading = false,
 }) => {
   const { sessao } = useAuth();
+  const docentePadrao = sessao?.role === 'PROFESSOR' && sessao?.nome ? sessao.nome : '';
+  const [bimestreInicial] = useState<number>(() => raiExistente?.bimestre ?? bimestreAtual());
+  const [dataInicial] = useState<string>(() => raiExistente?.dataRelatorio ?? dataLocalISO());
 
   const [tipoRelatorio, setTipoRelatorio] = useState<TipoRelatorio>(
     raiExistente?.tipoRelatorio ?? 'RAI'
   );
-  const [bimestre, setBimestre] = useState<number>(raiExistente?.bimestre ?? bimestreAtual());
+  const [bimestre, setBimestre] = useState<number>(bimestreInicial);
   const [indicativoRegressao, setIndicativoRegressao] = useState<boolean>(
     Boolean(raiExistente?.indicativoRegressao)
   );
@@ -83,9 +102,7 @@ export const FormularioRai: React.FC<FormularioRaiProps> = ({
   const [componenteCurricular, setComponenteCurricular] = useState<string>(
     raiExistente?.componenteCurricular ?? ''
   );
-  const [docente, setDocente] = useState<string>(
-    raiExistente?.docente ?? (sessao?.role === 'PROFESSOR' && sessao?.nome ? sessao.nome : '')
-  );
+  const [docente, setDocente] = useState<string>(raiExistente?.docente ?? docentePadrao);
 
   const [relacionamentoOpcoes, setRelacionamentoOpcoes] = useState<string[]>(
     raiExistente?.relacionamentoOpcoes ?? []
@@ -124,25 +141,79 @@ export const FormularioRai: React.FC<FormularioRaiProps> = ({
   const [fatoresExternos, setFatoresExternos] = useState<string>(
     raiExistente?.fatoresExternos ?? ''
   );
-  const [habilidades, setHabilidades] = useState<RaiHabilidadeDTO[]>(
+  const [habilidades, setHabilidades] = useState<HabilidadeLinha[]>(() =>
     raiExistente?.habilidadesDesenvolvidas && raiExistente.habilidadesDesenvolvidas.length > 0
-      ? raiExistente.habilidadesDesenvolvidas
+      ? raiExistente.habilidadesDesenvolvidas.map((h) => ({
+          ...h,
+          chave: novaChaveHabilidade(),
+        }))
       : [criarHabilidadeVazia(0)]
   );
   const [parecer, setParecer] = useState<string>(
     raiExistente?.parecer ?? raiExistente?.descricao ?? ''
   );
-  const [dataRelatorio, setDataRelatorio] = useState<string>(
-    () => raiExistente?.dataRelatorio ?? new Date().toISOString().slice(0, 10)
-  );
-  const [assinaturaDocente, setAssinaturaDocente] = useState<string>(
-    raiExistente?.assinaturaDocente ??
-      raiExistente?.docente ??
-      (sessao?.role === 'PROFESSOR' && sessao?.nome ? sessao.nome : '')
-  );
+  const [dataRelatorio, setDataRelatorio] = useState<string>(dataInicial);
+  const assinaturaInicial = raiExistente?.assinaturaDocente ?? raiExistente?.docente ?? docentePadrao;
+  const [assinaturaDocente, setAssinaturaDocente] = useState<string>(assinaturaInicial);
 
   const [erroFormulario, setErroFormulario] = useState<string | null>(null);
   const [confirmarExclusao, setConfirmarExclusao] = useState<boolean>(false);
+  const [acaoPendente, setAcaoPendente] = useState<(() => void) | null>(null);
+
+  const habilidadesIniciais: RaiHabilidadeDTO[] =
+    raiExistente?.habilidadesDesenvolvidas && raiExistente.habilidadesDesenvolvidas.length > 0
+      ? raiExistente.habilidadesDesenvolvidas
+      : [
+          {
+            ordem: 0,
+            habilidadeDesenvolvida: '',
+            nivelAprendizado: 'SATISFATORIO',
+            observacoes: '',
+          },
+        ];
+
+  const habilidadesAlteradas =
+    habilidades.length !== habilidadesIniciais.length ||
+    habilidades.some((h, i) => {
+      const ini = habilidadesIniciais[i];
+      return (
+        h.habilidadeDesenvolvida !== ini.habilidadeDesenvolvida ||
+        h.nivelAprendizado !== ini.nivelAprendizado ||
+        (h.observacoes ?? '') !== (ini.observacoes ?? '')
+      );
+    });
+
+  const isDirty =
+    tipoRelatorio !== (raiExistente?.tipoRelatorio ?? 'RAI') ||
+    bimestre !== bimestreInicial ||
+    indicativoRegressao !== Boolean(raiExistente?.indicativoRegressao) ||
+    periodoLetivo !== (raiExistente?.periodoLetivo ?? '') ||
+    componenteCurricular !== (raiExistente?.componenteCurricular ?? '') ||
+    docente !== (raiExistente?.docente ?? docentePadrao) ||
+    !listasIguais(relacionamentoOpcoes, raiExistente?.relacionamentoOpcoes ?? []) ||
+    relacionamentoOutros !== (raiExistente?.relacionamentoOutros ?? '') ||
+    relacionamentoComentario !== (raiExistente?.relacionamentoComentario ?? '') ||
+    !listasIguais(cognitivasOpcoes, raiExistente?.habilidadesCognitivasOpcoes ?? []) ||
+    cognitivasOutros !== (raiExistente?.habilidadesCognitivasOutros ?? '') ||
+    cognitivasComentario !== (raiExistente?.habilidadesCognitivasComentario ?? '') ||
+    !listasIguais(socioemocionaisOpcoes, raiExistente?.habilidadesSocioemocionaisOpcoes ?? []) ||
+    socioemocionaisOutros !== (raiExistente?.habilidadesSocioemocionaisOutros ?? '') ||
+    socioemocionaisComentario !== (raiExistente?.habilidadesSocioemocionaisComentario ?? '') ||
+    avancosGerais !== (raiExistente?.avancosGerais ?? '') ||
+    dificuldadesAprendizagem !== (raiExistente?.dificuldadesAprendizagem ?? '') ||
+    fatoresExternos !== (raiExistente?.fatoresExternos ?? '') ||
+    habilidadesAlteradas ||
+    parecer !== (raiExistente?.parecer ?? raiExistente?.descricao ?? '') ||
+    dataRelatorio !== dataInicial ||
+    assinaturaDocente !== assinaturaInicial;
+
+  const comConfirmacaoDeDescarte = (acao: () => void) => {
+    if (isDirty) {
+      setAcaoPendente(() => acao);
+      return;
+    }
+    acao();
+  };
 
   const alternarOpcao = (
     atual: string[],
@@ -179,7 +250,12 @@ export const FormularioRai: React.FC<FormularioRaiProps> = ({
     fatoresExternos: fatoresExternos.trim() || null,
     habilidadesDesenvolvidas: habilidades
       .filter((h) => h.habilidadeDesenvolvida.trim().length > 0)
-      .map((h, idx) => ({ ...h, ordem: idx })),
+      .map((h, idx) => ({
+        ordem: idx,
+        habilidadeDesenvolvida: h.habilidadeDesenvolvida,
+        nivelAprendizado: h.nivelAprendizado,
+        observacoes: h.observacoes,
+      })),
     parecer: parecer.trim() || null,
     dataRelatorio: dataRelatorio || null,
     assinaturaDocente: assinaturaDocente.trim() || null,
@@ -267,7 +343,7 @@ export const FormularioRai: React.FC<FormularioRaiProps> = ({
         <div className="flex items-center space-x-3">
           <button
             type="button"
-            onClick={onVoltar}
+            onClick={() => comConfirmacaoDeDescarte(onVoltar)}
             disabled={isLoading}
             className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
             aria-label="Voltar para a ficha do aluno"
@@ -317,8 +393,12 @@ export const FormularioRai: React.FC<FormularioRaiProps> = ({
             value={raiExistente?.id ?? VALOR_NOVO_RAI}
             disabled={isLoading}
             onChange={(e) => {
-              if (e.target.value === VALOR_NOVO_RAI) onNovoRai?.();
-              else onSelecionarRai?.(e.target.value);
+              const valor = e.target.value;
+              if (valor === (raiExistente?.id ?? VALOR_NOVO_RAI)) return;
+              comConfirmacaoDeDescarte(() => {
+                if (valor === VALOR_NOVO_RAI) onNovoRai?.();
+                else onSelecionarRai?.(valor);
+              });
             }}
             className="px-3 py-1.5 text-xs font-semibold bg-white border border-gray-300 rounded-lg text-gray-700"
           >
@@ -590,7 +670,7 @@ export const FormularioRai: React.FC<FormularioRaiProps> = ({
           <div className="space-y-3">
             {habilidades.map((hab, idx) => (
               <div
-                key={idx}
+                key={hab.chave}
                 className="p-4 rounded-xl border border-gray-200 bg-gray-50/50 space-y-3"
               >
                 <div className="flex items-center justify-between">
@@ -601,7 +681,7 @@ export const FormularioRai: React.FC<FormularioRaiProps> = ({
                     <button
                       type="button"
                       onClick={() =>
-                        setHabilidades((prev) => prev.filter((_, i) => i !== idx))
+                        setHabilidades((prev) => prev.filter((item) => item.chave !== hab.chave))
                       }
                       className="text-xs font-semibold text-red-600 hover:text-red-800 inline-flex items-center gap-1 cursor-pointer"
                     >
@@ -617,8 +697,10 @@ export const FormularioRai: React.FC<FormularioRaiProps> = ({
                   disabled={isLoading}
                   onChange={(e) =>
                     setHabilidades((prev) =>
-                      prev.map((item, i) =>
-                        i === idx ? { ...item, habilidadeDesenvolvida: e.target.value } : item
+                      prev.map((item) =>
+                        item.chave === hab.chave
+                          ? { ...item, habilidadeDesenvolvida: e.target.value }
+                          : item
                       )
                     )
                   }
@@ -635,13 +717,13 @@ export const FormularioRai: React.FC<FormularioRaiProps> = ({
                     >
                       <input
                         type="radio"
-                        name={`nivel-hab-${idx}`}
+                        name={`nivel-hab-${hab.chave}`}
                         checked={hab.nivelAprendizado === nivel}
                         disabled={isLoading}
                         onChange={() =>
                           setHabilidades((prev) =>
-                            prev.map((item, i) =>
-                              i === idx ? { ...item, nivelAprendizado: nivel } : item
+                            prev.map((item) =>
+                              item.chave === hab.chave ? { ...item, nivelAprendizado: nivel } : item
                             )
                           )
                         }
@@ -658,8 +740,8 @@ export const FormularioRai: React.FC<FormularioRaiProps> = ({
                   disabled={isLoading}
                   onChange={(e) =>
                     setHabilidades((prev) =>
-                      prev.map((item, i) =>
-                        i === idx ? { ...item, observacoes: e.target.value } : item
+                      prev.map((item) =>
+                        item.chave === hab.chave ? { ...item, observacoes: e.target.value } : item
                       )
                     )
                   }
@@ -729,7 +811,7 @@ export const FormularioRai: React.FC<FormularioRaiProps> = ({
           <div className="flex items-center space-x-3">
             <button
               type="button"
-              onClick={onVoltar}
+              onClick={() => comConfirmacaoDeDescarte(onVoltar)}
               disabled={isLoading}
               className="px-4 py-2 text-xs font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg cursor-pointer"
             >
@@ -762,6 +844,22 @@ export const FormularioRai: React.FC<FormularioRaiProps> = ({
           </button>
         </div>
       </form>
+
+      {acaoPendente && (
+        <ConfirmModal
+          titulo="Descartar alterações?"
+          mensagem="Existem alterações não salvas no Relatório (Anexo V). Deseja realmente continuar e descartá-las?"
+          textoConfirmar="Descartar e Continuar"
+          textoCancelar="Continuar Editando"
+          variante="perigo"
+          onConfirmar={() => {
+            const acao = acaoPendente;
+            setAcaoPendente(null);
+            acao();
+          }}
+          onCancelar={() => setAcaoPendente(null)}
+        />
+      )}
 
       {confirmarExclusao && raiExistente && onExcluir && (
         <ConfirmModal

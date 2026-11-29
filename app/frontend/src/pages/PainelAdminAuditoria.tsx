@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { CardAcessoRestrito } from '../components/CardAcessoRestrito';
 import { useAuth } from '../contexts/AuthContext';
-import { toProblem } from '../services/apiClient';
+import { isAbortError, toProblem } from '../services/apiClient';
 import { AuditoriaService } from '../services/auditoriaService';
 import type { AuditoriaListaDTO } from '../types/auditoria';
 
@@ -37,8 +37,8 @@ function resumoId(id: string | null | undefined): string {
   return id.length > 13 ? `${id.slice(0, 8)}…${id.slice(-4)}` : id;
 }
 
-function corMetodo(metodo: string): string {
-  switch (metodo.toUpperCase()) {
+function corMetodo(metodo?: string | null): string {
+  switch ((metodo ?? '').toUpperCase()) {
     case 'POST':
       return 'bg-emerald-50 text-emerald-700 border-emerald-200';
     case 'PUT':
@@ -63,32 +63,41 @@ export const PainelAdminAuditoria: React.FC = () => {
   const [pagina, setPagina] = useState(0);
   const [filtros, setFiltros] = useState<FiltrosAplicados>(FILTROS_VAZIOS);
 
-  const carregar = useCallback(async () => {
-    setCarregando(true);
-    setErro(null);
-    try {
-      const resposta = await AuditoriaService.listar({
-        pagina,
-        tamanho: TAMANHO_PAGINA,
-        acao: filtros.acao,
-        entidade: filtros.entidade,
-        usuarioId: filtros.usuarioId,
-      });
-      setDados(resposta);
-    } catch (err: unknown) {
-      const problema = toProblem(err);
-      setErro(
-        problema.detail ||
-          'Não foi possível carregar a trilha de auditoria. Tente novamente em instantes.'
-      );
-    } finally {
-      setCarregando(false);
-    }
-  }, [pagina, filtros]);
+  const carregar = useCallback(
+    async (signal?: AbortSignal) => {
+      setCarregando(true);
+      setErro(null);
+      try {
+        const resposta = await AuditoriaService.listar(
+          {
+            pagina,
+            tamanho: TAMANHO_PAGINA,
+            acao: filtros.acao,
+            entidade: filtros.entidade,
+            usuarioId: filtros.usuarioId,
+          },
+          signal
+        );
+        if (!signal?.aborted) setDados(resposta);
+      } catch (err: unknown) {
+        if (isAbortError(err) || signal?.aborted) return;
+        const problema = toProblem(err);
+        setErro(
+          problema.detail ||
+            'Não foi possível carregar a trilha de auditoria. Tente novamente em instantes.'
+        );
+      } finally {
+        if (!signal?.aborted) setCarregando(false);
+      }
+    },
+    [pagina, filtros]
+  );
 
   useEffect(() => {
     if (!isAdmin) return;
-    void carregar();
+    const controlador = new AbortController();
+    void carregar(controlador.signal);
+    return () => controlador.abort();
   }, [isAdmin, carregar]);
 
   const aplicarFiltros = (evento: React.FormEvent) => {

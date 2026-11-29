@@ -11,8 +11,10 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { ModalBase } from './ModalBase';
+import { ConfirmModal } from './ConfirmModal';
 import { ModalAlunoHeader } from './ModalAlunoHeader';
 import { ProntuarioService } from '../services/prontuarioService';
+import { isProblem } from '../services/apiClient';
 import {
   lerRascunho,
   removerRascunho,
@@ -25,7 +27,6 @@ import type {
   NovoAtendimentoResponseDTO,
   TipoAtendimento,
 } from '../types/prontuarioAcoes';
-import type { ProblemDetailRFC9457 } from '../types/estudoDeCaso';
 import { dataLocalISO } from '../utils/data';
 import { OPCOES_TIPO_ATENDIMENTO } from '../utils/atendimento';
 
@@ -95,6 +96,8 @@ const ConteudoModalNovoAtendimento: React.FC<ModalNovoAtendimentoProps> = ({
 
   const [erroDescricao, setErroDescricao] = useState<string | null>(null);
   const [erroProfissional, setErroProfissional] = useState<string | null>(null);
+  const [erroEnvio, setErroEnvio] = useState<string | null>(null);
+  const [confirmandoDescarte, setConfirmandoDescarte] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   const [rascunhoSalvoEm, setRascunhoSalvoEm] = useState<number | null>(restaurado?.salvoEm ?? null);
@@ -158,9 +161,12 @@ const ConteudoModalNovoAtendimento: React.FC<ModalNovoAtendimentoProps> = ({
     };
   }, []);
 
-  const descartarRascunho = () => {
+  const solicitarDescarteRascunho = () => {
     if (isSubmitting) return;
-    if (!window.confirm('Descartar o rascunho e limpar o texto digitado?')) return;
+    setConfirmandoDescarte(true);
+  };
+
+  const confirmarDescarteRascunho = () => {
     const padrao = rascunhoPadrao();
     removerRascunho(userId, alunoId);
     ultimoSalvoRef.current = JSON.stringify(padrao);
@@ -171,8 +177,10 @@ const ConteudoModalNovoAtendimento: React.FC<ModalNovoAtendimentoProps> = ({
     setEncaminhamentos(padrao.encaminhamentos);
     setErroDescricao(null);
     setErroProfissional(null);
+    setErroEnvio(null);
     setRascunhoSalvoEm(null);
     setAvisoRestaurado(false);
+    setConfirmandoDescarte(false);
   };
 
   // Fechar/Cancelar NÃO descarta: o rascunho fica guardado para a próxima abertura.
@@ -205,6 +213,7 @@ const ConteudoModalNovoAtendimento: React.FC<ModalNovoAtendimentoProps> = ({
 
     // Garante a cópia de segurança antes da requisição: se a conexão cair durante o envio, nada se perde.
     salvarAgora();
+    setErroEnvio(null);
 
     setIsSubmitting(true);
     try {
@@ -225,13 +234,13 @@ const ConteudoModalNovoAtendimento: React.FC<ModalNovoAtendimentoProps> = ({
       onClose();
     } catch (err: unknown) {
       // Falha (ex.: sem conexão): o formulário e o rascunho permanecem intactos para nova tentativa.
-      const prob = err as Partial<ProblemDetailRFC9457>;
-      if (onError) {
-        onError(
-          prob.title || 'Falha ao Registrar Atendimento',
-          prob.detail || 'Não foi possível concluir o registro do atendimento.'
-        );
-      }
+      const prob = isProblem(err) ? err : null;
+      const tituloErro = prob?.title || 'Falha ao Registrar Atendimento';
+      const detalheErro =
+        prob?.detail ||
+        (err instanceof Error ? err.message : 'Não foi possível concluir o registro do atendimento.');
+      setErroEnvio(detalheErro);
+      onError?.(tituloErro, detalheErro);
     } finally {
       setIsSubmitting(false);
     }
@@ -290,6 +299,16 @@ const ConteudoModalNovoAtendimento: React.FC<ModalNovoAtendimentoProps> = ({
             >
               Ok
             </button>
+          </div>
+        )}
+
+        {erroEnvio && (
+          <div
+            role="alert"
+            className="flex items-start space-x-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-800"
+          >
+            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-red-600" />
+            <p className="break-words">{erroEnvio}</p>
           </div>
         )}
 
@@ -452,7 +471,7 @@ const ConteudoModalNovoAtendimento: React.FC<ModalNovoAtendimentoProps> = ({
           {rascunhoSalvoEm && (
             <button
               type="button"
-              onClick={descartarRascunho}
+              onClick={solicitarDescarteRascunho}
               disabled={isSubmitting}
               className="inline-flex items-center font-semibold text-gray-500 hover:text-ifpb-red cursor-pointer disabled:opacity-60"
             >
@@ -462,6 +481,18 @@ const ConteudoModalNovoAtendimento: React.FC<ModalNovoAtendimentoProps> = ({
           )}
         </div>
       </form>
+
+      {confirmandoDescarte && (
+        <ConfirmModal
+          titulo="Descartar rascunho"
+          mensagem="Deseja descartar o rascunho salvo e limpar o texto digitado?"
+          textoConfirmar="Descartar rascunho"
+          textoCancelar="Manter rascunho"
+          variante="perigo"
+          onConfirmar={confirmarDescarteRascunho}
+          onCancelar={() => setConfirmandoDescarte(false)}
+        />
+      )}
     </ModalBase>
   );
 };
