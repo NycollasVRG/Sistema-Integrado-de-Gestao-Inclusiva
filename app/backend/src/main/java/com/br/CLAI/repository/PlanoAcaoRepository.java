@@ -3,6 +3,8 @@ package com.br.CLAI.repository;
 import com.br.CLAI.domain.PlanoAcao;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -25,4 +27,15 @@ public interface PlanoAcaoRepository extends JpaRepository<PlanoAcao, UUID> {
 
     @EntityGraph(attributePaths = {"acompanhamento", "acompanhamento.aluno"})
     List<PlanoAcao> findByAcompanhamento_Aluno_Id(UUID alunoId);
+
+    @EntityGraph(attributePaths = {"acompanhamento", "acompanhamento.aluno"})
+    @Query("""
+            SELECT p FROM PlanoAcao p
+            WHERE EXISTS (
+                SELECT 1 FROM VinculoEstudanteProfissional v
+                WHERE v.aluno.id = p.acompanhamento.aluno.id
+                  AND v.usuario.id = :usuarioId
+            )
+            """)
+    List<PlanoAcao> findAllAcessiveisAoUsuario(@Param("usuarioId") UUID usuarioId);
 }

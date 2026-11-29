@@ -46,4 +46,22 @@ public interface NotificacaoRepository extends JpaRepository<Notificacao, UUID> 
     List<Notificacao> findByUsuarioDestinatarioIdOrderByCriadoEmDesc(UUID usuarioDestinatarioId);
 
     List<Notificacao> findByUsuarioDestinatarioIdAndLidaFalseOrderByCriadoEmDesc(UUID usuarioDestinatarioId);
+
+    @Query("""
+            SELECT n FROM Notificacao n
+            WHERE n.alunoId = :alunoId
+               OR (n.alunoId IS NULL AND (
+                    (n.linkReferencia IS NOT NULL AND LOWER(n.linkReferencia) IN :linksReferencia)
+                    OR (n.linkReferencia IS NOT NULL AND LOWER(n.linkReferencia) LIKE LOWER(CONCAT('%', :alunoIdTexto, '%')))
+                    OR (:matricula <> '' AND (LOWER(n.mensagem) LIKE LOWER(CONCAT('%', :matricula, '%'))
+                        OR LOWER(n.titulo) LIKE LOWER(CONCAT('%', :matricula, '%'))))
+               ))
+            ORDER BY n.criadoEm DESC
+            """)
+    List<Notificacao> buscarRelacionadasAoEstudante(
+            @Param("alunoId") UUID alunoId,
+            @Param("linksReferencia") java.util.Collection<String> linksReferencia,
+            @Param("alunoIdTexto") String alunoIdTexto,
+            @Param("matricula") String matricula
+    );
 }

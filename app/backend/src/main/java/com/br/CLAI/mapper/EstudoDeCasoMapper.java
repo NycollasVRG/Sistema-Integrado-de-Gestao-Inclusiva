@@ -1,18 +1,17 @@
 package com.br.CLAI.mapper;
 
+import com.br.CLAI.domain.BaseEntity;
 import com.br.CLAI.domain.EstudoDeCaso;
 import com.br.CLAI.domain.IndicadorReutilizavel;
-import com.br.CLAI.domain.BaseEntity;
-import com.br.CLAI.domain.Usuario;
 import com.br.CLAI.dto.request.EstudoDeCasoRequestDTO;
 import com.br.CLAI.dto.request.EstudoDeCasoUpdateDTO;
 import com.br.CLAI.dto.response.EstudoDeCasoResponseDTO;
 import com.br.CLAI.dto.response.ResponsavelAuditoriaDTO;
-import com.br.CLAI.repository.UsuarioRepository;
 import com.br.CLAI.security.RbacGuard;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -21,23 +20,21 @@ import java.util.stream.Collectors;
 public class EstudoDeCasoMapper {
 
     private final RbacGuard rbacGuard;
-    private final UsuarioRepository usuarioRepository;
 
     @Autowired
-    public EstudoDeCasoMapper(RbacGuard rbacGuard, UsuarioRepository usuarioRepository) {
-        this.rbacGuard = rbacGuard;
-        this.usuarioRepository = usuarioRepository;
-    }
-
     public EstudoDeCasoMapper(RbacGuard rbacGuard) {
-        this(rbacGuard, null);
+        this.rbacGuard = rbacGuard;
     }
 
     public EstudoDeCasoMapper() {
-        this(new RbacGuard(), null);
+        this(new RbacGuard());
     }
 
     public EstudoDeCasoResponseDTO toResponse(EstudoDeCaso entity) {
+        return toResponse(entity, null);
+    }
+
+    public EstudoDeCasoResponseDTO toResponse(EstudoDeCaso entity, String nomeAtualizadoPor) {
         if (entity == null) {
             return null;
         }
@@ -58,7 +55,9 @@ public class EstudoDeCasoMapper {
             historicoSocioemocional = entity.getHistoricoSocioemocional();
         }
 
-        ResponsavelAuditoriaDTO atualizadoPor = resolverAtualizadoPor(entity.getAtualizadoPor());
+        ResponsavelAuditoriaDTO atualizadoPor = entity.getAtualizadoPor() != null
+                ? new ResponsavelAuditoriaDTO(entity.getAtualizadoPor(), nomeAtualizadoPor)
+                : null;
 
         return new EstudoDeCasoResponseDTO(
                 entity.getId(),
@@ -77,21 +76,8 @@ public class EstudoDeCasoMapper {
         );
     }
 
-    private ResponsavelAuditoriaDTO resolverAtualizadoPor(UUID usuarioId) {
-        if (usuarioId == null) {
-            return null;
-        }
-        String nome = null;
-        if (usuarioRepository != null) {
-            nome = usuarioRepository.findById(usuarioId)
-                    .map(Usuario::getNome)
-                    .orElse(null);
-        }
-        return new ResponsavelAuditoriaDTO(usuarioId, nome);
-    }
-
-    public EstudoDeCaso toEntity(EstudoDeCasoRequestDTO dto, 
-                                 com.br.CLAI.domain.Aluno aluno, 
+    public EstudoDeCaso toEntity(EstudoDeCasoRequestDTO dto,
+                                 com.br.CLAI.domain.Aluno aluno,
                                  List<IndicadorReutilizavel> indicadores) {
         if (dto == null) {
             return null;
@@ -105,14 +91,14 @@ public class EstudoDeCasoMapper {
         entidade.setHistoricoFamiliar(dto.historicoFamiliar());
         entidade.setHistoricoSocioemocional(dto.historicoSocioemocional());
         if (indicadores != null) {
-            entidade.setIndicadores(new java.util.ArrayList<>(indicadores));
+            entidade.setIndicadores(new ArrayList<>(indicadores));
         }
 
         return entidade;
     }
 
-    public void updateEntityFromDto(EstudoDeCaso entidade, 
-                                    EstudoDeCasoUpdateDTO dto, 
+    public void updateEntityFromDto(EstudoDeCaso entidade,
+                                    EstudoDeCasoUpdateDTO dto,
                                     List<IndicadorReutilizavel> indicadores) {
         if (entidade == null || dto == null) {
             return;
@@ -130,7 +116,7 @@ public class EstudoDeCasoMapper {
             entidade.setHistoricoSocioemocional(dto.historicoSocioemocional());
         }
         if (indicadores != null) {
-            entidade.setIndicadores(new java.util.ArrayList<>(indicadores));
+            entidade.setIndicadores(new ArrayList<>(indicadores));
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.br.CLAI.controller;
 
+import com.br.CLAI.dto.response.IndicadorRespostaDTO;
 import com.br.CLAI.repository.IndicadorReutilizavelRepository;
 import com.br.CLAI.service.IndicadorReutilizavelService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -8,7 +9,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
-import java.util.UUID;
 
 /** Catálogo de tags para os formulários da US12. Exige JWT pelo SecurityConfig. */
 @RestController
@@ -27,9 +27,7 @@ public class IndicadorReutilizavelController {
     }
 
     @GetMapping
-    public List<IndicadorResposta> listar() {
+    public List<IndicadorRespostaDTO> listar() {
         return service.listar();
     }
-
-    public record IndicadorResposta(UUID id, String nome, String descricao) {}
 }

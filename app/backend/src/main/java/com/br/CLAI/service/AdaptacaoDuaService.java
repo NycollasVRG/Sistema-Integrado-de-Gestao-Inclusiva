@@ -11,7 +11,6 @@ import com.br.CLAI.exception.RegraDeNegocioException;
 import com.br.CLAI.repository.AlunoRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.text.Normalizer;
 import java.time.Clock;
@@ -25,12 +24,8 @@ import java.util.regex.Pattern;
 
 /**
  * Adaptação DUA de provas via IA (US 07 / Issue #108).
- * <ul>
- *     <li><b>TA7.1</b>: o payload enviado à IA contém apenas texto da prova (higienizado) e nomes das tags;</li>
- *     <li><b>TA7.2</b>: falhas/timeouts do cliente propagam exceções mapeadas para 504/503 (RFC 9457);</li>
- *     <li><b>TA7.4</b>: o prompt proíbe reduzir a complexidade e o resultado é validado quanto à preservação
- *     dos valores numéricos da prova original.</li>
- * </ul>
+ * Nota arquitetural: {@code adaptarProva} NÃO mantém {@code @Transactional} aberto durante a chamada
+ * HTTP externa ao Gemini para evitar esgotamento do pool HikariCP sob latência ou timeout da IA.
  */
 @Service
 public class AdaptacaoDuaService {
@@ -53,16 +48,31 @@ public class AdaptacaoDuaService {
     private final AlunoRepository alunoRepository;
     private final IaAdaptacaoDuaClient iaClient;
     private final Clock clock;
+    private final AcessoEstudanteService acessoEstudanteService;
+
+    public AdaptacaoDuaService(AlunoRepository alunoRepository, IaAdaptacaoDuaClient iaClient, Clock clock) {
+        this(alunoRepository, iaClient, clock, null);
+    }
 
     @Autowired
-    public AdaptacaoDuaService(AlunoRepository alunoRepository, IaAdaptacaoDuaClient iaClient, Clock clock) {
+    public AdaptacaoDuaService(
+            AlunoRepository alunoRepository,
+            IaAdaptacaoDuaClient iaClient,
+            Clock clock,
+            AcessoEstudanteService acessoEstudanteService
+    ) {
         this.alunoRepository = alunoRepository;
         this.iaClient = iaClient;
         this.clock = clock != null ? clock : Clock.systemDefaultZone();
+        this.acessoEstudanteService = acessoEstudanteService;
     }
 
-    @Transactional(readOnly = true)
     public AdaptacaoDuaResponseDTO adaptarProva(AdaptacaoDuaRequestDTO dto) {
+        if (acessoEstudanteService != null) {
+            acessoEstudanteService.validarAcessoAoEstudante(dto.alunoId());
+        }
+
+        // AlunoRepository.findById carrega tagsDificuldade via @EntityGraph dentro da transação curta do repositório
         Aluno aluno = alunoRepository.findById(dto.alunoId())
                 .orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado com o ID fornecido."));
 
@@ -91,10 +101,6 @@ public class AdaptacaoDuaService {
         );
     }
 
-    /**
-     * TA7.1: somente nomes das tags (selecionadas pelo professor ou cadastradas no aluno),
-     * higienizadas para nunca enviar identificadores pessoais ou laudos/diagnósticos.
-     */
     private List<String> resolverTagsAplicadas(AdaptacaoDuaRequestDTO dto, Aluno aluno) {
         if (dto.tagsDificuldade() != null) {
             return dto.tagsDificuldade().stream()
@@ -108,7 +114,6 @@ public class AdaptacaoDuaService {
         return extrairNomesTags(aluno);
     }
 
-    /** TA7.1: somente nomes das tags; nada de dados do aluno ou clínicos. */
     private List<String> extrairNomesTags(Aluno aluno) {
         Set<IndicadorReutilizavel> tags = aluno.getTagsDificuldade();
         if (tags == null) {
@@ -121,7 +126,6 @@ public class AdaptacaoDuaService {
                 .toList();
     }
 
-    /** Remove do texto da prova ocorrências acidentais de nome, matrícula e CPF. */
     String higienizar(String texto, Aluno aluno) {
         String resultado = CPF.matcher(texto).replaceAll("[DADO REMOVIDO]");
         if (aluno.getMatricula() != null && !aluno.getMatricula().isBlank()) {
@@ -144,7 +148,6 @@ public class AdaptacaoDuaService {
                 .replaceAll(Matcher.quoteReplacement("[DADO REMOVIDO]"));
     }
 
-    /** TA7.4: todo valor numérico da prova original deve permanecer na versão adaptada. */
     boolean preservaValoresNumericos(String original, String adaptado) {
         Set<String> numerosAdaptado = extrairNumeros(adaptado);
         return numerosAdaptado.containsAll(extrairNumeros(original));

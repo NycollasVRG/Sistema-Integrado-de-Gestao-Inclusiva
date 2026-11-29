@@ -31,6 +31,8 @@ public interface VinculoEstudanteProfissionalRepository extends JpaRepository<Vi
 
     boolean existsByUsuarioId(UUID usuarioId);
 
+    boolean existsByCargoId(UUID cargoId);
+
     long countByUsuarioId(UUID usuarioId);
 
     @Query("SELECT v.usuario.id, COUNT(v.id) FROM VinculoEstudanteProfissional v GROUP BY v.usuario.id")

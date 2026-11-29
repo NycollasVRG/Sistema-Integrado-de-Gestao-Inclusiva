@@ -4,6 +4,8 @@ import com.br.CLAI.dto.request.IaAdaptacaoDuaPayloadDTO;
 import com.br.CLAI.dto.response.IaAdaptacaoDuaResultadoDTO;
 import com.br.CLAI.exception.IaIndisponivelException;
 import com.br.CLAI.exception.IaTimeoutException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
@@ -26,6 +28,8 @@ import java.util.concurrent.TimeoutException;
  */
 @Component
 public class RestClientIaAdaptacaoDuaClient implements IaAdaptacaoDuaClient {
+
+    private static final Logger log = LoggerFactory.getLogger(RestClientIaAdaptacaoDuaClient.class);
 
     static final String MSG_TIMEOUT = "O serviço de inteligência artificial demorou mais que o esperado para adaptar "
             + "a avaliação. Tente novamente em instantes ou faça a adaptação manualmente.";
@@ -76,11 +80,11 @@ public class RestClientIaAdaptacaoDuaClient implements IaAdaptacaoDuaClient {
         } catch (IaIndisponivelException | IaTimeoutException ex) {
             throw ex;
         } catch (RestClientException ex) {
-            // O Spring pode encapsular o timeout em ResourceAccessException (conexão) ou em
-            // RestClientException genérico (leitura do corpo/cabeçalhos); a causa raiz decide o mapeamento.
             if (isTimeout(ex)) {
+                log.warn("Timeout ao consultar API Gemini (modelo '{}'): {}", model, ex.getMessage());
                 throw new IaTimeoutException(MSG_TIMEOUT, ex);
             }
+            log.warn("Falha HTTP/rede ao consultar API Gemini (modelo '{}'): {}", model, ex.getMessage());
             throw new IaIndisponivelException(MSG_INDISPONIVEL, ex);
         }
     }

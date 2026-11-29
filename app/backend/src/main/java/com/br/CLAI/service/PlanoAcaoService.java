@@ -4,6 +4,7 @@ import com.br.CLAI.domain.Acompanhamento;
 import com.br.CLAI.domain.Aluno;
 import com.br.CLAI.domain.EstudoDeCaso;
 import com.br.CLAI.domain.PlanoAcao;
+import com.br.CLAI.domain.Usuario;
 import com.br.CLAI.domain.enums.StatusEstudoCaso;
 import com.br.CLAI.dto.request.PlanoAcaoRequestDTO;
 import com.br.CLAI.dto.request.PlanoAcaoUpdateDTO;
@@ -14,6 +15,7 @@ import com.br.CLAI.mapper.PlanoAcaoMapper;
 import com.br.CLAI.repository.AcompanhamentoRepository;
 import com.br.CLAI.repository.EstudoDeCasoRepository;
 import com.br.CLAI.repository.PlanoAcaoRepository;
+import com.br.CLAI.security.RbacGuard;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.stereotype.Service;
@@ -30,13 +32,23 @@ public class PlanoAcaoService {
     private final EstudoDeCasoRepository estudoDeCasoRepository;
     private final PlanoAcaoMapper mapper;
     private final AcessoEstudanteService acessoEstudanteService;
+    private final RbacGuard rbacGuard;
 
     public PlanoAcaoService(
             PlanoAcaoRepository repository,
             AcompanhamentoRepository acompanhamentoRepository,
             EstudoDeCasoRepository estudoDeCasoRepository,
             PlanoAcaoMapper mapper) {
-        this(repository, acompanhamentoRepository, estudoDeCasoRepository, mapper, null);
+        this(repository, acompanhamentoRepository, estudoDeCasoRepository, mapper, null, new RbacGuard());
+    }
+
+    public PlanoAcaoService(
+            PlanoAcaoRepository repository,
+            AcompanhamentoRepository acompanhamentoRepository,
+            EstudoDeCasoRepository estudoDeCasoRepository,
+            PlanoAcaoMapper mapper,
+            AcessoEstudanteService acessoEstudanteService) {
+        this(repository, acompanhamentoRepository, estudoDeCasoRepository, mapper, acessoEstudanteService, new RbacGuard());
     }
 
     @Autowired
@@ -45,25 +57,27 @@ public class PlanoAcaoService {
             AcompanhamentoRepository acompanhamentoRepository,
             EstudoDeCasoRepository estudoDeCasoRepository,
             PlanoAcaoMapper mapper,
-            AcessoEstudanteService acessoEstudanteService) {
+            AcessoEstudanteService acessoEstudanteService,
+            RbacGuard rbacGuard) {
         this.repository = repository;
         this.acompanhamentoRepository = acompanhamentoRepository;
         this.estudoDeCasoRepository = estudoDeCasoRepository;
         this.mapper = mapper;
         this.acessoEstudanteService = acessoEstudanteService;
+        this.rbacGuard = rbacGuard != null ? rbacGuard : new RbacGuard();
     }
 
     @Transactional(readOnly = true)
     public List<PlanoAcaoResponseDTO> listarTodos() {
-        var permitidos = acessoEstudanteService != null
-                ? acessoEstudanteService.obterIdsEstudantesPermitidosSeRestrito()
-                : java.util.Optional.<java.util.Set<UUID>>empty();
+        var usuarioFiltro = acessoEstudanteService != null
+                ? acessoEstudanteService.obterFiltroUsuarioParaListagem()
+                : java.util.Optional.<UUID>empty();
+        List<PlanoAcao> encontrados = usuarioFiltro.isPresent()
+                ? repository.findAllAcessiveisAoUsuario(usuarioFiltro.get())
+                : repository.findAll();
 
-        return OrdenacaoAuditoria.ordenarPorCriacaoDesc(repository.findAll())
+        return OrdenacaoAuditoria.ordenarPorCriacaoDesc(encontrados)
                 .stream()
-                .filter(p -> permitidos.isEmpty()
-                        || (p.getAcompanhamento() != null && p.getAcompanhamento().getAluno() != null
-                        && permitidos.get().contains(p.getAcompanhamento().getAluno().getId())))
                 .map(mapper::toResponse)
                 .toList();
     }
