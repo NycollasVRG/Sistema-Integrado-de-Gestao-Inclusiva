@@ -95,10 +95,11 @@ public class AuditoriaFilter extends OncePerRequestFilter {
                 String entidade = resolverEntidade(endpoint);
                 String acao = resolverAcao(metodo, endpoint);
                 UUID entidadeId = resolverEntidadeId(endpoint, responseBody);
+                UUID alunoId = extrairAlunoUuid(endpoint, responseBody);
                 String detalhes = construirDetalhes(request, endpoint, status, responseBody);
 
                 try {
-                    auditoriaService.registrar(usuarioId, acao, entidade, entidadeId, endpoint, metodo, detalhes);
+                    auditoriaService.registrar(usuarioId, acao, entidade, entidadeId, alunoId, endpoint, metodo, detalhes);
                 } catch (Exception ex) {
                     log.error("Falha ao registrar trilha de auditoria para {} {}: {}", metodo, endpoint, ex.getMessage(), ex);
                 }
@@ -200,18 +201,35 @@ public class AuditoriaFilter extends OncePerRequestFilter {
     }
 
     private UUID resolverEntidadeId(String endpoint, String responseBody) {
-        if (responseBody != null && !responseBody.isBlank()) {
-            Matcher matcher = JSON_ID_PATTERN.matcher(responseBody);
-            if (matcher.find()) {
-                return UUID.fromString(matcher.group(1));
-            }
-        }
-        UUID ultimoUuid = null;
+        UUID ultimoUuidPath = null;
         Matcher pathMatcher = UUID_PATTERN.matcher(endpoint);
         while (pathMatcher.find()) {
-            ultimoUuid = UUID.fromString(pathMatcher.group(1));
+            ultimoUuidPath = UUID.fromString(pathMatcher.group(1));
         }
-        return ultimoUuid;
+
+        if (responseBody != null && !responseBody.isBlank()) {
+            String trimmed = responseBody.trim();
+            // Evita capturar o "id" do primeiro item em respostas de coleção JSON ([...])
+            if (trimmed.startsWith("{")) {
+                Matcher matcher = JSON_ID_PATTERN.matcher(trimmed);
+                if (matcher.find()) {
+                    return UUID.fromString(matcher.group(1));
+                }
+            }
+        }
+        return ultimoUuidPath;
+    }
+
+    private UUID extrairAlunoUuid(String endpoint, String responseBody) {
+        String raw = extrairAlunoId(endpoint, responseBody);
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return UUID.fromString(raw);
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
     }
 
     private String construirDetalhes(

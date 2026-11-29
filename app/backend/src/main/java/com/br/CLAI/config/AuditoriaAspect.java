@@ -50,10 +50,12 @@ public class AuditoriaAspect {
 
         try {
             UUID notificacaoId = null;
+            UUID alunoId = null;
             String detalhes = "origem=" + joinPoint.getSignature().toShortString();
 
             if (resultado instanceof NotificacaoResponseDTO dto) {
                 notificacaoId = dto.getId();
+                alunoId = dto.getAlunoId();
                 detalhes = construirDetalhesNotificacao(dto);
             }
 
@@ -69,6 +71,7 @@ public class AuditoriaAspect {
                     "DISPARO_NOTIFICACAO",
                     "NOTIFICACAO",
                     notificacaoId,
+                    alunoId,
                     endpoint,
                     metodo,
                     detalhes
@@ -117,6 +120,7 @@ public class AuditoriaAspect {
                     acao,
                     entidade,
                     entidadeId,
+                    alunoId,
                     "/service/" + className + "/" + methodName,
                     metodoHttpEquivalente,
                     detalhes.toString()
