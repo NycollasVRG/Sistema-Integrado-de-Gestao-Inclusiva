@@ -99,7 +99,8 @@ export class PeaService {
     peiId: string
   ): Promise<PeaResponseDTO[]> {
     const response = await apiFetch(
-      `/api/peis/${encodeURIComponent(peiId)}/anexos-sensiveis`
+      `/api/peis/${encodeURIComponent(peiId)}/anexos-sensiveis`,
+      { ignorarAcessoNegadoGlobal: true },
     );
 
     return response.json();

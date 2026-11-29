@@ -10,8 +10,10 @@ import {
 } from 'lucide-react';
 import { isAbortError, toProblem } from '../services/apiClient';
 import {
+  idAtaDaNotificacao,
   NotificacaoService,
   registrarAlteracaoNotificacoes,
+  resolverRotaNotificacao,
   rotaPeiDaNotificacao,
 } from '../services/notificacaoService';
 import type { NotificacaoResponseDTO } from '../types/notificacao';
@@ -51,7 +53,7 @@ export const DropdownNotificacoes: React.FC<DropdownNotificacoesProps> = ({
       setCarregando(true);
       setErro(null);
       try {
-        const dados = await NotificacaoService.listar(perfil, false, signal);
+        const dados = await NotificacaoService.listarCentral(perfil, false, signal);
         if (!signal?.aborted) setNotificacoes(dados);
       } catch (e: unknown) {
         if (isAbortError(e) || signal?.aborted) return;
@@ -128,7 +130,7 @@ export const DropdownNotificacoes: React.FC<DropdownNotificacoesProps> = ({
       }
 
       if (navegar) {
-        const rota = rotaPeiDaNotificacao(notificacao.linkReferencia);
+        const rota = await resolverRotaNotificacao(notificacao);
         setAberto(false);
         if (rota) navigate(rota);
       }
@@ -272,7 +274,11 @@ export const DropdownNotificacoes: React.FC<DropdownNotificacoesProps> = ({
           {notificacoes.length > 0 && (
             <ul className="max-h-96 overflow-y-auto divide-y divide-gray-100" role="list">
               {notificacoes.map((notificacao) => {
-                const rota = rotaPeiDaNotificacao(notificacao.linkReferencia);
+                const rotaPei = rotaPeiDaNotificacao(notificacao.linkReferencia);
+                const temRotaAta = Boolean(
+                  notificacao.alunoId || idAtaDaNotificacao(notificacao.linkReferencia),
+                );
+                const rotuloAcao = rotaPei ? 'Revisar PEI' : temRotaAta ? 'Ver prontuário' : null;
                 return (
                   <li key={notificacao.id} className="p-3 hover:bg-gray-50">
                     <div className="flex items-start gap-2">
@@ -310,9 +316,9 @@ export const DropdownNotificacoes: React.FC<DropdownNotificacoesProps> = ({
                           >
                             {formatarData(notificacao.criadoEm)}
                           </time>
-                          {rota && (
+                          {rotuloAcao && (
                             <span className="inline-flex items-center text-[11px] font-bold text-ifpb-teal">
-                              Revisar PEI
+                              {rotuloAcao}
                               <ChevronRight className="w-3 h-3 ml-0.5" />
                             </span>
                           )}

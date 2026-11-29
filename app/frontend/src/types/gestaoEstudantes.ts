@@ -12,7 +12,7 @@ export interface EstudanteResumo {
   curso: string;
   turma: string;
   fotoUrl?: string | null;
-  status: 'ATIVO' | 'INATIVO' | 'EVADIDO' | string;
+  status: 'ATIVO' | 'EM_TRIAGEM' | 'INATIVO' | 'EVADIDO' | string;
   ativo: boolean;
   tagsDificuldade: TagDificuldadeDTO[];
 }
@@ -23,7 +23,7 @@ export interface DadosEstudanteFormulario {
   curso: string;
   turma: string;
   fotoUrl: string;
-  status: 'ATIVO' | 'INATIVO' | 'EVADIDO';
+  status: 'ATIVO' | 'EM_TRIAGEM' | 'INATIVO' | 'EVADIDO';
   tagsDificuldadeIds: string[];
 }
 

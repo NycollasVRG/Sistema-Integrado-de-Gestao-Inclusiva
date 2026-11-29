@@ -12,6 +12,8 @@ import com.br.CLAI.exception.RegraDeNegocioException;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -34,8 +36,11 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.net.URI;
 import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.stream.Collectors;
 
+@Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -158,7 +163,7 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleMaxUploadSizeExceededException(MaxUploadSizeExceededException ex) {
         ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
                 HttpStatus.CONTENT_TOO_LARGE,
-                "O arquivo enviado excede o tamanho máximo permitido (15 MB)."
+                "O arquivo enviado excede o tamanho máximo permitido (10 MB)."
         );
         problemDetail.setTitle("Arquivo Muito Grande");
         problemDetail.setType(URI.create("https://api.sigi.com/errors/arquivo-muito-grande"));
@@ -187,6 +192,13 @@ public class GlobalExceptionHandler {
         ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
         problemDetail.setTitle("Requisição Inválida");
         problemDetail.setType(URI.create("https://api.sigi.com/errors/requisicao-invalida"));
+        if (ex instanceof ConstraintViolationException violation) {
+            Map<String, String> errors = new LinkedHashMap<>();
+            violation.getConstraintViolations().forEach(v ->
+                    errors.putIfAbsent(v.getPropertyPath().toString(), v.getMessage())
+            );
+            problemDetail.setProperty("errors", errors);
+        }
         problemDetail.setProperty("timestamp", Instant.now());
         return problemDetail;
     }
@@ -223,6 +235,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ProblemDetail handleValidationExceptions(MethodArgumentNotValidException ex) {
+        Map<String, String> errors = new LinkedHashMap<>();
+        ex.getBindingResult().getFieldErrors().forEach(error -> {
+            String msg = error.getDefaultMessage() != null ? error.getDefaultMessage() : "Valor inválido";
+            errors.putIfAbsent(error.getField(), msg);
+        });
+
         String detail = ex.getBindingResult().getFieldErrors().stream()
                 .map(error -> error.getField() + ": " + error.getDefaultMessage())
                 .collect(Collectors.joining(", "));
@@ -230,6 +248,7 @@ public class GlobalExceptionHandler {
         ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
         problemDetail.setTitle("Erro de Validação de Campos");
         problemDetail.setType(URI.create("https://api.sigi.com/errors/validacao"));
+        problemDetail.setProperty("errors", errors);
         problemDetail.setProperty("timestamp", Instant.now());
         return problemDetail;
     }

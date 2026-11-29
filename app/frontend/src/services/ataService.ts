@@ -29,7 +29,10 @@ function normalizarAta(ata: AtaReuniaoResponseDTO): AtaReuniaoResponseDTO {
 export const AtaService = {
   /** GET /api/atas/aluno/{alunoId} */
   async listarPorAluno(alunoId: string, signal?: AbortSignal): Promise<AtaReuniaoResponseDTO[]> {
-    const res = await apiFetch(`/api/atas/aluno/${encodeURIComponent(alunoId)}`, { signal });
+    const res = await apiFetch(`/api/atas/aluno/${encodeURIComponent(alunoId)}`, {
+      signal,
+      ignorarAcessoNegadoGlobal: true,
+    });
     const lista = (await res.json()) as AtaReuniaoResponseDTO[];
     return Array.isArray(lista) ? lista.map(normalizarAta) : [];
   },

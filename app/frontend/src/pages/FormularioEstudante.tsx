@@ -53,7 +53,9 @@ function obterEstadoInicial(
         ? 'EVADIDO'
         : estudante?.status === 'INATIVO'
           ? 'INATIVO'
-          : 'ATIVO',
+          : estudante?.status === 'EM_TRIAGEM'
+            ? 'EM_TRIAGEM'
+            : 'ATIVO',
     tagsDificuldadeIds:
       estudante?.tagsDificuldade
         .map((tag) => resolverIdTag(tag, catalogo))
@@ -334,6 +336,7 @@ function ConteudoFormularioEstudante({
                   className="block mt-1 w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-ifpb-teal/30 focus:border-ifpb-teal"
                 >
                   <option value="ATIVO">Ativo</option>
+                  <option value="EM_TRIAGEM">Em triagem</option>
                   <option value="INATIVO">Inativo</option>
                   <option value="EVADIDO">Evadido</option>
                 </select>

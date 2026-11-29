@@ -15,10 +15,22 @@ import {
   PlusCircle,
   ExternalLink,
   Printer,
+  ShieldCheck,
   Trash2,
 } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import { isProblem } from '../services/apiClient';
+import { PeiService } from '../services/peiService';
+import { ROTULO_ROLE, type Role } from '../types/auth';
 import { imprimirAnexoIIIPei } from '../utils/impressaoAnexosClai';
 import { ConfirmModal } from './ConfirmModal';
+
+const CARGOS_ANEXOS_PEI: Role[] = [
+  'ADMIN',
+  'CLAI_PSICOPEDAGOGO',
+  'PROFESSOR',
+  'ALUNO_APOIADOR',
+];
 
 interface FormularioPeiProps {
   aluno: Aluno;
@@ -26,6 +38,7 @@ interface FormularioPeiProps {
   dificuldades: IndicadorReutilizavel[];
   peasVinculados?: PeaResponseDTO[];
   onAbrirPea?: (pea?: PeaResponseDTO | null) => void;
+  onPermissoesAnexosAtualizadas?: (pei: PeiResponseDTO) => void;
   onSalvar: (dados: DadosFormularioPei) => Promise<void>;
   onVoltar: () => void;
   isLoading?: boolean;
@@ -76,10 +89,16 @@ export const FormularioPei: React.FC<FormularioPeiProps> = ({
   dificuldades,
   peasVinculados = [],
   onAbrirPea,
+  onPermissoesAnexosAtualizadas,
   onSalvar,
   onVoltar,
   isLoading = false,
 }) => {
+  const { isCoordenador } = useAuth();
+  const [rolesAnexos, setRolesAnexos] = useState<Role[]>(() => peiExistente?.rolesPermitidasAnexos ?? []);
+  const [salvandoPermissoes, setSalvandoPermissoes] = useState(false);
+  const [erroPermissoes, setErroPermissoes] = useState<string | null>(null);
+  const [feedbackPermissoes, setFeedbackPermissoes] = useState<string | null>(null);
   const [semestreAno, setSemestreAno] = useState<string>('');
   const [historicoEstudante, setHistoricoEstudante] = useState<string>('');
   const [necessidadesEspecificas, setNecessidadesEspecificas] = useState<string>('');
@@ -118,7 +137,39 @@ export const FormularioPei: React.FC<FormularioPeiProps> = ({
     );
     setErros({});
     setTentouSalvar(false);
+    setRolesAnexos(peiExistente?.rolesPermitidasAnexos ?? []);
+    setErroPermissoes(null);
+    setFeedbackPermissoes(null);
   }, [peiExistente, aluno.id]);
+
+  const handleAlternarPermissaoAnexo = async (cargo: Role, liberar: boolean) => {
+    if (!isCoordenador || !peiExistente || salvandoPermissoes) return;
+    setErroPermissoes(null);
+    setFeedbackPermissoes(null);
+    const proximoConjunto = liberar
+      ? Array.from(new Set([...rolesAnexos, cargo]))
+      : rolesAnexos.filter((r) => r !== cargo);
+
+    setSalvandoPermissoes(true);
+    try {
+      const atualizado = await PeiService.atualizarPermissoesAnexos(peiExistente.id, proximoConjunto);
+      setRolesAnexos(atualizado.rolesPermitidasAnexos ?? proximoConjunto);
+      onPermissoesAnexosAtualizadas?.(atualizado);
+      setFeedbackPermissoes(
+        liberar
+          ? `Anexos do PEI liberados para ${ROTULO_ROLE[cargo]}.`
+          : `Acesso aos anexos do PEI revogado para ${ROTULO_ROLE[cargo]}.`,
+      );
+    } catch (err: unknown) {
+      setErroPermissoes(
+        isProblem(err)
+          ? err.detail || 'Não foi possível atualizar as permissões dos anexos do PEI.'
+          : 'Erro inesperado ao atualizar as permissões dos anexos do PEI.',
+      );
+    } finally {
+      setSalvandoPermissoes(false);
+    }
+  };
 
   type CampoObrigatorioPei =
     | 'semestreAno'
@@ -619,6 +670,57 @@ export const FormularioPei: React.FC<FormularioPeiProps> = ({
                   )}
                 </div>
               ))}
+            </div>
+          )}
+
+          {isCoordenador && peiExistente && (
+            <div className="mt-3 p-4 rounded-lg border border-amber-200 bg-amber-50/60 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-bold text-ifpb-dark flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-ifpb-teal" />
+                  <span>Permissões de visualização dos anexos sensíveis deste PEI</span>
+                </p>
+                <span className="text-[11px] font-semibold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-200">
+                  Coordenação CLAI sempre autorizada
+                </span>
+              </div>
+              <p className="text-[11px] text-gray-600">
+                Selecione quais cargos podem visualizar os anexos sensíveis vinculados a este PEI:
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {CARGOS_ANEXOS_PEI.map((cargo) => {
+                  const liberado = rolesAnexos.includes(cargo);
+                  return (
+                    <label
+                      key={cargo}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer transition-colors ${
+                        liberado
+                          ? 'bg-ifpb-tealLight border-ifpb-teal text-ifpb-teal font-semibold'
+                          : 'bg-white border-gray-200 text-gray-700 hover:border-gray-300'
+                      } ${salvandoPermissoes ? 'opacity-60 cursor-wait' : ''}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={liberado}
+                        disabled={salvandoPermissoes}
+                        onChange={(e) => void handleAlternarPermissaoAnexo(cargo, e.target.checked)}
+                        className="rounded border-gray-300 accent-[#0F6460]"
+                      />
+                      <span>{ROTULO_ROLE[cargo]}</span>
+                    </label>
+                  );
+                })}
+              </div>
+              {feedbackPermissoes && (
+                <p role="status" className="text-xs text-emerald-800 font-medium">
+                  {feedbackPermissoes}
+                </p>
+              )}
+              {erroPermissoes && (
+                <p role="alert" className="text-xs text-red-700 font-medium">
+                  {erroPermissoes}
+                </p>
+              )}
             </div>
           )}
         </section>

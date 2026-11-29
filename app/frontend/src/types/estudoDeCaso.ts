@@ -72,4 +72,6 @@ export interface ProblemDetailRFC9457 {
   errors?: Record<string, string>;
   /** US 08: caminho do termo aditivo devolvido quando se tenta alterar uma ata finalizada. */
   termoAditivoUri?: string;
+  /** Segundos de espera devolvidos em respostas 429 (rate limiting de login). */
+  retryAfterSeconds?: number;
 }
