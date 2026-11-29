@@ -1,5 +1,6 @@
-import React, { useEffect } from 'react';
+import React, { useId, useRef } from 'react';
 import { AlertTriangle, CheckCircle2, RotateCw } from 'lucide-react';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 
 export interface ConfirmModalProps {
   titulo: string;
@@ -23,30 +24,22 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   variante = 'perigo',
 }) => {
   const isPerigo = variante === 'perigo';
+  const tituloId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !isLoading) {
-        onCancelar();
-      }
-    };
-
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', handleKeyDown);
-
-    return () => {
-      document.body.style.overflow = originalOverflow;
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isLoading, onCancelar]);
+  useModalBehavior({
+    isOpen: true,
+    isLoading,
+    onClose: onCancelar,
+    dialogRef,
+  });
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="confirm-modal-title"
+      aria-labelledby={tituloId}
     >
       <div
         className="fixed inset-0 bg-black/50 backdrop-blur-[1px] transition-opacity"
@@ -56,7 +49,11 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
         aria-hidden="true"
       />
 
-      <div className="relative bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden z-10">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="relative bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden z-10 focus:outline-none"
+      >
         <div className="px-6 pt-6 pb-4 flex items-start space-x-3">
           <div
             className={`p-2.5 rounded-full shrink-0 ${
@@ -70,7 +67,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             )}
           </div>
           <div className="flex-1">
-            <h2 id="confirm-modal-title" className="text-base font-bold text-ifpb-dark">
+            <h2 id={tituloId} className="text-base font-bold text-ifpb-dark">
               {titulo}
             </h2>
             <p className="text-sm text-gray-600 mt-1">{mensagem}</p>

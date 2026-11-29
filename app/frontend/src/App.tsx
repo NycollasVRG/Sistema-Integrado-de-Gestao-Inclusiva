@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   Routes,
   Route,
@@ -8,7 +8,7 @@ import {
   useMatch,
   useParams,
 } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, Users } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, RotateCw, Users } from 'lucide-react';
 import { LayoutAutenticado } from './components/LayoutAutenticado';
 import { TelaAluno } from './components/TelaAluno';
 import { FormularioEstudoDeCaso } from './components/FormularioEstudoDeCaso';
@@ -31,7 +31,7 @@ import type { EstudanteResumo } from './types/gestaoEstudantes';
 import { getTimeline } from './services/timelineService';
 import { AtaService } from './services/ataService';
 import { ProntuarioService } from './services/prontuarioService';
-import { isAbortError } from './services/apiClient';
+import { isAbortError, toProblem } from './services/apiClient';
 import { notificarAlteracaoNotificacoes } from './services/notificacaoService';
 import { FormularioPea } from './components/FormularioPea';
 import { PeaService } from './services/peaService';
@@ -129,24 +129,49 @@ const CardCarregamento: React.FC<{ mensagem: string }> = ({ mensagem }) => (
   </div>
 );
 
-const CardErroEstudante: React.FC<{ mensagem: string; onVoltar: () => void }> = ({
+const CardErroEstudante: React.FC<{
+  titulo?: string;
+  mensagem: string;
+  rotuloVoltar?: string;
+  onVoltar: () => void;
+  onTentarNovamente?: () => void;
+}> = ({
+  titulo = 'Não foi possível abrir o prontuário',
   mensagem,
+  rotuloVoltar = 'Voltar para Gestão de Estudantes',
   onVoltar,
+  onTentarNovamente,
 }) => (
   <div className="bg-white rounded-lg shadow-sm border border-red-200 p-10 text-center max-w-lg mx-auto my-6 space-y-4">
     <div className="p-3 bg-red-50 rounded-full w-12 h-12 flex items-center justify-center mx-auto text-red-600">
       <AlertTriangle className="w-6 h-6" />
     </div>
-    <h3 className="text-base font-bold text-gray-900">Não foi possível abrir o prontuário</h3>
+    <h3 className="text-base font-bold text-gray-900">{titulo}</h3>
     <p className="text-sm text-gray-600">{mensagem}</p>
-    <button
-      type="button"
-      onClick={onVoltar}
-      className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-ifpb-teal hover:bg-ifpb-tealHover rounded-md shadow-sm transition-colors cursor-pointer"
-    >
-      <Users className="w-4 h-4" />
-      Voltar para Gestão de Estudantes
-    </button>
+    <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+      <button
+        type="button"
+        onClick={onVoltar}
+        className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-md shadow-sm transition-colors cursor-pointer ${
+          onTentarNovamente
+            ? 'text-gray-700 bg-white border border-gray-300 hover:bg-gray-50'
+            : 'text-white bg-ifpb-teal hover:bg-ifpb-tealHover'
+        }`}
+      >
+        <Users className="w-4 h-4" />
+        {rotuloVoltar}
+      </button>
+      {onTentarNovamente && (
+        <button
+          type="button"
+          onClick={onTentarNovamente}
+          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-ifpb-teal hover:bg-ifpb-tealHover rounded-md shadow-sm transition-colors cursor-pointer"
+        >
+          <RotateCw className="w-4 h-4" />
+          Tentar novamente
+        </button>
+      )}
+    </div>
   </div>
 );
 
@@ -160,17 +185,32 @@ const AppConteudo: React.FC = () => {
   const matchPei = useMatch('/estudantes/:id/pei');
   const matchPea = useMatch('/estudantes/:id/pea');
   const matchPlanoAcao = useMatch('/estudantes/:id/plano-de-acao');
+  const matchRai = useMatch('/estudantes/:id/rai');
   const routeAlunoId =
     matchProntuario?.params?.id ??
     matchEstudo?.params?.id ??
     matchPei?.params?.id ??
     matchPea?.params?.id ??
     matchPlanoAcao?.params?.id ??
+    matchRai?.params?.id ??
     null;
+
+  const subRotaAluno = matchProntuario
+    ? 'prontuario'
+    : matchEstudo
+      ? 'estudo'
+      : matchPei
+        ? 'pei'
+        : matchPea
+          ? 'pea'
+          : matchPlanoAcao
+            ? 'plano-acao'
+            : matchRai
+              ? 'rai'
+              : null;
 
   const [alunoSelecionado, setAlunoSelecionado] = useState<Aluno | null>(null);
   const [indicadores, setIndicadores] = useState<IndicadorReutilizavel[]>([]);
-  const [estudoAtual, setEstudoAtual] = useState<EstudoDeCasoResponseDTO | null>(null);
   const [estudosDoAluno, setEstudosDoAluno] = useState<EstudoDeCasoResponseDTO[]>([]);
   const [estudoEmFocoId, setEstudoEmFocoId] = useState<string | null>(null);
   const [iniciandoNovaVersao, setIniciandoNovaVersao] = useState<boolean>(false);
@@ -187,13 +227,21 @@ const AppConteudo: React.FC = () => {
   const [loadingPei, setLoadingPei] = useState<boolean>(false);
   const [loadingPea, setLoadingPea] = useState<boolean>(false);
   const [loadingPlanoAcao, setLoadingPlanoAcao] = useState<boolean>(false);
+  const [erroEstudo, setErroEstudo] = useState<string | null>(null);
+  const [erroPei, setErroPei] = useState<string | null>(null);
+  const [erroPea, setErroPea] = useState<string | null>(null);
+  const [erroPlanoAcao, setErroPlanoAcao] = useState<string | null>(null);
+  const [erroRai, setErroRai] = useState<string | null>(null);
+  const [estudosCarregadosId, setEstudosCarregadosId] = useState<string | null>(null);
+  const [peiCarregadoId, setPeiCarregadoId] = useState<string | null>(null);
+  const [peaCarregadoId, setPeaCarregadoId] = useState<string | null>(null);
+  const [planosCarregadosId, setPlanosCarregadosId] = useState<string | null>(null);
+  const [raisCarregadosId, setRaisCarregadosId] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
-  const [termoBusca, setTermoBusca] = useState<string>('');
   const [header, setHeader] = useState<AlunoHeaderData | null>(null);
   const [timeline, setTimeline] = useState<TimelineEventDTO[]>([]);
   const [atendimentosPorId, setAtendimentosPorId] = useState<Record<string, NovoAtendimentoResponseDTO>>({});
   const [atasDoAluno, setAtasDoAluno] = useState<AtaReuniaoResponseDTO[]>([]);
-  const [atasPorId, setAtasPorId] = useState<Record<string, AtaReuniaoResponseDTO>>({});
   const [ataEmEdicao, setAtaEmEdicao] = useState<AtaReuniaoResponseDTO | null>(null);
   const [ataAberta, setAtaAberta] = useState<{
     id: string;
@@ -209,8 +257,15 @@ const AppConteudo: React.FC = () => {
   const [revisaoProntuario, setRevisaoProntuario] = useState<number>(0);
   const [modalAtivo, setModalAtivo] = useState<ProntuarioModalTipo>(null);
 
-  // Evita toasts duplicados decorrentes do StrictMode em desenvolvimento
+  const estudoAtual = estudosDoAluno[0] ?? null;
+  const atasPorId = useMemo(
+    () => Object.fromEntries(atasDoAluno.map((ata) => [ata.id, ata])),
+    [atasDoAluno]
+  );
+
+  // Evita toasts duplicados decorrentes do StrictMode em desenvolvimento e limpa timers pendentes
   const ultimosToastsRef = useRef<Map<string, number>>(new Map());
+  const timersToastsRef = useRef<Map<string, number>>(new Map());
   const ultimoAlunoCarregadoRef = useRef<string | null>(null);
   const alunoSelecionadoRef = useRef<Aluno | null>(null);
   const pathnameRef = useRef<string>(location.pathname);
@@ -219,7 +274,20 @@ const AppConteudo: React.FC = () => {
     pathnameRef.current = location.pathname;
   }, [location.pathname]);
 
+  useEffect(() => {
+    const mapaTimers = timersToastsRef.current;
+    return () => {
+      mapaTimers.forEach((timerId) => window.clearTimeout(timerId));
+      mapaTimers.clear();
+    };
+  }, []);
+
   const removerToast = useCallback((id: string) => {
+    const timerId = timersToastsRef.current.get(id);
+    if (timerId !== undefined) {
+      window.clearTimeout(timerId);
+      timersToastsRef.current.delete(id);
+    }
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
@@ -234,30 +302,38 @@ const AppConteudo: React.FC = () => {
 
     const id = `toast-${agora}-${Math.random()}`;
     setToasts((prev) => [...prev, { id, tipo, titulo, mensagem }]);
-    setTimeout(() => {
+    const timerId = window.setTimeout(() => {
+      timersToastsRef.current.delete(id);
       removerToast(id);
     }, 5000);
+    timersToastsRef.current.set(id, timerId);
   }, [removerToast]);
 
-  // Aplica a lista de estudos: versões (mais recente primeiro) e estudo vigente segundo o backend
+  // Aplica a lista de estudos: versões ordenadas da mais recente para a mais antiga
   const aplicarEstudos = useCallback((estudos: EstudoDeCasoResponseDTO[]) => {
     setEstudosDoAluno(ordenarPorVersaoDesc(estudos));
-    setEstudoAtual(estudos.length > 0 ? estudos[0] : null);
   }, []);
 
   const carregarEstudosDoAluno = useCallback(async (alunoId: string, signal?: AbortSignal) => {
     setCarregandoEstudo(true);
+    setErroEstudo(null);
     try {
       const estudos = await EstudoDeCasoService.listarPorAluno(alunoId, signal);
       if (signal?.aborted) return;
       aplicarEstudos(estudos ?? []);
     } catch (e: unknown) {
-      if (signal?.aborted) return;
+      if (isAbortError(e) || signal?.aborted) return;
       console.error('Erro ao buscar estudos do aluno:', e);
-      setEstudoAtual(null);
       setEstudosDoAluno([]);
+      if ((e as { status?: number })?.status !== 404) {
+        const prob = toProblem(e, 'Erro ao carregar Estudo de Caso', 'Não foi possível consultar o Estudo de Caso deste estudante.');
+        setErroEstudo(prob.detail);
+      }
     } finally {
-      if (!signal?.aborted) setCarregandoEstudo(false);
+      if (!signal?.aborted) {
+        setCarregandoEstudo(false);
+        setEstudosCarregadosId(alunoId);
+      }
     }
   }, [aplicarEstudos]);
 
@@ -271,10 +347,10 @@ const AppConteudo: React.FC = () => {
       }
       try {
         aplicarEstudos(await EstudoDeCasoService.listarPorAluno(alunoId));
+        setErroEstudo(null);
       } catch (e: unknown) {
         console.error('Erro ao sincronizar versões do estudo:', e);
         if (focar) {
-          setEstudoAtual(focar);
           setEstudosDoAluno((prev) =>
             ordenarPorVersaoDesc([...prev.filter((estudo) => estudo.id !== focar.id), focar])
           );
@@ -286,46 +362,58 @@ const AppConteudo: React.FC = () => {
 
   const carregarPeiDoAluno = useCallback(async (alunoId: string, signal?: AbortSignal) => {
     setLoadingPei(true);
+    setErroPei(null);
     try {
       const peis = await PeiService.listarPorAluno(alunoId, signal);
       if (signal?.aborted) return;
       setPeiAtual(peis.length > 0 ? peis[0] : null);
     } catch (e: unknown) {
-      if (signal?.aborted) return;
+      if (isAbortError(e) || signal?.aborted) return;
       console.error('Erro ao buscar PEI do aluno:', e);
       setPeiAtual(null);
+      if ((e as { status?: number })?.status !== 404) {
+        const prob = toProblem(e, 'Erro ao carregar PEI', 'Não foi possível consultar o PEI deste estudante.');
+        setErroPei(prob.detail);
+      }
     } finally {
-      if (!signal?.aborted) setLoadingPei(false);
+      if (!signal?.aborted) {
+        setLoadingPei(false);
+        setPeiCarregadoId(alunoId);
+      }
     }
   }, []);
 
   const carregarPeaDoAluno = useCallback(async (alunoId: string, signal?: AbortSignal) => {
     setLoadingPea(true);
+    setErroPea(null);
     try {
       const peas = await PeaService.listarPorAluno(alunoId, signal);
       if (signal?.aborted) return;
       setPeasDoAluno(peas);
       setPeaAtual(peas.length > 0 ? peas[0] : null);
     } catch (erro: unknown) {
-      if (signal?.aborted) return;
+      if (isAbortError(erro) || signal?.aborted) return;
       console.error('Erro ao buscar PEA do aluno:', erro);
       setPeasDoAluno([]);
       setPeaAtual(null);
-      if (pathnameRef.current.endsWith('/pea')) {
-        const prob = erro as Partial<ProblemDetailRFC9457>;
-        adicionarToast(
-          'erro',
-          prob?.title || 'Erro ao carregar PEA',
-          prob?.detail || 'Não foi possível consultar os planos do aluno.'
-        );
+      if ((erro as { status?: number })?.status !== 404) {
+        const prob = toProblem(erro, 'Erro ao carregar PEA', 'Não foi possível consultar os planos do aluno.');
+        setErroPea(prob.detail);
+        if (pathnameRef.current.endsWith('/pea')) {
+          adicionarToast('erro', prob.title, prob.detail);
+        }
       }
     } finally {
-      if (!signal?.aborted) setLoadingPea(false);
+      if (!signal?.aborted) {
+        setLoadingPea(false);
+        setPeaCarregadoId(alunoId);
+      }
     }
   }, [adicionarToast]);
 
   const carregarPlanosAcaoDoAluno = useCallback(async (alunoId: string, signal?: AbortSignal) => {
     setLoadingPlanoAcao(true);
+    setErroPlanoAcao(null);
     try {
       const planos = await PlanoAcaoService.listarPorAluno(alunoId, signal);
       if (signal?.aborted) return;
@@ -336,25 +424,28 @@ const AppConteudo: React.FC = () => {
           : (planos[0]?.id ?? null)
       );
     } catch (erro: unknown) {
-      if (signal?.aborted) return;
+      if (isAbortError(erro) || signal?.aborted) return;
       console.error('Erro ao buscar Planos de Ação do aluno:', erro);
       setPlanosAcaoDoAluno([]);
       setPlanoAcaoEmFocoId(null);
-      if (pathnameRef.current.endsWith('/plano-de-acao')) {
-        const prob = erro as Partial<ProblemDetailRFC9457>;
-        adicionarToast(
-          'erro',
-          prob?.title || 'Erro ao carregar Plano de Ação',
-          prob?.detail || 'Não foi possível consultar os planos de ação do aluno.'
-        );
+      if ((erro as { status?: number })?.status !== 404) {
+        const prob = toProblem(erro, 'Erro ao carregar Plano de Ação', 'Não foi possível consultar os planos de ação do aluno.');
+        setErroPlanoAcao(prob.detail);
+        if (pathnameRef.current.endsWith('/plano-de-acao')) {
+          adicionarToast('erro', prob.title, prob.detail);
+        }
       }
     } finally {
-      if (!signal?.aborted) setLoadingPlanoAcao(false);
+      if (!signal?.aborted) {
+        setLoadingPlanoAcao(false);
+        setPlanosCarregadosId(alunoId);
+      }
     }
   }, [adicionarToast]);
 
   const carregarRaisDoAluno = useCallback(async (alunoId: string, signal?: AbortSignal) => {
     setLoadingRai(true);
+    setErroRai(null);
     try {
       const rais = await RaiService.listarPorAluno(alunoId, signal);
       if (signal?.aborted) return;
@@ -366,12 +457,19 @@ const AppConteudo: React.FC = () => {
           : (ordenados[0]?.id ?? null)
       );
     } catch (erro: unknown) {
-      if (signal?.aborted) return;
+      if (isAbortError(erro) || signal?.aborted) return;
       console.error('Erro ao buscar RAIs do aluno:', erro);
       setRaisDoAluno([]);
       setRaiEmFocoId(null);
+      if ((erro as { status?: number })?.status !== 404) {
+        const prob = toProblem(erro, 'Erro ao carregar RAI', 'Não foi possível consultar os relatórios do estudante.');
+        setErroRai(prob.detail);
+      }
     } finally {
-      if (!signal?.aborted) setLoadingRai(false);
+      if (!signal?.aborted) {
+        setLoadingRai(false);
+        setRaisCarregadosId(alunoId);
+      }
     }
   }, []);
 
@@ -388,7 +486,7 @@ const AppConteudo: React.FC = () => {
       setAlunoSelecionado(resumo);
       setHeader(estudanteParaHeader(estudante));
     } catch (e: unknown) {
-      if (signal?.aborted) return;
+      if (isAbortError(e) || signal?.aborted) return;
       console.error('Erro ao carregar header do aluno:', e);
       const err = e as { message?: string; status?: number };
       const msg = err?.message || 'Erro ao carregar dados do estudante.';
@@ -423,7 +521,7 @@ const AppConteudo: React.FC = () => {
       setTimeline(data || []);
       setAtendimentosPorId(Object.fromEntries((atendimentos || []).map((a) => [a.id, a])));
     } catch (e: unknown) {
-      if (signal?.aborted) return;
+      if (isAbortError(e) || signal?.aborted) return;
       console.error('Erro ao carregar linha do tempo:', e);
       const prob = e as Partial<ProblemDetailRFC9457> & { message?: string };
       setErrorTimeline(
@@ -446,9 +544,8 @@ const AppConteudo: React.FC = () => {
       const atas = await AtaService.listarPorAluno(alunoId, signal);
       if (signal?.aborted) return;
       setAtasDoAluno(atas || []);
-      setAtasPorId(Object.fromEntries((atas || []).map((ata) => [ata.id, ata])));
     } catch (e: unknown) {
-      if (signal?.aborted) return;
+      if (isAbortError(e) || signal?.aborted) return;
       console.error('Erro ao carregar atas de reunião:', e);
       const prob = e as Partial<ProblemDetailRFC9457> & { message?: string };
       setErrorAtas(
@@ -458,7 +555,6 @@ const AppConteudo: React.FC = () => {
           'Erro ao carregar atas de reunião'
       );
       setAtasDoAluno([]);
-      setAtasPorId({});
     } finally {
       if (!signal?.aborted) setLoadingAtas(false);
     }
@@ -490,28 +586,26 @@ const AppConteudo: React.FC = () => {
     };
   }, [autenticado]);
 
-  // Carrega ou recarrega o prontuário sempre que entrar em uma rota de estudante (inclusive mesmo ID em foco ou F5 - TA12.3)
+  // Carrega apenas os recursos exigidos pela rota ativa do estudante (inclusive F5 em /rai - TA12.3)
   useEffect(() => {
     if (!autenticado) {
       ultimoAlunoCarregadoRef.current = null;
       return;
     }
-    if (!routeAlunoId) return;
+    if (!routeAlunoId || !subRotaAluno) return;
 
     const controlador = new AbortController();
     const { signal } = controlador;
     const mudouAluno = ultimoAlunoCarregadoRef.current !== routeAlunoId;
     ultimoAlunoCarregadoRef.current = routeAlunoId;
 
-    const carregarProntuario = async () => {
-      // Recarga completa: volta o foco para a versão mais recente do Estudo de Caso
+    const carregarRecursosDaRota = async () => {
       setEstudoEmFocoId(null);
       setIniciandoNovaVersao(false);
 
       if (mudouAluno) {
         alunoSelecionadoRef.current = null;
         setAlunoSelecionado(null);
-        setEstudoAtual(null);
         setEstudosDoAluno([]);
         setPeiAtual(null);
         setPeaAtual(null);
@@ -520,28 +614,64 @@ const AppConteudo: React.FC = () => {
         setPlanoAcaoEmFocoId(null);
         setRaisDoAluno([]);
         setRaiEmFocoId(null);
+        setEstudosCarregadosId(null);
+        setPeiCarregadoId(null);
+        setPeaCarregadoId(null);
+        setPlanosCarregadosId(null);
+        setRaisCarregadosId(null);
+        setErroEstudo(null);
+        setErroPei(null);
+        setErroPea(null);
+        setErroPlanoAcao(null);
+        setErroRai(null);
         setHeader(null);
         setTimeline([]);
         setAtendimentosPorId({});
         setAtasDoAluno([]);
-        setAtasPorId({});
         setAtaEmEdicao(null);
         setAtaAberta(null);
       }
 
-      await Promise.all([
-        carregarHeader(routeAlunoId, signal),
-        carregarEstudosDoAluno(routeAlunoId, signal),
-        carregarPeiDoAluno(routeAlunoId, signal),
-        carregarPeaDoAluno(routeAlunoId, signal),
-        carregarPlanosAcaoDoAluno(routeAlunoId, signal),
-        carregarRaisDoAluno(routeAlunoId, signal),
-        carregarTimeline(routeAlunoId, signal),
-        carregarAtas(routeAlunoId, signal),
-      ]);
+      const tarefas: Promise<void>[] = [carregarHeader(routeAlunoId, signal)];
+
+      if (subRotaAluno === 'prontuario') {
+        tarefas.push(
+          carregarEstudosDoAluno(routeAlunoId, signal),
+          carregarPeiDoAluno(routeAlunoId, signal),
+          carregarPlanosAcaoDoAluno(routeAlunoId, signal),
+          carregarTimeline(routeAlunoId, signal),
+          carregarAtas(routeAlunoId, signal)
+        );
+      } else if (subRotaAluno === 'estudo') {
+        tarefas.push(carregarEstudosDoAluno(routeAlunoId, signal));
+      } else if (subRotaAluno === 'pei') {
+        tarefas.push(
+          carregarEstudosDoAluno(routeAlunoId, signal),
+          carregarPeiDoAluno(routeAlunoId, signal),
+          carregarPeaDoAluno(routeAlunoId, signal)
+        );
+      } else if (subRotaAluno === 'pea') {
+        tarefas.push(
+          carregarPeiDoAluno(routeAlunoId, signal),
+          carregarPeaDoAluno(routeAlunoId, signal)
+        );
+      } else if (subRotaAluno === 'plano-acao') {
+        tarefas.push(
+          carregarEstudosDoAluno(routeAlunoId, signal),
+          carregarPeiDoAluno(routeAlunoId, signal),
+          carregarPlanosAcaoDoAluno(routeAlunoId, signal)
+        );
+      } else if (subRotaAluno === 'rai') {
+        tarefas.push(
+          carregarPeiDoAluno(routeAlunoId, signal),
+          carregarRaisDoAluno(routeAlunoId, signal)
+        );
+      }
+
+      await Promise.all(tarefas);
     };
 
-    void carregarProntuario();
+    void carregarRecursosDaRota();
 
     return () => {
       controlador.abort();
@@ -549,6 +679,7 @@ const AppConteudo: React.FC = () => {
   }, [
     autenticado,
     routeAlunoId,
+    subRotaAluno,
     revisaoProntuario,
     carregarHeader,
     carregarEstudosDoAluno,
@@ -1084,7 +1215,6 @@ const AppConteudo: React.FC = () => {
   const abrirProntuarioDaListagem = (estudante: EstudanteResumo) => {
     const mudouAluno = alunoSelecionadoRef.current?.id !== estudante.id;
     if (mudouAluno) {
-      setEstudoAtual(null);
       setEstudosDoAluno([]);
       setEstudoEmFocoId(null);
       setIniciandoNovaVersao(false);
@@ -1093,10 +1223,16 @@ const AppConteudo: React.FC = () => {
       setPeasDoAluno([]);
       setPlanosAcaoDoAluno([]);
       setPlanoAcaoEmFocoId(null);
+      setRaisDoAluno([]);
+      setRaiEmFocoId(null);
+      setEstudosCarregadosId(null);
+      setPeiCarregadoId(null);
+      setPeaCarregadoId(null);
+      setPlanosCarregadosId(null);
+      setRaisCarregadosId(null);
       setTimeline([]);
       setAtendimentosPorId({});
       setAtasDoAluno([]);
-      setAtasPorId({});
       setAtaEmEdicao(null);
       setAtaAberta(null);
     }
@@ -1104,12 +1240,16 @@ const AppConteudo: React.FC = () => {
     setErrorHeader(null);
     setErrorTimeline(null);
     setErrorAtas(null);
+    setErroEstudo(null);
+    setErroPei(null);
+    setErroPea(null);
+    setErroPlanoAcao(null);
+    setErroRai(null);
     setLoadingHeader(true);
     setLoadingTimeline(true);
     setLoadingAtas(true);
     setCarregandoEstudo(true);
     setLoadingPei(true);
-    setLoadingPea(true);
     setLoadingPlanoAcao(true);
 
     const resumo = resumoParaAluno(estudante);
@@ -1176,8 +1316,10 @@ const AppConteudo: React.FC = () => {
         : matchPea || location.pathname === '/pea'
           ? 'Plano de Ensino Adaptado (PEA)'
           : matchPlanoAcao || location.pathname === '/plano-de-acao'
-            ? 'Plano de Ação (Anexo III)'
-            : 'Ficha do Estudante';
+            ? 'Plano de Ação (Anexo II)'
+            : matchRai || location.pathname === '/rai'
+              ? 'Relatório de Acompanhamento Individualizado (RAI)'
+              : 'Ficha do Estudante';
 
   const rotasAplicacao = (
     <Routes>
@@ -1316,6 +1458,19 @@ const AppConteudo: React.FC = () => {
             />
           }
         />
+        <Route
+          path="/rai"
+          element={
+            <Navigate
+              to={
+                alunoSelecionado
+                  ? `/estudantes/${alunoSelecionado.id}/rai`
+                  : '/estudantes'
+              }
+              replace
+            />
+          }
+        />
 
             <Route
               path="/estudantes/:id/prontuario"
@@ -1323,6 +1478,7 @@ const AppConteudo: React.FC = () => {
                 erroAlunoRota ? (
                   <CardErroEstudante
                     mensagem={erroAlunoRota}
+                    onTentarNovamente={() => setRevisaoProntuario((v) => v + 1)}
                     onVoltar={() => navigate('/estudantes')}
                   />
                 ) : !alunoSelecionado ? (
@@ -1410,11 +1566,19 @@ const AppConteudo: React.FC = () => {
                         atendimentos={atendimentosPorId}
                         atas={atasPorId}
                         onVisualizarAta={(ataId) => setAtaAberta({ id: ataId, modo: 'DETALHE' })}
-                        onEditarAta={(ata) => {
-                          setAtaEmEdicao(ata);
-                          setModalAtivo('NOVA_ATA');
-                        }}
-                        onEmitirTermoAta={(ata) => setAtaAberta({ id: ata.id, modo: 'TERMO' })}
+                        onEditarAta={
+                          podeGerirAtas
+                            ? (ata) => {
+                                setAtaEmEdicao(ata);
+                                setModalAtivo('NOVA_ATA');
+                              }
+                            : undefined
+                        }
+                        onEmitirTermoAta={
+                          podeGerirAtas
+                            ? (ata) => setAtaAberta({ id: ata.id, modo: 'TERMO' })
+                            : undefined
+                        }
                         onAtendimentoAtualizado={(atualizado) => {
                           setAtendimentosPorId((prev) => ({ ...prev, [atualizado.id]: atualizado }));
                           adicionarToast(
@@ -1456,10 +1620,19 @@ const AppConteudo: React.FC = () => {
                 erroAlunoRota ? (
                   <CardErroEstudante
                     mensagem={erroAlunoRota}
+                    onTentarNovamente={() => setRevisaoProntuario((v) => v + 1)}
                     onVoltar={() => navigate('/estudantes')}
                   />
-                ) : !alunoSelecionado || loadingPei ? (
+                ) : !alunoSelecionado || loadingPei || peiCarregadoId !== routeAlunoId ? (
                   <CardCarregamento mensagem="Carregando Plano Educacional Individualizado (PEI)..." />
+                ) : erroPei ? (
+                  <CardErroEstudante
+                    titulo="Não foi possível carregar o PEI"
+                    mensagem={erroPei}
+                    rotuloVoltar="Voltar ao Prontuário"
+                    onTentarNovamente={() => setRevisaoProntuario((v) => v + 1)}
+                    onVoltar={() => irParaProntuario(alunoSelecionado.id)}
+                  />
                 ) : (
                   <FormularioPei
                     aluno={alunoSelecionado}
@@ -1483,10 +1656,19 @@ const AppConteudo: React.FC = () => {
                 erroAlunoRota ? (
                   <CardErroEstudante
                     mensagem={erroAlunoRota}
+                    onTentarNovamente={() => setRevisaoProntuario((v) => v + 1)}
                     onVoltar={() => navigate('/estudantes')}
                   />
-                ) : !alunoSelecionado || loadingPea ? (
+                ) : !alunoSelecionado || loadingPea || peaCarregadoId !== routeAlunoId ? (
                   <CardCarregamento mensagem="Carregando Plano de Ensino Adaptado (PEA)..." />
+                ) : erroPea ? (
+                  <CardErroEstudante
+                    titulo="Não foi possível carregar o PEA"
+                    mensagem={erroPea}
+                    rotuloVoltar="Voltar ao Prontuário"
+                    onTentarNovamente={() => setRevisaoProntuario((v) => v + 1)}
+                    onVoltar={() => irParaProntuario(alunoSelecionado.id)}
+                  />
                 ) : (
                   <FormularioPea
                     aluno={alunoSelecionado}
@@ -1509,13 +1691,28 @@ const AppConteudo: React.FC = () => {
                 erroAlunoRota ? (
                   <CardErroEstudante
                     mensagem={erroAlunoRota}
+                    onTentarNovamente={() => setRevisaoProntuario((v) => v + 1)}
                     onVoltar={() => navigate('/estudantes')}
                   />
-                ) : !alunoSelecionado || loadingPlanoAcao || carregandoEstudo ? (
+                ) : !alunoSelecionado ||
+                  loadingPlanoAcao ||
+                  carregandoEstudo ||
+                  planosCarregadosId !== routeAlunoId ||
+                  estudosCarregadosId !== routeAlunoId ? (
                   <CardCarregamento mensagem="Carregando Plano de Ação..." />
+                ) : erroPlanoAcao || erroEstudo ? (
+                  <CardErroEstudante
+                    titulo="Não foi possível carregar o Plano de Ação"
+                    mensagem={erroPlanoAcao || erroEstudo || 'Falha ao consultar os dados do estudante.'}
+                    rotuloVoltar="Voltar ao Prontuário"
+                    onTentarNovamente={() => setRevisaoProntuario((v) => v + 1)}
+                    onVoltar={() => irParaProntuario(alunoSelecionado.id)}
+                  />
                 ) : !estudoConcluidoParaPlanoAcao && planosAcaoDoAluno.length === 0 ? (
                   <CardErroEstudante
+                    titulo="Plano de Ação bloqueado"
                     mensagem="O Plano de Ação só pode ser elaborado após a conclusão do Estudo de Caso."
+                    rotuloVoltar="Voltar ao Prontuário"
                     onVoltar={() => irParaProntuario(alunoSelecionado.id)}
                   />
                 ) : (
@@ -1540,10 +1737,19 @@ const AppConteudo: React.FC = () => {
                 erroAlunoRota ? (
                   <CardErroEstudante
                     mensagem={erroAlunoRota}
+                    onTentarNovamente={() => setRevisaoProntuario((v) => v + 1)}
                     onVoltar={() => navigate('/estudantes')}
                   />
-                ) : !alunoSelecionado || loadingRai ? (
+                ) : !alunoSelecionado || loadingRai || raisCarregadosId !== routeAlunoId ? (
                   <CardCarregamento mensagem="Carregando Relatório de Acompanhamento Individualizado (Anexo V)..." />
+                ) : erroRai ? (
+                  <CardErroEstudante
+                    titulo="Não foi possível carregar os relatórios (RAI)"
+                    mensagem={erroRai}
+                    rotuloVoltar="Voltar ao Prontuário"
+                    onTentarNovamente={() => setRevisaoProntuario((v) => v + 1)}
+                    onVoltar={() => irParaProntuario(alunoSelecionado.id)}
+                  />
                 ) : (
                   <FormularioRai
                     key={raiEmFoco?.id ?? 'novo-rai'}
@@ -1573,10 +1779,19 @@ const AppConteudo: React.FC = () => {
                 erroAlunoRota ? (
                   <CardErroEstudante
                     mensagem={erroAlunoRota}
+                    onTentarNovamente={() => setRevisaoProntuario((v) => v + 1)}
                     onVoltar={() => navigate('/estudantes')}
                   />
-                ) : !alunoSelecionado || carregandoEstudo ? (
+                ) : !alunoSelecionado || carregandoEstudo || estudosCarregadosId !== routeAlunoId ? (
                   <CardCarregamento mensagem="Carregando Estudo de Caso..." />
+                ) : erroEstudo ? (
+                  <CardErroEstudante
+                    titulo="Não foi possível carregar o Estudo de Caso"
+                    mensagem={erroEstudo}
+                    rotuloVoltar="Voltar ao Prontuário"
+                    onTentarNovamente={() => setRevisaoProntuario((v) => v + 1)}
+                    onVoltar={() => irParaProntuario(alunoSelecionado.id)}
+                  />
                 ) : (
                   <FormularioEstudoDeCaso
                     aluno={alunoSelecionado}
@@ -1631,11 +1846,7 @@ const AppConteudo: React.FC = () => {
           </footer>
         </div>
       ) : (
-        <LayoutAutenticado
-          subTitle={subTitle}
-          searchTerm={termoBusca}
-          onSearch={setTermoBusca}
-        >
+        <LayoutAutenticado subTitle={subTitle}>
           {rotasAplicacao}
         </LayoutAutenticado>
       )}
@@ -1661,7 +1872,7 @@ const AppConteudo: React.FC = () => {
       />
 
       <ModalNovoEstudo
-        key={`modal-estudo-${estudoAtual?.id || 'novo'}-${estudoAtual?.status || 'pendente'}`}
+        key={`modal-estudo-${alunoEmFoco.id || 'sem-aluno'}-${estudoAtual?.id || 'novo'}-${estudoAtual?.status || 'pendente'}`}
         isOpen={modalAtivo === 'ESTUDO'}
         onClose={() => setModalAtivo(null)}
         aluno={alunoEmFoco}
@@ -1672,7 +1883,7 @@ const AppConteudo: React.FC = () => {
             await sincronizarEstudos(alunoSelecionado.id, estudo);
             await carregarTimeline(alunoSelecionado.id);
           } else {
-            setEstudoAtual(estudo);
+            setEstudosDoAluno([estudo]);
           }
           adicionarToast(
             'sucesso',
@@ -1686,7 +1897,7 @@ const AppConteudo: React.FC = () => {
       />
 
       <ModalAta
-        key={`modal-ata-${ataEmEdicao?.id ?? 'nova'}`}
+        key={`modal-ata-${alunoEmFoco.id || 'sem-aluno'}-${ataEmEdicao?.id ?? 'nova'}`}
         isOpen={modalAtivo === 'NOVA_ATA'}
         onClose={() => {
           setModalAtivo(null);
@@ -1695,7 +1906,6 @@ const AppConteudo: React.FC = () => {
         aluno={alunoEmFoco}
         ataExistente={ataEmEdicao}
         onSuccess={async (ata: AtaReuniaoResponseDTO, acao: AcaoAta) => {
-          setAtasPorId((prev) => ({ ...prev, [ata.id]: ata }));
           setAtasDoAluno((prev) =>
             prev.some((item) => item.id === ata.id)
               ? prev.map((item) => (item.id === ata.id ? ata : item))
@@ -1742,7 +1952,6 @@ const AppConteudo: React.FC = () => {
           podeGerir={podeGerirAtas}
           onClose={() => setAtaAberta(null)}
           onAtualizada={(atualizada) => {
-            setAtasPorId((prev) => ({ ...prev, [atualizada.id]: atualizada }));
             setAtasDoAluno((prev) =>
               prev.map((item) => (item.id === atualizada.id ? atualizada : item)),
             );
@@ -1766,10 +1975,19 @@ const AppConteudo: React.FC = () => {
         peiId={peiAtual?.id}
         acompanhamentoId={peiAtual?.acompanhamentoId}
         onSuccess={async (doc) => {
-          // RAE real (POST /api/rais): atualiza a timeline e a central de notificações.
+          // RAE real (POST /api/rais): atualiza a timeline, a lista de RAIs e a central de notificações.
           if ('tipoRelatorio' in doc) {
+            const idAlvo = doc.alunoId || alunoEmFoco.id;
+            setRaisDoAluno((prev) =>
+              prev.some((item) => item.id === doc.id)
+                ? prev.map((item) => (item.id === doc.id ? doc : item))
+                : [doc, ...prev]
+            );
             notificarAlteracaoNotificacoes();
-            await carregarTimeline(doc.alunoId || alunoEmFoco.id);
+            await Promise.all([
+              carregarTimeline(idAlvo),
+              carregarRaisDoAluno(idAlvo),
+            ]);
             adicionarToast(
               'sucesso',
               `${doc.tipoRelatorio} Emitido com Sucesso`,

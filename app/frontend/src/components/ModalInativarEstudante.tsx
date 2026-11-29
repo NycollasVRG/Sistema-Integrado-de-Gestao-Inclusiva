@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { GestaoEstudantesService } from '../services/gestaoEstudantesService';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 import type { EstudanteResumo } from '../types/gestaoEstudantes';
 
 interface Props {
@@ -13,6 +14,8 @@ export function ModalInativarEstudante({ estudante, aoFechar, aoConfirmar }: Pro
   const [status, setStatus] = useState<'INATIVO' | 'EVADIDO'>('INATIVO');
   const [processando, setProcessando] = useState(false);
   const [erro, setErro] = useState('');
+  const tituloId = useId();
+  const dialogRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (!estudante) return;
@@ -20,24 +23,12 @@ export function ModalInativarEstudante({ estudante, aoFechar, aoConfirmar }: Pro
     setErro('');
   }, [estudante]);
 
-  useEffect(() => {
-    if (!estudante) return;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !processando) {
-        aoFechar();
-      }
-    };
-
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', handleKeyDown);
-
-    return () => {
-      document.body.style.overflow = originalOverflow;
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [estudante, processando, aoFechar]);
+  useModalBehavior({
+    isOpen: estudante !== null,
+    isLoading: processando,
+    onClose: aoFechar,
+    dialogRef,
+  });
 
   if (!estudante) return null;
 
@@ -64,10 +55,10 @@ export function ModalInativarEstudante({ estudante, aoFechar, aoConfirmar }: Pro
         }}
         aria-hidden="true"
       />
-      <section role="dialog" aria-modal="true" aria-labelledby="titulo-modal-inativar"
-        className="relative w-full max-w-md bg-white rounded-xl shadow-xl p-6 space-y-4 z-10">
+      <section ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={tituloId}
+        className="relative w-full max-w-md bg-white rounded-xl shadow-xl p-6 space-y-4 z-10 focus:outline-none">
         <div className="flex justify-between items-start gap-3">
-          <h2 id="titulo-modal-inativar" className="text-xl font-bold text-ifpb-teal">Inativar estudante</h2>
+          <h2 id={tituloId} className="text-xl font-bold text-ifpb-teal">Inativar estudante</h2>
           <button type="button" onClick={aoFechar} disabled={processando} aria-label="Fechar confirmação"
             className="p-2 rounded-lg hover:bg-gray-100 disabled:opacity-50 cursor-pointer"><X className="w-5 h-5" /></button>
         </div>

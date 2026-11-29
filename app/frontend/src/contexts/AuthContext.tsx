@@ -60,7 +60,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Sincroniza logout/login entre abas.
   useEffect(() => {
     const aoMudarStorage = (e: StorageEvent) => {
-      if (e.key === CHAVE_SESSAO) setSessao(lerSessao());
+      if (e.key === CHAVE_SESSAO || e.key === null) {
+        setSessao(lerSessao());
+        setVerificandoSessao(false);
+      }
     };
     window.addEventListener('storage', aoMudarStorage);
     return () => window.removeEventListener('storage', aoMudarStorage);

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Calendar, ClipboardList, FileBarChart, FileSpreadsheet, FileText, ScrollText, Stethoscope } from "lucide-react";
 import type { TimelineEventDTO, TimelineEventType } from "../types/timeline";
 import type { NovoAtendimentoResponseDTO } from "../types/prontuarioAcoes";
@@ -8,6 +8,7 @@ import { ModalDetalheAtendimento } from "./ModalDetalheAtendimento";
 import { ModalDetalheRai } from "./ModalDetalheRai";
 import { useAuth } from "../contexts/AuthContext";
 import { useAgora } from "../hooks/useAgora";
+import { ehAutor, limiteEdicao } from "../utils/atendimento";
 
 interface TimelineProps {
   events: TimelineEventDTO[];
@@ -62,8 +63,24 @@ export function Timeline({
   onEmitirTermoAta,
 }: TimelineProps) {
   const { sessao } = useAuth();
-  // Reavalia a trava de 24h sem recarregar: o selo "Editável"/"Bloqueado" muda sozinho.
-  const agora = useAgora(60_000);
+  const maiorLimiteEdicao = useMemo(() => {
+    const userId = sessao?.userId ?? null;
+    if (!userId) return null;
+    let maior: number | null = null;
+    for (const ev of events) {
+      if (ev.tipo !== "ATENDIMENTO") continue;
+      const atendimento = atendimentos[ev.id];
+      if (!atendimento || !ehAutor(atendimento, userId)) continue;
+      const limite = limiteEdicao(atendimento);
+      if (limite !== null && (maior === null || limite > maior)) {
+        maior = limite;
+      }
+    }
+    return maior;
+  }, [events, atendimentos, sessao?.userId]);
+
+  // Reavalia a trava de 24h apenas enquanto houver atendimento autoral dentro da janela de edição.
+  const agora = useAgora(60_000, maiorLimiteEdicao);
   const [atendimentoAbertoId, setAtendimentoAbertoId] = useState<string | null>(null);
   const [relatorioAbertoId, setRelatorioAbertoId] = useState<string | null>(null);
 

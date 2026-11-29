@@ -1,5 +1,6 @@
-import React, { useEffect } from 'react';
+import React, { useId, useRef } from 'react';
 import { X } from 'lucide-react';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 
 export interface ModalBaseProps {
   isOpen: boolean;
@@ -24,24 +25,15 @@ export const ModalBase: React.FC<ModalBaseProps> = ({
   maxWidthClass = 'max-w-2xl',
   isLoading = false,
 }) => {
-  useEffect(() => {
-    if (!isOpen) return;
+  const tituloId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
 
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !isLoading) {
-        onClose();
-      }
-    };
-
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', handleKeyDown);
-
-    return () => {
-      document.body.style.overflow = originalOverflow;
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen, isLoading, onClose]);
+  useModalBehavior({
+    isOpen,
+    isLoading,
+    onClose,
+    dialogRef,
+  });
 
   if (!isOpen) return null;
 
@@ -50,7 +42,7 @@ export const ModalBase: React.FC<ModalBaseProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="prontuario-modal-title"
+      aria-labelledby={tituloId}
     >
       {/* Backdrop */}
       <div
@@ -63,7 +55,9 @@ export const ModalBase: React.FC<ModalBaseProps> = ({
 
       {/* Container do Modal */}
       <div
-        className={`relative bg-white rounded-xl shadow-2xl border border-gray-200 w-full ${maxWidthClass} overflow-hidden flex flex-col max-h-[90vh] z-10`}
+        ref={dialogRef}
+        tabIndex={-1}
+        className={`relative bg-white rounded-xl shadow-2xl border border-gray-200 w-full ${maxWidthClass} overflow-hidden flex flex-col max-h-[90vh] z-10 focus:outline-none`}
       >
         {/* Cabeçalho do Modal */}
         <div className="bg-gradient-to-r from-ifpb-teal to-[#164e4b] px-6 py-4 text-white flex items-center justify-between gap-4">
@@ -75,7 +69,7 @@ export const ModalBase: React.FC<ModalBaseProps> = ({
             )}
             <div className="min-w-0">
               <h2
-                id="prontuario-modal-title"
+                id={tituloId}
                 className="text-base sm:text-lg font-bold tracking-tight truncate"
               >
                 {titulo}

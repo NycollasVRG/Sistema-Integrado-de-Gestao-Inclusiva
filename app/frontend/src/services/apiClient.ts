@@ -164,6 +164,9 @@ export interface ApiFetchInit extends RequestInit {
 export async function apiFetch(input: string, init?: ApiFetchInit): Promise<Response> {
   const { ignorarAcessoNegadoGlobal = false, ...initFetch } = init ?? {};
   const headers = new Headers(initFetch.headers);
+  if (typeof initFetch.body === 'string' && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
   const token = obterToken();
   if (token && !headers.has('Authorization') && !ehRotaLogin(input)) {
     headers.set('Authorization', `Bearer ${token}`);

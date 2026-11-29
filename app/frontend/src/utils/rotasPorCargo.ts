@@ -31,8 +31,11 @@ export const SUBTITULO_INICIO_POR_ROLE: Record<Role, string> = {
   ALUNO_APOIADOR: 'Início • Aluno Apoiador',
 };
 
-export function obterRotaInicialPorRole(role?: Role | null): string {
-  return role ? ROTA_INICIAL_POR_ROLE[role] : '/inicio';
+export function obterRotaInicialPorRole(role?: Role | string | null): string {
+  if (role && Object.prototype.hasOwnProperty.call(ROTA_INICIAL_POR_ROLE, role)) {
+    return ROTA_INICIAL_POR_ROLE[role as Role];
+  }
+  return '/estudantes';
 }
 
 export function obterEstiloBadgeNivel(nivel?: NivelRestricao | null): string {

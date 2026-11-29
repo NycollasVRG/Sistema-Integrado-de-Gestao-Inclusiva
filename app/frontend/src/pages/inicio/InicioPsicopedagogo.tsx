@@ -26,16 +26,24 @@ interface InicioPsicopedagogoProps {
 
 interface EstadoPsicopedagogo {
   indicacoesPendentes: IndicacaoResponseDTO[];
+  indicacoesCarregadas: boolean;
   estudantes: EstudanteResumo[];
+  erroEstudantes: string | null;
   totalEstudantes: number | null;
   alertasAtivos: AlertaPedagogicoDTO[];
+  alertasCarregados: boolean;
+  falhaParcial: boolean;
 }
 
 const ESTADO_INICIAL: EstadoPsicopedagogo = {
   indicacoesPendentes: [],
+  indicacoesCarregadas: false,
   estudantes: [],
+  erroEstudantes: null,
   totalEstudantes: null,
   alertasAtivos: [],
+  alertasCarregados: false,
+  falhaParcial: false,
 };
 
 export const InicioPsicopedagogo: React.FC<InicioPsicopedagogoProps> = ({
@@ -65,12 +73,23 @@ export const InicioPsicopedagogo: React.FC<InicioPsicopedagogoProps> = ({
     ])
       .then(([resIndicacoes, resEstudantes, resAlertas]) => {
         if (signal.aborted) return;
+        const houveFalha =
+          resIndicacoes.status === 'rejected' ||
+          resEstudantes.status === 'rejected' ||
+          resAlertas.status === 'rejected';
         setDados({
           indicacoesPendentes: resIndicacoes.status === 'fulfilled' ? resIndicacoes.value : [],
+          indicacoesCarregadas: resIndicacoes.status === 'fulfilled',
           estudantes: resEstudantes.status === 'fulfilled' ? resEstudantes.value.content : [],
+          erroEstudantes:
+            resEstudantes.status === 'rejected'
+              ? 'Não foi possível carregar os prontuários recentes no momento.'
+              : null,
           totalEstudantes:
             resEstudantes.status === 'fulfilled' ? resEstudantes.value.totalElements : null,
           alertasAtivos: resAlertas.status === 'fulfilled' ? resAlertas.value : [],
+          alertasCarregados: resAlertas.status === 'fulfilled',
+          falhaParcial: houveFalha,
         });
       })
       .finally(() => {
@@ -100,10 +119,29 @@ export const InicioPsicopedagogo: React.FC<InicioPsicopedagogoProps> = ({
         }
       />
 
+      {!carregando && dados.falhaParcial && (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2"
+        >
+          <span className="inline-flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+            Algumas informações da fila de triagem ou alertas não puderam ser carregadas.
+          </span>
+          <button
+            type="button"
+            onClick={recarregar}
+            className="font-bold text-ifpb-teal hover:underline cursor-pointer"
+          >
+            Tentar novamente
+          </button>
+        </div>
+      )}
+
       <section aria-label="Indicadores psicopedagógicos" className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <CardResumoKpi
           titulo="Fila de Triagem"
-          valor={dados.indicacoesPendentes.length}
+          valor={dados.indicacoesCarregadas ? dados.indicacoesPendentes.length : '—'}
           icone={ClipboardList}
           carregando={carregando}
           to="/triagem"
@@ -117,7 +155,7 @@ export const InicioPsicopedagogo: React.FC<InicioPsicopedagogoProps> = ({
         />
         <CardResumoKpi
           titulo="Alertas Ativos"
-          valor={dados.alertasAtivos.length}
+          valor={dados.alertasCarregados ? dados.alertasAtivos.length : '—'}
           icone={AlertTriangle}
           carregando={carregando}
           to="/dashboard"
@@ -180,7 +218,10 @@ export const InicioPsicopedagogo: React.FC<InicioPsicopedagogoProps> = ({
           titulo="Prontuários Recentes"
           subtitulo="Acesso direto aos prontuários ativos"
           estudantes={dados.estudantes}
+          totalDisponivel={dados.totalEstudantes}
           carregando={carregando}
+          erro={dados.erroEstudantes}
+          mostrarBuscaLocal
           onAbrirProntuario={onAbrirProntuario}
         />
       </div>

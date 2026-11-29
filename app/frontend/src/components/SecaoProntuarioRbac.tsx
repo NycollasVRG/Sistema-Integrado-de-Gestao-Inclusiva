@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Download, FileLock2, FileText, HeartHandshake, Lock, Upload, Users } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { AnexoService, buscarProntuarioConsolidado } from '../services/anexoService';
@@ -26,15 +26,17 @@ function formatarTamanho(bytes: number): string {
  * Use `key={alunoId}` no pai para reiniciar o estado ao trocar de aluno.
  */
 export const SecaoProntuarioRbac: React.FC<Props> = ({ alunoId }) => {
-  const { podeAcessarDadosSensiveis, isCoordenador } = useAuth();
+  const { podeAcessarDadosSensiveis, podeBaixarLaudo, isCoordenador } = useAuth();
   const [prontuario, setProntuario] = useState<ProntuarioConsolidadoDTO | null>(null);
   const [anexos, setAnexos] = useState<AnexoEstudanteDTO[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
+  const [erroAnexos, setErroAnexos] = useState<string | null>(null);
   const [baixandoId, setBaixandoId] = useState<string | null>(null);
   const [erroDownload, setErroDownload] = useState<string | null>(null);
   const [modalUploadAberto, setModalUploadAberto] = useState(false);
   const [mensagemSucessoUpload, setMensagemSucessoUpload] = useState<string | null>(null);
+  const sincronizacaoRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const controlador = new AbortController();
@@ -43,20 +45,36 @@ export const SecaoProntuarioRbac: React.FC<Props> = ({ alunoId }) => {
       AnexoService.listarPorAluno(alunoId, controlador.signal),
     ]).then(([resPront, resAnexos]) => {
       if (controlador.signal.aborted) return;
-      if (resPront.status === 'fulfilled') setProntuario(resPront.value);
-      if (resAnexos.status === 'fulfilled') setAnexos(resAnexos.value);
+      if (resPront.status === 'fulfilled') {
+        setProntuario(resPront.value);
+      }
+      if (resAnexos.status === 'fulfilled') {
+        setAnexos(resAnexos.value);
+        setErroAnexos(null);
+      } else {
+        const motivo = resAnexos.reason as unknown;
+        setErroAnexos(
+          isProblem(motivo)
+            ? motivo.detail || motivo.title || 'Não foi possível carregar os anexos.'
+            : 'Não foi possível carregar os anexos deste estudante.',
+        );
+      }
       if (resPront.status === 'rejected' && resAnexos.status === 'rejected') {
         const motivo = resPront.reason as unknown;
         setErro(isProblem(motivo) ? motivo.detail : 'Não foi possível carregar o prontuário.');
       }
       setCarregando(false);
     });
-    return () => controlador.abort();
+    return () => {
+      controlador.abort();
+      sincronizacaoRef.current?.abort();
+    };
   }, [alunoId]);
 
   const handleUploadSucesso = (novoAnexo: AnexoEstudanteDTO) => {
     setAnexos((prev) => [novoAnexo, ...prev.filter((item) => item.id !== novoAnexo.id)]);
     setErro(null);
+    setErroAnexos(null);
     setErroDownload(null);
     const notaSigiloLaudo =
       novoAnexo.classificacao === 'LAUDO_MEDICO' && !isCoordenador
@@ -66,8 +84,13 @@ export const SecaoProntuarioRbac: React.FC<Props> = ({ alunoId }) => {
       `"${novoAnexo.nomeOriginal}" (${ROTULO_CLASSIFICACAO[novoAnexo.classificacao] ?? novoAnexo.classificacao}) enviado com sucesso.${notaSigiloLaudo}`,
     );
     // Sincroniza listagem com o backend para manter ordenação, RBAC e metadados atualizados.
-    void AnexoService.listarPorAluno(alunoId)
-      .then((lista) => setAnexos(lista))
+    sincronizacaoRef.current?.abort();
+    const controlador = new AbortController();
+    sincronizacaoRef.current = controlador;
+    void AnexoService.listarPorAluno(alunoId, controlador.signal)
+      .then((lista) => {
+        if (!controlador.signal.aborted) setAnexos(lista);
+      })
       .catch(() => {
         // Mantém a inserção otimista já exibida na tela.
       });
@@ -79,7 +102,7 @@ export const SecaoProntuarioRbac: React.FC<Props> = ({ alunoId }) => {
       return false;
     }
     if (anexo.classificacao === 'DIAGNOSTICO_NEUROPSICOLOGICO') {
-      return !isCoordenador;
+      return !podeBaixarLaudo;
     }
     return false;
   };
@@ -177,8 +200,12 @@ export const SecaoProntuarioRbac: React.FC<Props> = ({ alunoId }) => {
             <span>Carregando anexos e laudos...</span>
           </div>
         )}
-        {erro && !carregando && <p className="text-xs text-red-700">{erro}</p>}
-        {!carregando && !erro && anexos.length === 0 && (
+        {(erro || erroAnexos) && !carregando && (
+          <p role="alert" className="text-xs text-red-700 bg-red-50 p-2.5 rounded-lg border border-red-200">
+            {erroAnexos || erro}
+          </p>
+        )}
+        {!carregando && !erro && !erroAnexos && anexos.length === 0 && (
           <div className="p-6 text-center text-gray-400 border border-dashed border-gray-200 rounded-lg text-xs space-y-1">
             <FileText className="w-7 h-7 mx-auto text-gray-300" />
             <p className="font-medium text-gray-600">Nenhum anexo cadastrado</p>

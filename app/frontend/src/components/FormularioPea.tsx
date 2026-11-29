@@ -102,7 +102,7 @@ export const FormularioPea: React.FC<FormularioPeaProps> = ({
   const [carregandoAnexos, setCarregandoAnexos] = useState(false);
   const [erroAcesso, setErroAcesso] = useState<string | null>(null);
   const [erroFormulario, setErroFormulario] = useState<string | null>(null);
-  const [confirmarSaida, setConfirmarSaida] = useState<boolean>(false);
+  const [acaoPendente, setAcaoPendente] = useState<(() => void) | null>(null);
 
   const requisicaoAtual = useRef(0);
 
@@ -122,6 +122,8 @@ export const FormularioPea: React.FC<FormularioPeaProps> = ({
     avaliacao !== (peaExistente?.avaliacao ?? '') ||
     bibliografiaBasica !== (peaExistente?.bibliografiaBasica ?? '') ||
     bibliografiaComplementar !== (peaExistente?.bibliografiaComplementar ?? '') ||
+    assinaturaDocente !== (peaExistente?.assinaturaDocente ?? '') ||
+    dataAssinatura !== (peaExistente?.dataAssinatura ?? '') ||
     disciplinaId !== (peaExistente?.disciplinaId ?? '');
 
   useEffect(() => {
@@ -151,13 +153,15 @@ export const FormularioPea: React.FC<FormularioPeaProps> = ({
     };
   }, []);
 
-  const handleVoltar = () => {
+  const comConfirmacaoDeDescarte = (acao: () => void) => {
     if (isDirty) {
-      setConfirmarSaida(true);
+      setAcaoPendente(() => acao);
       return;
     }
-    onVoltar();
+    acao();
   };
+
+  const handleVoltar = () => comConfirmacaoDeDescarte(onVoltar);
 
   const abrirAnexos = async () => {
     setAbaAtiva('anexos');
@@ -382,12 +386,15 @@ export const FormularioPea: React.FC<FormularioPeaProps> = ({
               value={peaExistente?.id || 'NOVO'}
               onChange={(e) => {
                 const val = e.target.value;
-                if (val === 'NOVO') {
-                  onNovoPea?.();
-                } else {
-                  const selecionado = peasExistentes.find((p) => p.id === val) || null;
-                  onSelecionarPea?.(selecionado);
-                }
+                if (val === (peaExistente?.id || 'NOVO')) return;
+                comConfirmacaoDeDescarte(() => {
+                  if (val === 'NOVO') {
+                    onNovoPea?.();
+                  } else {
+                    const selecionado = peasExistentes.find((p) => p.id === val) || null;
+                    onSelecionarPea?.(selecionado);
+                  }
+                });
               }}
               className="px-3 py-1.5 text-xs font-semibold bg-white border border-gray-300 rounded-lg shadow-2xs text-gray-700 focus:outline-none focus:ring-2 focus:ring-ifpb-tealLight"
             >
@@ -411,7 +418,7 @@ export const FormularioPea: React.FC<FormularioPeaProps> = ({
             {peaExistente && (
               <button
                 type="button"
-                onClick={() => onNovoPea?.()}
+                onClick={() => comConfirmacaoDeDescarte(() => onNovoPea?.())}
                 className="px-2.5 py-1.5 text-xs font-bold text-ifpb-teal hover:bg-emerald-100/70 rounded-lg transition-colors cursor-pointer"
                 title="Cadastrar um novo plano para outro componente curricular"
               >
@@ -967,18 +974,19 @@ export const FormularioPea: React.FC<FormularioPeaProps> = ({
         </div>
       )}
 
-      {confirmarSaida && (
+      {acaoPendente && (
         <ConfirmModal
           titulo="Descartar alterações?"
-          mensagem="Existem alterações não salvas no PEA. Deseja realmente sair e descartar as alterações?"
-          textoConfirmar="Descartar e Sair"
+          mensagem="Existem alterações não salvas no PEA. Deseja realmente continuar e descartar as alterações?"
+          textoConfirmar="Descartar e Continuar"
           textoCancelar="Continuar Editando"
           variante="perigo"
           onConfirmar={() => {
-            setConfirmarSaida(false);
-            onVoltar();
+            const acao = acaoPendente;
+            setAcaoPendente(null);
+            acao();
           }}
-          onCancelar={() => setConfirmarSaida(false)}
+          onCancelar={() => setAcaoPendente(null)}
         />
       )}
     </div>
