@@ -7,6 +7,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.BatchSize;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -17,13 +18,14 @@ import java.util.List;
 
 @Entity
 @Table(name = "usuario", schema = "sigi")
+@BatchSize(size = 50)
 public class Usuario extends BaseEntity implements UserDetails {
 
     @Column(name = "nome", nullable = false)
     private String nome;
 
-    @Column(name = "email", nullable = false, unique = true)
-    private String email;
+    @Column(name = "username", nullable = false, unique = true)
+    private String username;
 
     @Column(name = "senha", nullable = false)
     private String senha;
@@ -45,18 +47,22 @@ public class Usuario extends BaseEntity implements UserDetails {
     @Column(name = "token_version", nullable = false)
     private Integer tokenVersion = 1;
 
+    @Column(name = "sistema", nullable = false)
+    private Boolean sistema = Boolean.FALSE;
+
     public Usuario() {
     }
 
-    public Usuario(String nome, String email, String senha, Role role, NivelRestricao nivelRestricao, Boolean autorizacaoSaude) {
+    public Usuario(String nome, String username, String senha, Role role, NivelRestricao nivelRestricao, Boolean autorizacaoSaude) {
         this.nome = nome;
-        this.email = email;
+        this.username = username;
         this.senha = senha;
         this.role = role;
         this.nivelRestricao = nivelRestricao;
         this.autorizacaoSaude = autorizacaoSaude != null ? autorizacaoSaude : false;
         this.acessoAtivo = true;
         this.tokenVersion = 1;
+        this.sistema = Boolean.FALSE;
     }
 
     @Override
@@ -81,7 +87,7 @@ public class Usuario extends BaseEntity implements UserDetails {
 
     @Override
     public String getUsername() {
-        return this.email;
+        return this.username;
     }
 
     @Override
@@ -112,12 +118,8 @@ public class Usuario extends BaseEntity implements UserDetails {
         this.nome = nome;
     }
 
-    public String getEmail() {
-        return email;
-    }
-
-    public void setEmail(String email) {
-        this.email = email;
+    public void setUsername(String username) {
+        this.username = username;
     }
 
     public String getSenha() {
@@ -166,6 +168,14 @@ public class Usuario extends BaseEntity implements UserDetails {
 
     public void setTokenVersion(Integer tokenVersion) {
         this.tokenVersion = tokenVersion;
+    }
+
+    public Boolean getSistema() {
+        return sistema;
+    }
+
+    public void setSistema(Boolean sistema) {
+        this.sistema = sistema;
     }
 
     public void incrementarTokenVersion() {

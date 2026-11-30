@@ -3,6 +3,7 @@ package com.br.CLAI.service;
 import com.br.CLAI.domain.Aluno;
 import com.br.CLAI.domain.EstudoDeCaso;
 import com.br.CLAI.domain.enums.StatusEstudoCaso;
+import com.br.CLAI.dto.response.HistoricoSocioemocionalResponseDTO;
 import com.br.CLAI.dto.response.ProntuarioResponseDTO;
 import com.br.CLAI.exception.NaoEncontradoException;
 import com.br.CLAI.repository.AlunoRepository;
@@ -11,11 +12,11 @@ import com.br.CLAI.repository.EstudoDeCasoRepository;
 import com.br.CLAI.repository.PeaRepository;
 import com.br.CLAI.repository.PeiRepository;
 import com.br.CLAI.security.RbacGuard;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -32,6 +33,7 @@ public class ProntuarioService {
     private final PeaRepository peaRepository;
     private final AnexoEstudanteRepository anexoEstudanteRepository;
     private final RbacGuard rbacGuard;
+    private final AcessoEstudanteService acessoEstudanteService;
 
     public ProntuarioService(
             AlunoRepository alunoRepository,
@@ -40,28 +42,56 @@ public class ProntuarioService {
             PeaRepository peaRepository,
             AnexoEstudanteRepository anexoEstudanteRepository,
             RbacGuard rbacGuard) {
+        this(alunoRepository, estudoDeCasoRepository, peiRepository, peaRepository,
+                anexoEstudanteRepository, rbacGuard, null);
+    }
+
+    @Autowired
+    public ProntuarioService(
+            AlunoRepository alunoRepository,
+            EstudoDeCasoRepository estudoDeCasoRepository,
+            PeiRepository peiRepository,
+            PeaRepository peaRepository,
+            AnexoEstudanteRepository anexoEstudanteRepository,
+            RbacGuard rbacGuard,
+            AcessoEstudanteService acessoEstudanteService) {
         this.alunoRepository = alunoRepository;
         this.estudoDeCasoRepository = estudoDeCasoRepository;
         this.peiRepository = peiRepository;
         this.peaRepository = peaRepository;
         this.anexoEstudanteRepository = anexoEstudanteRepository;
         this.rbacGuard = rbacGuard;
+        this.acessoEstudanteService = acessoEstudanteService;
     }
 
     @Transactional(readOnly = true)
     public ProntuarioResponseDTO buscarProntuarioPorEstudante(UUID alunoId) {
+        if (acessoEstudanteService != null) {
+            acessoEstudanteService.validarAcessoAoEstudante(alunoId);
+        }
         Aluno aluno = alunoRepository.findById(alunoId)
                 .orElseThrow(() -> new NaoEncontradoException("Estudante não encontrado com o ID: " + alunoId));
 
-        List<EstudoDeCaso> estudos = estudoDeCasoRepository.findByAlunoId(alunoId);
-        EstudoDeCaso estudoAtivo = estudos.stream()
-                .filter(e -> StatusEstudoCaso.ATIVO.equals(e.getStatus()))
-                .findFirst()
-                .orElseGet(() -> estudos.isEmpty() ? null : estudos.get(estudos.size() - 1));
+        EstudoDeCaso estudoAtivo = buscarEstudoVigente(alunoId);
 
-        int totalPeis = peiRepository.findByAcompanhamento_Aluno_Id(alunoId).size();
-        int totalPeas = peaRepository.findByAcompanhamento_Aluno_Id(alunoId).size();
-        int totalAnexos = anexoEstudanteRepository.findByAlunoIdOrderByCriadoEmDesc(alunoId).size();
+        int totalPeis = (int) peiRepository.countByAcompanhamento_Aluno_Id(alunoId);
+        int totalPeas = (int) peaRepository.countByAcompanhamento_Aluno_Id(alunoId);
+        var usuarioAutenticado = rbacGuard != null ? rbacGuard.getUsuarioAutenticado().orElse(null) : null;
+        int totalAnexos = (int) anexoEstudanteRepository.findByAlunoIdOrderByCriadoEmDesc(alunoId).stream()
+                .filter(anexo -> {
+                    if (anexo.getClassificacao() == com.br.CLAI.domain.enums.TipoClassificacaoAnexo.LAUDO_MEDICO) {
+                        return usuarioAutenticado == null
+                                || (Boolean.TRUE.equals(usuarioAutenticado.getAcessoAtivo())
+                                && anexo.isRolePermitidaParaLaudo(usuarioAutenticado.getRole()));
+                    }
+                    if (anexo.getClassificacao() != null && anexo.getClassificacao().isSensivel()) {
+                        return usuarioAutenticado == null
+                                || (Boolean.TRUE.equals(usuarioAutenticado.getAcessoAtivo())
+                                && usuarioAutenticado.getRole() == com.br.CLAI.domain.enums.Role.COORDENADOR);
+                    }
+                    return true;
+                })
+                .count();
 
         UUID estudoId = estudoAtivo != null ? estudoAtivo.getId() : null;
         StatusEstudoCaso statusEstudo = estudoAtivo != null ? estudoAtivo.getStatus() : null;
@@ -94,22 +124,21 @@ public class ProntuarioService {
     }
 
     @Transactional(readOnly = true)
-    public com.br.CLAI.dto.response.HistoricoSocioemocionalResponseDTO buscarHistoricoSocioemocional(UUID alunoId) {
+    public HistoricoSocioemocionalResponseDTO buscarHistoricoSocioemocional(UUID alunoId) {
+        if (acessoEstudanteService != null) {
+            acessoEstudanteService.validarAcessoAoEstudante(alunoId);
+        }
         Aluno aluno = alunoRepository.findById(alunoId)
                 .orElseThrow(() -> new NaoEncontradoException("Estudante não encontrado com o ID: " + alunoId));
 
-        List<EstudoDeCaso> estudos = estudoDeCasoRepository.findByAlunoId(alunoId);
-        EstudoDeCaso estudoAtivo = estudos.stream()
-                .filter(e -> StatusEstudoCaso.ATIVO.equals(e.getStatus()))
-                .findFirst()
-                .orElseGet(() -> estudos.isEmpty() ? null : estudos.get(estudos.size() - 1));
+        EstudoDeCaso estudoAtivo = buscarEstudoVigente(alunoId);
 
         UUID estudoId = estudoAtivo != null ? estudoAtivo.getId() : null;
         String historicoFamiliar = estudoAtivo != null ? estudoAtivo.getHistoricoFamiliar() : null;
         String historicoSocioemocional = estudoAtivo != null ? estudoAtivo.getHistoricoSocioemocional() : null;
         LocalDateTime atualizadoEm = estudoAtivo != null ? estudoAtivo.getAtualizadoEm() : aluno.getAtualizadoEm();
 
-        return new com.br.CLAI.dto.response.HistoricoSocioemocionalResponseDTO(
+        return new HistoricoSocioemocionalResponseDTO(
                 aluno.getId(),
                 aluno.getNomeCompleto(),
                 aluno.getMatricula(),
@@ -118,5 +147,10 @@ public class ProntuarioService {
                 historicoSocioemocional,
                 atualizadoEm
         );
+    }
+
+    private EstudoDeCaso buscarEstudoVigente(UUID alunoId) {
+        return OrdenacaoAuditoria.selecionarEstudoVigente(estudoDeCasoRepository.findByAlunoId(alunoId))
+                .orElse(null);
     }
 }

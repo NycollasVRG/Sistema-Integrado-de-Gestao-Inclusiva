@@ -6,6 +6,8 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.MediaType;
@@ -36,6 +38,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
@@ -57,16 +60,41 @@ import java.util.Optional;
 public class SecurityConfig {
 
     private final String jwtSecret;
+    private final List<String> allowedOrigins;
 
     @Autowired
     public SecurityConfig(
-            @Value("${sigi.security.jwt-secret:sigi-clai-dev-jwt-secret-key-2026-ifpb-change-in-prod}") String jwtSecret
+            @Value("${sigi.security.jwt-secret}") String jwtSecret,
+            @Value("${sigi.cors.allowed-origins:http://localhost:5173}") List<String> allowedOrigins
     ) {
+        if (jwtSecret == null || jwtSecret.isBlank()) {
+            throw new IllegalArgumentException("O segredo JWT (JWT_SECRET) não pode ser nulo ou vazio.");
+        }
+        if (jwtSecret.getBytes(StandardCharsets.UTF_8).length < 32) {
+            throw new IllegalArgumentException(
+                    "O segredo JWT (JWT_SECRET) deve possuir no mínimo 32 bytes (256 bits) para o algoritmo HS256."
+            );
+        }
         this.jwtSecret = jwtSecret;
+        this.allowedOrigins = (allowedOrigins == null || allowedOrigins.isEmpty())
+                ? List.of("http://localhost:5173")
+                : allowedOrigins.stream()
+                        .map(String::trim)
+                        .filter(origin -> !origin.isEmpty())
+                        .toList();
+    }
+
+    public SecurityConfig(String jwtSecret) {
+        this(jwtSecret, List.of("http://localhost:5173"));
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtDecoder jwtDecoder) throws Exception {
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            JwtDecoder jwtDecoder,
+            JwtAuthenticationConverter jwtAuthenticationConverter,
+            @Autowired(required = false) AuditoriaFilter auditoriaFilter
+    ) throws Exception {
         http
                 .cors(Customizer.withDefaults())
                 .csrf(AbstractHttpConfigurer::disable)
@@ -89,17 +117,30 @@ public class SecurityConfig {
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt
                                 .decoder(jwtDecoder)
-                                .jwtAuthenticationConverter(jwtAuthenticationConverter())
+                                .jwtAuthenticationConverter(jwtAuthenticationConverter)
                         )
                         .authenticationEntryPoint(authenticationEntryPoint())
                         .accessDeniedHandler(accessDeniedHandler())
                 );
 
+        if (auditoriaFilter != null) {
+            http.addFilterAfter(auditoriaFilter, BearerTokenAuthenticationFilter.class);
+        }
+
         return http.build();
     }
 
     @Bean
-    public JwtDecoder jwtDecoder(@Autowired(required = false) UsuarioRepository usuarioRepository) {
+    @ConditionalOnBean(AuditoriaFilter.class)
+    public FilterRegistrationBean<AuditoriaFilter> auditoriaFilterRegistration(AuditoriaFilter auditoriaFilter) {
+        FilterRegistrationBean<AuditoriaFilter> registration = new FilterRegistrationBean<>(auditoriaFilter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
+    @Bean
+    public JwtDecoder jwtDecoder(UsuarioRepository usuarioRepository) {
+        java.util.Objects.requireNonNull(usuarioRepository, "UsuarioRepository é obrigatório para validação de sessão JWT.");
         SecretKeySpec secretKey = getSecretKeySpec();
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(secretKey)
                 .macAlgorithm(MacAlgorithm.HS256)
@@ -107,18 +148,14 @@ public class SecurityConfig {
 
         OAuth2TokenValidator<Jwt> defaultValidator = JwtValidators.createDefault();
         OAuth2TokenValidator<Jwt> sessionValidator = jwt -> {
-            if (usuarioRepository == null) {
-                return OAuth2TokenValidatorResult.success();
-            }
-
-            String email = jwt.getSubject();
-            if (email == null || email.isBlank()) {
+            String username = jwt.getSubject();
+            if (username == null || username.isBlank()) {
                 return OAuth2TokenValidatorResult.failure(
                         new OAuth2Error("invalid_token", "Token JWT inválido ou expirado.", null)
                 );
             }
 
-            Optional<Usuario> usuarioOpt = usuarioRepository.findByEmail(email);
+            Optional<Usuario> usuarioOpt = usuarioRepository.findByUsername(username);
             if (usuarioOpt.isEmpty()) {
                 return OAuth2TokenValidatorResult.failure(
                         new OAuth2Error("invalid_token", "Usuário associado ao token não encontrado.", null)
@@ -161,12 +198,25 @@ public class SecurityConfig {
         return converter;
     }
 
-    @Bean
     public JwtAuthenticationConverter jwtAuthenticationConverter() {
+        return jwtAuthenticationConverter(null);
+    }
+
+    @Bean
+    public JwtAuthenticationConverter jwtAuthenticationConverter(
+            @Autowired(required = false) UsuarioRepository usuarioRepository
+    ) {
         JwtGrantedAuthoritiesConverter roleAuthoritiesConverter = jwtGrantedAuthoritiesConverter();
         JwtAuthenticationConverter authenticationConverter = new JwtAuthenticationConverter();
 
         authenticationConverter.setJwtGrantedAuthoritiesConverter(jwt -> {
+            if (usuarioRepository != null && jwt.getSubject() != null && !jwt.getSubject().isBlank()) {
+                Optional<Usuario> usuarioAtual = usuarioRepository.findByUsername(jwt.getSubject());
+                if (usuarioAtual.isPresent()) {
+                    return new ArrayList<>(usuarioAtual.get().getAuthorities());
+                }
+            }
+
             Collection<GrantedAuthority> roleAuthorities = roleAuthoritiesConverter.convert(jwt);
             List<GrantedAuthority> authorities = new ArrayList<>();
             if (roleAuthorities != null) {
@@ -260,12 +310,15 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
 
-        config.setAllowedOrigins(List.of("http://localhost:5173"));
+        config.setAllowedOrigins(allowedOrigins);
         config.setAllowedMethods(
                 List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
         );
         config.setAllowedHeaders(
                 List.of("Authorization", "Content-Type", "Accept")
+        );
+        config.setExposedHeaders(
+                List.of("Content-Disposition", "Retry-After")
         );
 
         UrlBasedCorsConfigurationSource source =

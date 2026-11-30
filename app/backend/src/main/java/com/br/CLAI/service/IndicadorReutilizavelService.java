@@ -1,6 +1,6 @@
 package com.br.CLAI.service;
 
-import com.br.CLAI.controller.IndicadorReutilizavelController.IndicadorResposta;
+import com.br.CLAI.dto.response.IndicadorRespostaDTO;
 import com.br.CLAI.repository.IndicadorReutilizavelRepository;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -18,11 +18,11 @@ public class IndicadorReutilizavelService {
     }
 
     @Transactional(readOnly = true)
-    public List<IndicadorResposta> listar() {
+    public List<IndicadorRespostaDTO> listar() {
         // O @SoftDelete herdado de BaseEntity oculta registros excluídos.
         return repository.findAll(Sort.by(Sort.Direction.ASC, "nome"))
                 .stream()
-                .map(indicador -> new IndicadorResposta(
+                .map(indicador -> new IndicadorRespostaDTO(
                         indicador.getId(), indicador.getNome(), indicador.getDescricao()))
                 .toList();
     }

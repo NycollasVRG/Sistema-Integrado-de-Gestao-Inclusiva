@@ -204,15 +204,15 @@ class MatrizAutorizacaoGranularIntegrationTest {
         lenient().when(peiService.listarAnexosSensiveis(any(UUID.class), any())).thenReturn(List.of(peaDTO));
         lenient().when(peiService.listarAnexosSensiveis(any(UUID.class))).thenReturn(List.of(peaDTO));
 
-        professorUser = registrarUsuario("Professor", "professor@sigi.ifpb.edu.br", Role.PROFESSOR, NivelRestricao.ACESSO_FUNCIONAL, false);
-        alunoApoiadorUser = registrarUsuario("Apoiador", "apoiador@sigi.ifpb.edu.br", Role.ALUNO_APOIADOR, NivelRestricao.ACESSO_FUNCIONAL, false);
-        psicopedagogoUser = registrarUsuario("Psicopedagoga", "psicopedagoga@sigi.ifpb.edu.br", Role.CLAI_PSICOPEDAGOGO, NivelRestricao.RESTRICAO_MODERADA, true);
-        coordenadorUser = registrarUsuario("Coordenador", "coordenador@sigi.ifpb.edu.br", Role.COORDENADOR, NivelRestricao.SUPER_RESTRICAO, false);
-        adminUser = registrarUsuario("Admin", "admin@sigi.ifpb.edu.br", Role.ADMIN, NivelRestricao.SUPER_RESTRICAO, true);
+        professorUser = registrarUsuario("Professor", "professor", Role.PROFESSOR, NivelRestricao.ACESSO_FUNCIONAL, false);
+        alunoApoiadorUser = registrarUsuario("Apoiador", "apoiador", Role.ALUNO_APOIADOR, NivelRestricao.ACESSO_FUNCIONAL, false);
+        psicopedagogoUser = registrarUsuario("Psicopedagoga", "psicopedagoga", Role.CLAI_PSICOPEDAGOGO, NivelRestricao.RESTRICAO_MODERADA, true);
+        coordenadorUser = registrarUsuario("Coordenador", "coordenador", Role.COORDENADOR, NivelRestricao.SUPER_RESTRICAO, false);
+        adminUser = registrarUsuario("Admin", "admin", Role.ADMIN, NivelRestricao.SUPER_RESTRICAO, true);
 
-        lenient().when(usuarioRepository.findByEmail(any(String.class))).thenAnswer(inv -> {
-            String email = inv.getArgument(0);
-            return Optional.ofNullable(bancoUsuariosSimulado.get(email));
+        lenient().when(usuarioRepository.findByUsername(any(String.class))).thenAnswer(inv -> {
+            String username = inv.getArgument(0);
+            return Optional.ofNullable(bancoUsuariosSimulado.get(username));
         });
 
         // Inicializar contexto Spring com Method Security ativo (@PreAuthorize habilitado)
@@ -247,12 +247,12 @@ class MatrizAutorizacaoGranularIntegrationTest {
         }
     }
 
-    private Usuario registrarUsuario(String nome, String email, Role role, NivelRestricao nivel, boolean saude) {
-        Usuario u = new Usuario(nome, email, "hash", role, nivel, saude);
+    private Usuario registrarUsuario(String nome, String username, Role role, NivelRestricao nivel, boolean saude) {
+        Usuario u = new Usuario(nome, username, "hash", role, nivel, saude);
         u.setId(UUID.randomUUID());
         u.setAcessoAtivo(true);
         u.setTokenVersion(1);
-        bancoUsuariosSimulado.put(email, u);
+        bancoUsuariosSimulado.put(username, u);
         return u;
     }
 
@@ -362,10 +362,11 @@ class MatrizAutorizacaoGranularIntegrationTest {
     }
 
     @Test
-    @DisplayName("Reforço TA3.2: Anexos Sensíveis do PEI bloqueiam Professor (403) e liberam CLAI/Coordenação (200 OK)")
+    @DisplayName("Anexos Sensíveis do PEI bloqueiam Professor e Psicopedagoga (403) e liberam apenas Coordenador da CLAI (200 OK)")
     void deveProtegerAnexosSensiveisDoPeiComMethodSecurity() throws Exception {
         String tokenProfessor = jwtService.gerarToken(professorUser);
         String tokenPsicopedagoga = jwtService.gerarToken(psicopedagogoUser);
+        String tokenCoordenador = jwtService.gerarToken(coordenadorUser);
 
         // 1. Professor tentando acessar anexos sensíveis do PEI -> 403 Forbidden via @PreAuthorize
         mockMvc.perform(get("/api/peis/{id}/anexos-sensiveis", peiId)
@@ -376,9 +377,17 @@ class MatrizAutorizacaoGranularIntegrationTest {
 
         SecurityContextHolder.clearContext();
 
-        // 2. Psicopedagoga acessando anexos sensíveis do PEI -> 200 OK
+        // 2. Psicopedagoga tentando acessar anexos sensíveis do PEI -> 403 Forbidden (exclusivo Coordenador da CLAI)
         mockMvc.perform(get("/api/peis/{id}/anexos-sensiveis", peiId)
                         .header("Authorization", "Bearer " + tokenPsicopedagoga))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
+
+        SecurityContextHolder.clearContext();
+
+        // 3. Coordenador da CLAI acessando anexos sensíveis do PEI -> 200 OK
+        mockMvc.perform(get("/api/peis/{id}/anexos-sensiveis", peiId)
+                        .header("Authorization", "Bearer " + tokenCoordenador))
                 .andExpect(status().isOk());
     }
 }

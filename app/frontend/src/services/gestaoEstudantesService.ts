@@ -1,4 +1,4 @@
-import { apiFetch, isProblem } from './apiClient';
+import { apiFetch, isAbortError, isProblem } from './apiClient';
 import type {
   DadosEstudanteFormulario,
   EstudanteResumo,
@@ -33,11 +33,11 @@ function normalizarTags(valor: unknown): TagDificuldadeDTO[] {
 
 function normalizarEstudante(valor: unknown): EstudanteResumo {
   if (!valor || typeof valor !== 'object') {
-    throw new Error('A API retornou um estudante em formato inválido.');
+    throw new Error('Não foi possível carregar os dados do estudante.');
   }
   const registro = valor as Record<string, unknown>;
   if (typeof registro.id !== 'string') {
-    throw new Error('A resposta da API não contém o identificador do estudante.');
+    throw new Error('Não foi possível carregar os dados do estudante.');
   }
   const status = typeof registro.status === 'string' ? registro.status : 'ATIVO';
 
@@ -61,6 +61,10 @@ function normalizarEstudante(valor: unknown): EstudanteResumo {
     matricula: String(registro.matricula ?? ''),
     curso: String(registro.curso ?? ''),
     turma: String(registro.turma ?? ''),
+    fotoUrl:
+      typeof registro.fotoUrl === 'string' && registro.fotoUrl.trim()
+        ? registro.fotoUrl.trim()
+        : null,
     status,
     ativo: typeof registro.ativo === 'boolean' ? registro.ativo : status === 'ATIVO',
     tagsDificuldade: tags,
@@ -86,6 +90,9 @@ async function requisitar<T>(
     if (resposta.status === 204) return undefined as T;
     return (await resposta.json()) as T;
   } catch (err: unknown) {
+    if (isAbortError(err) || opcoes.signal?.aborted) {
+      throw err;
+    }
     if (isProblem(err)) {
       throw new ErroApiAlunos(err.status, err.detail || err.title || 'Falha na requisição.');
     }
@@ -100,17 +107,21 @@ export const GestaoEstudantesService = {
   async listarTags(signal?: AbortSignal): Promise<TagDificuldadeDTO[]> {
     const dados = await requisitar<unknown>('/api/indicadores', { signal });
     if (!Array.isArray(dados)) {
-      throw new Error('A API de indicadores retornou um formato inesperado.');
+      throw new Error('Não foi possível carregar os indicadores.');
     }
     return dados.map((item): TagDificuldadeDTO => {
       if (!item || typeof item !== 'object') {
-        throw new Error('A API retornou uma tag em formato inválido.');
+        throw new Error('Não foi possível carregar os indicadores.');
       }
       const tag = item as Record<string, unknown>;
       if (typeof tag.id !== 'string' || typeof tag.nome !== 'string') {
-        throw new Error('Uma tag retornada pela API está sem id ou nome.');
+        throw new Error('Não foi possível carregar os indicadores.');
       }
-      return { id: tag.id, nome: tag.nome };
+      return {
+        id: tag.id,
+        nome: tag.nome,
+        ...(typeof tag.descricao === 'string' ? { descricao: tag.descricao } : {}),
+      };
     });
   },
 
@@ -133,7 +144,7 @@ export const GestaoEstudantesService = {
       totalPages: number;
     }>(`/api/alunos?${parametros}`, { signal });
     if (!Array.isArray(dados.content)) {
-      throw new Error('Formato de paginação inesperado na resposta da API.');
+      throw new Error('Não foi possível carregar a lista de estudantes.');
     }
     return {
       content: dados.content.map(normalizarEstudante),
@@ -150,13 +161,21 @@ export const GestaoEstudantesService = {
   },
 
   async criar(dados: DadosEstudanteFormulario): Promise<EstudanteResumo> {
-    const resposta = await requisitar<unknown>('/api/alunos', { method: 'POST', body: dados });
+    const payload = {
+      ...dados,
+      fotoUrl: dados.fotoUrl.trim() || null,
+    };
+    const resposta = await requisitar<unknown>('/api/alunos', { method: 'POST', body: payload });
     return normalizarEstudante(resposta);
   },
 
   async atualizar(id: string, dados: DadosEstudanteFormulario): Promise<EstudanteResumo> {
+    const payload = {
+      ...dados,
+      fotoUrl: dados.fotoUrl.trim() || null,
+    };
     const resposta = await requisitar<unknown>(`/api/alunos/${encodeURIComponent(id)}`, {
-      method: 'PUT', body: dados,
+      method: 'PUT', body: payload,
     });
     return normalizarEstudante(resposta);
   },

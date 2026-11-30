@@ -1,42 +1,57 @@
 import React, { useState, type FormEvent } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { AlertTriangle, Eye, EyeOff, LogIn, RotateCw } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { toProblem } from '../services/apiClient';
+import { obterRotaInicialPorRole } from '../utils/rotasPorCargo';
 
 export const Login: React.FC = () => {
-  const { autenticado, login, avisoSessao, limparAviso } = useAuth();
-  const location = useLocation();
-  const destino = (location.state as { from?: string } | null)?.from ?? '/estudantes';
+  const navigate = useNavigate();
+  const { autenticado, verificandoSessao, sessao, login, avisoSessao, limparAviso } = useAuth();
+  const destino = obterRotaInicialPorRole(sessao?.role);
 
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [senha, setSenha] = useState('');
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState('');
 
+  if (verificandoSessao) {
+    return (
+      <div className="w-full flex flex-col items-center justify-center py-12">
+        <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-ifpb-teal" />
+      </div>
+    );
+  }
+
   if (autenticado) return <Navigate to={destino} replace />;
 
   async function entrar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    if (!email.trim() || !senha) {
-      setErro('Informe o e-mail e a senha.');
+    if (!username.trim() || !senha) {
+      setErro('Informe o username e a senha.');
       return;
     }
     setErro('');
     limparAviso();
     setCarregando(true);
     try {
-      await login(email, senha);
+      const novaSessao = await login(username, senha);
+      navigate(obterRotaInicialPorRole(novaSessao.role), { replace: true });
     } catch (falha: unknown) {
-      setErro(toProblem(falha, 'Falha na autenticação', 'Não foi possível autenticar.').detail);
+      const prob = toProblem(falha, 'Não foi possível entrar', 'Não foi possível entrar. Tente novamente.');
+      if (prob.status === 429 && prob.retryAfterSeconds && !/\d+\s*segundo/i.test(prob.detail)) {
+        setErro(`${prob.detail} Aguarde ${prob.retryAfterSeconds}s antes de tentar novamente.`);
+      } else {
+        setErro(prob.detail);
+      }
     } finally {
       setCarregando(false);
     }
   }
 
   return (
-    <div className="py-8 sm:py-12 flex flex-col justify-center">
+    <div className="w-full flex flex-col justify-center">
       <section className="max-w-md w-full mx-auto bg-white border border-gray-200 rounded-xl shadow-sm p-6 sm:p-8 space-y-5">
         <div>
           <h1 className="text-xl font-bold text-ifpb-teal">Entrar no SIGI-CLAI</h1>
@@ -58,23 +73,24 @@ export const Login: React.FC = () => {
 
         <form onSubmit={entrar} className="space-y-4">
           <label className="block text-sm font-medium text-gray-700">
-            E-mail
+            Username
             <input
-              type="email"
+              type="text"
               autoComplete="username"
               required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
               className="mt-1 block w-full rounded-lg border border-gray-300 p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ifpb-teal/30 focus:border-ifpb-teal"
-              placeholder="seuemail@exemplo.com"
+              placeholder="nome.cargo"
             />
           </label>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="login-senha" className="block text-sm font-medium text-gray-700 mb-1">
               Senha
             </label>
             <div className="relative">
               <input
+                id="login-senha"
                 type={mostrarSenha ? 'text' : 'password'}
                 autoComplete="current-password"
                 required
@@ -87,6 +103,8 @@ export const Login: React.FC = () => {
                 onClick={() => setMostrarSenha((v) => !v)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
                 title={mostrarSenha ? 'Ocultar senha' : 'Ver senha'}
+                aria-label={mostrarSenha ? 'Ocultar senha' : 'Ver senha'}
+                aria-pressed={mostrarSenha}
               >
                 {mostrarSenha ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>

@@ -1,6 +1,9 @@
 package com.br.CLAI.service;
 
-import com.br.CLAI.exception.RegraDeNegocioException;
+import com.br.CLAI.exception.ArmazenamentoException;
+import com.br.CLAI.exception.NaoEncontradoException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -20,6 +23,8 @@ import java.util.HexFormat;
 
 @Service
 public class CryptoStorageService {
+
+    private static final Logger log = LoggerFactory.getLogger(CryptoStorageService.class);
 
     public static final String ALGORITHM = "AES";
     public static final String TRANSFORMATION = "AES/GCM/NoPadding";
@@ -158,7 +163,8 @@ public class CryptoStorageService {
             Files.write(destino, conteudo);
             return storageRootPath.relativize(destino).toString().replace('\\', '/');
         } catch (IOException ex) {
-            throw new RegraDeNegocioException("Erro de I/O ao persistir o anexo no volume de armazenamento.");
+            log.error("Erro de I/O ao persistir arquivo no volume '{}': {}", destino, ex.getMessage(), ex);
+            throw new ArmazenamentoException("Erro de I/O ao persistir o anexo no volume de armazenamento.", ex);
         }
     }
 
@@ -172,13 +178,29 @@ public class CryptoStorageService {
 
         Path arquivo = resolverCaminhoSeguro(caminhoArmazenamento);
         if (!Files.exists(arquivo) || !Files.isRegularFile(arquivo)) {
-            throw new RegraDeNegocioException("Arquivo físico do anexo não encontrado no volume de armazenamento.");
+            throw new NaoEncontradoException("Arquivo físico do anexo não encontrado no volume de armazenamento.");
         }
 
         try {
             return Files.readAllBytes(arquivo);
         } catch (IOException ex) {
-            throw new RegraDeNegocioException("Erro de I/O ao ler o anexo do volume de armazenamento.");
+            log.error("Erro de I/O ao ler arquivo do volume '{}': {}", arquivo, ex.getMessage(), ex);
+            throw new ArmazenamentoException("Erro de I/O ao ler o anexo do volume de armazenamento.", ex);
+        }
+    }
+
+    /**
+     * Remove silenciosamente um arquivo do volume (ex.: limpeza em rollback transacional ou substituição).
+     */
+    public void excluirSilenciosamente(String caminhoArmazenamento) {
+        if (caminhoArmazenamento == null || caminhoArmazenamento.isBlank()) {
+            return;
+        }
+        try {
+            Path arquivo = resolverCaminhoSeguro(caminhoArmazenamento);
+            Files.deleteIfExists(arquivo);
+        } catch (Exception ex) {
+            log.warn("Não foi possível remover arquivo órfão '{}' do volume: {}", caminhoArmazenamento, ex.getMessage());
         }
     }
 

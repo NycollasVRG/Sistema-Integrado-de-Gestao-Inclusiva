@@ -1,6 +1,12 @@
 import type { ProblemDetailRFC9457 } from '../types/estudoDeCaso';
 import { API_URL, USE_LOCAL_FALLBACK } from '../config/featureFlags';
 import { encerrarSessao, lerSessao, notificarAcessoNegado, obterToken } from './authSessao';
+import {
+  mensagemPadraoPorStatus,
+  sanitizarDetalhe,
+  sanitizarProblema,
+  sanitizarTitulo,
+} from '../utils/mensagensErro';
 
 /**
  * Cliente HTTP único para os serviços (Estudo de Caso, PEI, PEA, Timeline).
@@ -14,31 +20,16 @@ export const STATUS_DESCONHECIDO = -1;
 const STATUS_INDISPONIVEL = 503;
 
 export function problemaRede(): ApiProblem {
+  const padrao = mensagemPadraoPorStatus(STATUS_REDE);
   return {
-    title: 'Servidor indisponível',
+    title: padrao.title,
     status: STATUS_REDE,
-    detail:
-      'Não foi possível se comunicar com o servidor. Verifique sua conexão e tente novamente.',
+    detail: padrao.detail,
   };
 }
 
-function problemaPadrao(status: number): Pick<ApiProblem, 'title' | 'detail'> {
-  switch (status) {
-    case 400:
-      return { title: 'Requisição inválida', detail: 'Os dados enviados são inválidos.' };
-    case 401:
-      return { title: 'Sessão expirada', detail: 'Faça login novamente para continuar.' };
-    case 403:
-      return { title: 'Acesso negado', detail: 'Você não possui permissão para executar esta ação.' };
-    case 404:
-      return { title: 'Recurso não encontrado', detail: 'O registro solicitado não foi encontrado.' };
-    case STATUS_INDISPONIVEL:
-      return { title: 'Servidor indisponível', detail: 'O servidor não está respondendo. Tente novamente em instantes.' };
-    default:
-      return status >= 500
-        ? { title: 'Erro no servidor', detail: 'Ocorreu um erro interno. Tente novamente em instantes.' }
-        : { title: 'Erro na requisição', detail: 'Não foi possível concluir a operação.' };
-  }
+function problemaPadrao(status: number, ehLogin = false): Pick<ApiProblem, 'title' | 'detail'> {
+  return mensagemPadraoPorStatus(status, ehLogin);
 }
 
 export function isProblem(e: unknown): e is ApiProblem {
@@ -47,10 +38,26 @@ export function isProblem(e: unknown): e is ApiProblem {
   return typeof obj.status === 'number' && typeof obj.title === 'string';
 }
 
-/** Converte qualquer valor lançado em um ProblemDetail exibível. */
-export function toProblem(e: unknown, titulo = 'Erro inesperado', detalhe = 'Ocorreu um erro inesperado.'): ApiProblem {
-  if (isProblem(e)) return e;
-  return { title: titulo, status: STATUS_DESCONHECIDO, detail: detalhe };
+/** Identifica erros nativos de cancelamento via AbortController/AbortSignal. */
+export function isAbortError(e: unknown): boolean {
+  if (typeof e !== 'object' || e === null) return false;
+  return (e as { name?: unknown }).name === 'AbortError';
+}
+
+/** Converte qualquer valor lançado em um ProblemDetail exibível e sanitizado. */
+export function toProblem(
+  e: unknown,
+  titulo = 'Erro inesperado',
+  detalhe = 'Algo deu errado. Tente novamente.',
+): ApiProblem {
+  if (isProblem(e)) {
+    return sanitizarProblema(e);
+  }
+  return {
+    title: sanitizarTitulo(titulo, 'Erro inesperado'),
+    status: STATUS_DESCONHECIDO,
+    detail: sanitizarDetalhe(detalhe, 'Algo deu errado. Tente novamente.'),
+  };
 }
 
 /** Backend indisponível (falha de rede ou 503 do proxy do Vite). */
@@ -76,17 +83,32 @@ async function lerProblema(res: Response, input = ''): Promise<ApiProblem> {
   } catch {
     // Corpo vazio ou não-JSON: usa a mensagem padrão do status.
   }
-  const padrao =
-    res.status === 401 && ehRotaLogin(input)
-      ? { title: 'Falha na autenticação', detail: 'E-mail ou senha incorretos.' }
-      : problemaPadrao(res.status);
-  return {
-    title: (corpo.title as string) || padrao.title,
-    status: res.status,
-    detail: (corpo.detail as string) || padrao.detail,
-    instance: (corpo.instance as string) || undefined,
-    errors: (corpo.errors as Record<string, string>) || undefined,
-  };
+  const ehLogin = ehRotaLogin(input);
+  const padrao = problemaPadrao(res.status, ehLogin);
+  const retryHeader = res.headers.get('Retry-After');
+  const retryHeaderNum = retryHeader ? Number.parseInt(retryHeader, 10) : Number.NaN;
+  const retryAfterSeconds =
+    typeof corpo.retryAfterSeconds === 'number' && Number.isFinite(corpo.retryAfterSeconds)
+      ? corpo.retryAfterSeconds
+      : Number.isFinite(retryHeaderNum) && retryHeaderNum > 0
+        ? retryHeaderNum
+        : undefined;
+
+  return sanitizarProblema(
+    {
+      title: (corpo.title as string) || padrao.title,
+      status: res.status,
+      detail: (corpo.detail as string) || padrao.detail,
+      type: (corpo.type as string) || undefined,
+      instance: (corpo.instance as string) || undefined,
+      timestamp: (corpo.timestamp as string) || undefined,
+      errors: (corpo.errors as Record<string, string>) || undefined,
+      // US 08: o 409 de ata finalizada orienta a UI a abrir o formulário de termo aditivo.
+      termoAditivoUri: (corpo.termoAditivoUri as string) || undefined,
+      retryAfterSeconds,
+    },
+    ehLogin,
+  );
 }
 
 /**
@@ -119,13 +141,18 @@ export function resolveApiUrl(input: string): string {
  * - 401 (exceto login): sessão revogada/expirada (TA11.4) -> limpa storage e avisa a UI.
  * - 403: bloqueio por sigilo clínico/LGPD (TA11.2) -> abre o aviso de acesso negado.
  */
-export function tratarStatusGlobal(status: number, problema: Pick<ApiProblem, 'detail'>, input = ''): void {
+export function tratarStatusGlobal(
+  status: number,
+  problema: Pick<ApiProblem, 'detail'>,
+  input = '',
+  ignorarAcessoNegado = false,
+): void {
   if (status === 401 && !ehRotaLogin(input)) {
-    // Só encerra se ainda há sessão: evita avisos duplicados em requisições paralelas.
+    // Sessão expirada ou encerrada: desloga silenciosamente e redireciona ao login.
     if (lerSessao()) {
-      encerrarSessao(problema.detail || 'Sua sessão foi encerrada. Faça login novamente.');
+      encerrarSessao(null);
     }
-  } else if (status === 403) {
+  } else if (status === 403 && !ignorarAcessoNegado) {
     notificarAcessoNegado(problema.detail);
   }
 }
@@ -135,8 +162,21 @@ export function tratarStatusGlobal(status: number, problema: Pick<ApiProblem, 'd
  * não-2xx, injeta o Bearer token da sessão e aplica o tratamento global 401/403.
  * Respostas 2xx são devolvidas ao chamador.
  */
-export async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
-  const headers = new Headers(init?.headers);
+export interface ApiFetchInit extends RequestInit {
+  /**
+   * Quando o 403 é uma regra de negócio esperada (ex.: trava de 24h de edição do atendimento) e não
+   * um bloqueio de sigilo clínico/LGPD, o chamador trata o erro e o modal global não deve abrir.
+   * O 401 (sessão revogada) continua sendo tratado globalmente.
+   */
+  ignorarAcessoNegadoGlobal?: boolean;
+}
+
+export async function apiFetch(input: string, init?: ApiFetchInit): Promise<Response> {
+  const { ignorarAcessoNegadoGlobal = false, ...initFetch } = init ?? {};
+  const headers = new Headers(initFetch.headers);
+  if (typeof initFetch.body === 'string' && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
   const token = obterToken();
   if (token && !headers.has('Authorization') && !ehRotaLogin(input)) {
     headers.set('Authorization', `Bearer ${token}`);
@@ -144,13 +184,16 @@ export async function apiFetch(input: string, init?: RequestInit): Promise<Respo
 
   let res: Response;
   try {
-    res = await fetch(resolveApiUrl(input), { ...init, headers });
-  } catch {
+    res = await fetch(resolveApiUrl(input), { ...initFetch, headers });
+  } catch (err: unknown) {
+    if (isAbortError(err) || initFetch.signal?.aborted) {
+      throw err;
+    }
     throw problemaRede();
   }
   if (!res.ok) {
     const problema = await lerProblema(res, input);
-    tratarStatusGlobal(res.status, problema, input);
+    tratarStatusGlobal(res.status, problema, input, ignorarAcessoNegadoGlobal);
     throw problema;
   }
   return res;

@@ -2,6 +2,7 @@
 export interface TagDificuldadeDTO {
   id?: string;
   nome: string;
+  descricao?: string;
 }
 
 export interface EstudanteResumo {
@@ -10,7 +11,8 @@ export interface EstudanteResumo {
   matricula: string;
   curso: string;
   turma: string;
-  status: 'ATIVO' | 'INATIVO' | 'EVADIDO' | string;
+  fotoUrl?: string | null;
+  status: 'ATIVO' | 'EM_TRIAGEM' | 'INATIVO' | 'EVADIDO' | string;
   ativo: boolean;
   tagsDificuldade: TagDificuldadeDTO[];
 }
@@ -20,7 +22,8 @@ export interface DadosEstudanteFormulario {
   matricula: string;
   curso: string;
   turma: string;
-  status: 'ATIVO' | 'INATIVO' | 'EVADIDO';
+  fotoUrl: string;
+  status: 'ATIVO' | 'EM_TRIAGEM' | 'INATIVO' | 'EVADIDO';
   tagsDificuldadeIds: string[];
 }
 

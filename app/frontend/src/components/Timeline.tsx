@@ -1,11 +1,31 @@
-import { Calendar, ClipboardList, FileText, Stethoscope } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Calendar, ClipboardList, FileBarChart, FileSpreadsheet, FileText, ScrollText, Stethoscope } from "lucide-react";
 import type { TimelineEventDTO, TimelineEventType } from "../types/timeline";
+import type { NovoAtendimentoResponseDTO } from "../types/prontuarioAcoes";
+import type { AtaReuniaoResponseDTO } from "../types/ata";
 import { TimelineItem } from "./TimelineItem";
+import { ModalDetalheAtendimento } from "./ModalDetalheAtendimento";
+import { ModalDetalheRai } from "./ModalDetalheRai";
+import { useAuth } from "../contexts/AuthContext";
+import { useAgora } from "../hooks/useAgora";
+import { ehAutor, limiteEdicao } from "../utils/atendimento";
 
 interface TimelineProps {
   events: TimelineEventDTO[];
   loading?: boolean;
   error?: string | null;
+  /** Atendimentos do aluno indexados por id (o id do evento ATENDIMENTO é o id do atendimento). */
+  atendimentos?: Record<string, NovoAtendimentoResponseDTO>;
+  /** Chamado após uma edição bem-sucedida, para o pai atualizar seu cache/exibir aviso. */
+  onAtendimentoAtualizado?: (atendimento: NovoAtendimentoResponseDTO) => void;
+  /** Detalhes das atas indexados pelo id do evento `ATA` (US 08). */
+  atas?: Record<string, AtaReuniaoResponseDTO>;
+  /** Abre o detalhe somente leitura da ata a partir da Linha do Tempo. */
+  onVisualizarAta?: (ataId: string) => void;
+  /** Continua um rascunho de ata (somente usuários com permissão). */
+  onEditarAta?: (ata: AtaReuniaoResponseDTO) => void;
+  /** Atalho para o formulário de Termo Aditivo de uma ata finalizada. */
+  onEmitirTermoAta?: (ata: AtaReuniaoResponseDTO) => void;
 }
 
 function getEventIcon(tipo: TimelineEventType) {
@@ -20,12 +40,50 @@ function getEventIcon(tipo: TimelineEventType) {
       return <ClipboardList className={baseClasses} aria-hidden="true" />;
     case "ATENDIMENTO":
       return <Stethoscope className={baseClasses} aria-hidden="true" />;
+    case "RAI":
+      return <FileBarChart className={baseClasses} aria-hidden="true" />;
+    case "RAE":
+      return <FileSpreadsheet className={baseClasses} aria-hidden="true" />;
+    case "ATA":
+      return <ScrollText className={baseClasses} aria-hidden="true" />;
     default:
       return <Calendar className={baseClasses} aria-hidden="true" />;
   }
 }
 
-export function Timeline({ events, loading = false, error = null }: TimelineProps) {
+export function Timeline({
+  events,
+  loading = false,
+  error = null,
+  atendimentos = {},
+  onAtendimentoAtualizado,
+  atas = {},
+  onVisualizarAta,
+  onEditarAta,
+  onEmitirTermoAta,
+}: TimelineProps) {
+  const { sessao } = useAuth();
+  const maiorLimiteEdicao = useMemo(() => {
+    const userId = sessao?.userId ?? null;
+    if (!userId) return null;
+    let maior: number | null = null;
+    for (const ev of events) {
+      if (ev.tipo !== "ATENDIMENTO") continue;
+      const atendimento = atendimentos[ev.id];
+      if (!atendimento || !ehAutor(atendimento, userId)) continue;
+      const limite = limiteEdicao(atendimento);
+      if (limite !== null && (maior === null || limite > maior)) {
+        maior = limite;
+      }
+    }
+    return maior;
+  }, [events, atendimentos, sessao?.userId]);
+
+  // Reavalia a trava de 24h apenas enquanto houver atendimento autoral dentro da janela de edição.
+  const agora = useAgora(60_000, maiorLimiteEdicao);
+  const [atendimentoAbertoId, setAtendimentoAbertoId] = useState<string | null>(null);
+  const [relatorioAbertoId, setRelatorioAbertoId] = useState<string | null>(null);
+
   if (loading) {
     return (
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
@@ -92,11 +150,41 @@ export function Timeline({ events, loading = false, error = null }: TimelineProp
               <div className="relative flex items-center justify-center w-10 h-10 bg-ifpb-tealLight rounded-full border-2 border-ifpb-teal/30 z-10">
                 {getEventIcon(event.tipo)}
               </div>
-              <TimelineItem event={event} />
+              <TimelineItem
+                event={event}
+                atendimento={atendimentos[event.id]}
+                userId={sessao?.userId ?? null}
+                agora={agora}
+                onVisualizarAtendimento={setAtendimentoAbertoId}
+                onVisualizarRelatorio={setRelatorioAbertoId}
+                ata={atas[event.id]}
+                onVisualizarAta={onVisualizarAta}
+                onEditarAta={onEditarAta}
+                onEmitirTermoAta={onEmitirTermoAta}
+              />
             </li>
           ))}
         </ul>
       </div>
+
+      {atendimentoAbertoId && (
+        <ModalDetalheAtendimento
+          key={atendimentoAbertoId}
+          atendimentoId={atendimentoAbertoId}
+          atendimentoInicial={atendimentos[atendimentoAbertoId]}
+          onClose={() => setAtendimentoAbertoId(null)}
+          onAtualizado={(a) => onAtendimentoAtualizado?.(a)}
+        />
+      )}
+
+      {/* TA9.2 / TA9.3: detalhe de RAI/RAE direto da Linha do Tempo */}
+      {relatorioAbertoId && (
+        <ModalDetalheRai
+          key={relatorioAbertoId}
+          relatorioId={relatorioAbertoId}
+          onClose={() => setRelatorioAbertoId(null)}
+        />
+      )}
     </div>
   );
 }

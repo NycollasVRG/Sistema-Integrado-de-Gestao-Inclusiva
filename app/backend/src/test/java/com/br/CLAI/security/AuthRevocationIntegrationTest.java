@@ -15,6 +15,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -31,6 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
+@ActiveProfiles("test")
 public class AuthRevocationIntegrationTest {
 
     @Autowired
@@ -86,11 +88,11 @@ public class AuthRevocationIntegrationTest {
                     return java.util.Optional.ofNullable(bancoUsuarios.get(id));
                 });
 
-        org.mockito.Mockito.lenient().when(usuarioRepository.findByEmail(org.mockito.ArgumentMatchers.anyString()))
+        org.mockito.Mockito.lenient().when(usuarioRepository.findByUsername(org.mockito.ArgumentMatchers.anyString()))
                 .thenAnswer(inv -> {
-                    String email = inv.getArgument(0);
+                    String username = inv.getArgument(0);
                     return bancoUsuarios.values().stream()
-                            .filter(u -> email.equals(u.getEmail()))
+                            .filter(u -> username.equals(u.getUsername()))
                             .findFirst();
                 });
 
@@ -100,7 +102,7 @@ public class AuthRevocationIntegrationTest {
 
         adminUser = new Usuario(
                 "Admin Teste",
-                "admin.test@sigi.ifpb.edu.br",
+                "admin.teste.admin",
                 passwordEncoder.encode("senha123"),
                 Role.ADMIN,
                 NivelRestricao.SUPER_RESTRICAO,
@@ -113,7 +115,7 @@ public class AuthRevocationIntegrationTest {
 
         alunoApoiadorUser = new Usuario(
                 "Aluno Apoiador Teste",
-                "aluno.test@sigi.ifpb.edu.br",
+                "aluno.apoiador.teste.aluno_apoiador",
                 passwordEncoder.encode("senha123"),
                 Role.ALUNO_APOIADOR,
                 NivelRestricao.ACESSO_FUNCIONAL,
@@ -128,7 +130,7 @@ public class AuthRevocationIntegrationTest {
     @Test
     @DisplayName("CA 2: Deve autenticar com sucesso e emitir JWT com todas as claims (role, nivelRestricao, autorizacaoSaude, tokenVersion)")
     void deveEmitirTokenComClaimsObrigatoriasEPopularContexto() throws Exception {
-        LoginRequestDTO loginRequest = new LoginRequestDTO("admin.test@sigi.ifpb.edu.br", "senha123");
+        LoginRequestDTO loginRequest = new LoginRequestDTO("admin.teste.admin", "senha123");
 
         MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -154,7 +156,7 @@ public class AuthRevocationIntegrationTest {
         assertEquals("SUPER_RESTRICAO", jwt.getClaimAsString("nivelRestricao"));
         assertTrue(jwt.getClaimAsBoolean("autorizacaoSaude"));
         assertEquals(1, ((Number) jwt.getClaim("tokenVersion")).intValue());
-        assertEquals("admin.test@sigi.ifpb.edu.br", jwt.getSubject());
+        assertEquals("admin.teste.admin", jwt.getSubject());
 
         // Validar que o SecurityContextHolder carrega o usuário e as authorities correspondentes
         mockMvc.perform(get("/api/auth/me")
@@ -171,7 +173,7 @@ public class AuthRevocationIntegrationTest {
     @DisplayName("RBAC: Usuário com perfil não-ADMIN deve ser bloqueado ao tentar revogar acesso (403 Forbidden)")
     void alunoNaoPodeAcessarEndpointDeRevogacao() throws Exception {
         // Login como ALUNO_APOIADOR
-        LoginRequestDTO loginAluno = new LoginRequestDTO("aluno.test@sigi.ifpb.edu.br", "senha123");
+        LoginRequestDTO loginAluno = new LoginRequestDTO("aluno.apoiador.teste.aluno_apoiador", "senha123");
         MvcResult loginAlunoResult = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(loginAluno)))
@@ -193,7 +195,7 @@ public class AuthRevocationIntegrationTest {
     @DisplayName("CA 1 [TA11.4]: Revogação Imediata — Token anterior deve ser sumariamente bloqueado após revogação pelo ADMIN")
     void deveRevogarAcessoImediatamenteEBloquearTokenAnterior() throws Exception {
         // 1. Aluno Apoiador faz login e recebe token
-        LoginRequestDTO loginAluno = new LoginRequestDTO("aluno.test@sigi.ifpb.edu.br", "senha123");
+        LoginRequestDTO loginAluno = new LoginRequestDTO("aluno.apoiador.teste.aluno_apoiador", "senha123");
         MvcResult loginAlunoResult = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(loginAluno)))
@@ -210,10 +212,10 @@ public class AuthRevocationIntegrationTest {
         mockMvc.perform(get("/api/auth/me")
                         .header("Authorization", "Bearer " + tokenAluno))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.email").value("aluno.test@sigi.ifpb.edu.br"));
+                .andExpect(jsonPath("$.username").value("aluno.apoiador.teste.aluno_apoiador"));
 
         // 3. Administrador faz login
-        LoginRequestDTO loginAdmin = new LoginRequestDTO("admin.test@sigi.ifpb.edu.br", "senha123");
+        LoginRequestDTO loginAdmin = new LoginRequestDTO("admin.teste.admin", "senha123");
         MvcResult loginAdminResult = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(loginAdmin)))
@@ -266,7 +268,7 @@ public class AuthRevocationIntegrationTest {
     @Test
     @DisplayName("Admin: Deve listar todos os usuários com dados de RBAC com sucesso (200 OK)")
     void deveListarUsuariosComSucessoParaAdmin() throws Exception {
-        LoginRequestDTO loginAdmin = new LoginRequestDTO("admin.test@sigi.ifpb.edu.br", "senha123");
+        LoginRequestDTO loginAdmin = new LoginRequestDTO("admin.teste.admin", "senha123");
         MvcResult loginAdminResult = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(loginAdmin)))
@@ -283,17 +285,17 @@ public class AuthRevocationIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
                 .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[?(@.email == 'admin.test@sigi.ifpb.edu.br')].role").value("ADMIN"))
-                .andExpect(jsonPath("$[?(@.email == 'admin.test@sigi.ifpb.edu.br')].nivelRestricao").value("SUPER_RESTRICAO"))
-                .andExpect(jsonPath("$[?(@.email == 'admin.test@sigi.ifpb.edu.br')].acessoAtivo").value(true))
-                .andExpect(jsonPath("$[?(@.email == 'aluno.test@sigi.ifpb.edu.br')].role").value("ALUNO_APOIADOR"))
-                .andExpect(jsonPath("$[?(@.email == 'aluno.test@sigi.ifpb.edu.br')].nivelRestricao").value("ACESSO_FUNCIONAL"));
+                .andExpect(jsonPath("$[?(@.username == 'admin.teste.admin')].role").value("ADMIN"))
+                .andExpect(jsonPath("$[?(@.username == 'admin.teste.admin')].nivelRestricao").value("SUPER_RESTRICAO"))
+                .andExpect(jsonPath("$[?(@.username == 'admin.teste.admin')].acessoAtivo").value(true))
+                .andExpect(jsonPath("$[?(@.username == 'aluno.apoiador.teste.aluno_apoiador')].role").value("ALUNO_APOIADOR"))
+                .andExpect(jsonPath("$[?(@.username == 'aluno.apoiador.teste.aluno_apoiador')].nivelRestricao").value("ACESSO_FUNCIONAL"));
     }
 
     @Test
     @DisplayName("Segurança: Usuário não-admin (ALUNO_APOIADOR) deve receber 403 Forbidden ao tentar listar usuários")
     void deveNegarListagemDeUsuariosParaNaoAdmin() throws Exception {
-        LoginRequestDTO loginAluno = new LoginRequestDTO("aluno.test@sigi.ifpb.edu.br", "senha123");
+        LoginRequestDTO loginAluno = new LoginRequestDTO("aluno.apoiador.teste.aluno_apoiador", "senha123");
         MvcResult loginAlunoResult = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(loginAluno)))

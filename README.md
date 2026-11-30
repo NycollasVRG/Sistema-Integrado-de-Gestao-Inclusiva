@@ -58,7 +58,8 @@ Todas as versões abaixo foram extraídas com precisão dos arquivos de configur
 | **Criptografia AES-256-GCM** | Padrão NIST | Cifragem simétrica autenticada em repouso para laudos clínicos e anexos de estudantes |
 | **BCrypt** | Padrão OpenBSD | Algoritmo com sal para hashing seguro de credenciais de usuários |
 | **Maven Wrapper (`mvnw`)** | *(incluso em `app/backend/`)* | Automação padronizada de build e resolução de dependências |
-| *Observação sobre Flyway / Lombok* | — | *Não utilizados.* O projeto optou pela execução direta de scripts DDL versionados em SQL nativo e código Java explícito sem metaprogramação |
+| **Flyway** | *(gerenciado por Spring Boot 4.1.1)* | Versionamento automático do schema DDL (`db/migration`) e seeds de desenvolvimento (`db/seed/dev`) no PostgreSQL |
+| *Observação sobre Lombok* | — | *Não utilizado.* O projeto adota código Java explícito sem metaprogramação |
 
 ### Frontend
 | Tecnologia | Versão Exata | Finalidade no Projeto |
@@ -81,7 +82,7 @@ Todas as versões abaixo foram extraídas com precisão dos arquivos de configur
 | Tecnologia | Versão / Padrão | Finalidade no Projeto |
 | :--- | :--- | :--- |
 | **PostgreSQL** | `>= 14.x` *(Docker: `16-alpine`)* | Sistema de banco relacional principal (database `sigi_clai`, schema `sigi`) |
-| **pgAdmin 4 / DBeaver** | — | Ferramentas visuais recomendadas para execução dos scripts DDL e seeds DML |
+| **pgAdmin 4 / DBeaver** | — | Ferramentas visuais recomendadas para inspeção do banco `sigi_clai` e histórico do Flyway |
 | **Postman / Newman** | `Collection v2.1` | Suíte de testes automatizados de integração de API (`app/backend/collection/`) para US02, US03 e US11 |
 | **RFC 9457 (Problem Details)** | Padrão IETF | Estrutura semântica padronizada de mensagens de erro HTTP (`application/problem+json`) |
 | **Vite Dev Server Proxy** | — | Roteamento transparente de chamadas `/api` no frontend para `http://localhost:8080` |
@@ -101,7 +102,7 @@ Todas as versões abaixo foram extraídas com precisão dos arquivos de configur
 > # Ambiente de Produção:
 > cp .env.example .env && docker compose -f docker-compose.prd.yml up -d --build
 > ```
-> O container `sigi-db` aplica automaticamente todos os scripts de schema e seeds em `/docker-entrypoint-initdb.d/`. Para instruções completas de arquitetura, perfis Spring Boot (`dev` e `prd`), conexão via DBeaver e *troubleshooting*, consulte o [**Guia de Execução com Docker (`DOCKER_GUIDE.md`)**](DOCKER_GUIDE.md).
+> Na inicialização do `sigi-backend`, o **Flyway** aplica automaticamente as migrations estruturais (`classpath:db/migration`) e, exclusivamente em `dev`, os seeds iniciais (`classpath:db/seed/dev`), validados em seguida pelo Hibernate (`ddl-auto: validate`). Para instruções completas de arquitetura, perfis Spring Boot (`dev` e `prd`), conexão via DBeaver e *troubleshooting*, consulte o [**Guia de Execução com Docker (`DOCKER_GUIDE.md`)**](DOCKER_GUIDE.md).
 
 ### Pré-requisitos (Execução Tradicional / Local)
 Certifique-se de ter os seguintes componentes instalados no seu ambiente:
@@ -127,22 +128,12 @@ A API do Spring Boot está localizada no diretório `app/backend`.
 
 #### 2.1. Preparar o Banco de Dados PostgreSQL
 1. Inicie seu servidor PostgreSQL local (porta `5432`).
-2. Conecte-se via pgAdmin, DBeaver ou terminal `psql` e crie a base de dados:
+2. Conecte-se via pgAdmin, DBeaver ou terminal `psql` e crie apenas a base de dados vazia:
    ```sql
    CREATE DATABASE sigi_clai;
    ```
-3. Execute os scripts DDL de criação do schema `sigi`, tabelas, constraints e índices (a partir da raiz do projeto):
-   ```bash
-   psql -U postgres -d sigi_clai -f app/backend/database/schema/01_create_tables.sql
-   psql -U postgres -d sigi_clai -f app/backend/database/schema/02_alter_tables_constraints.sql
-   ```
-4. Execute os scripts DML de carga inicial e dados de teste (seeds):
-   ```bash
-   psql -U postgres -d sigi_clai -f app/backend/database/inserts/01_seed_us11_rbac.sql
-   psql -U postgres -d sigi_clai -f app/backend/database/inserts/02_seed_us02_estudo_caso.sql
-   psql -U postgres -d sigi_clai -f app/backend/database/inserts/03_seed_us03_planejamento_pedagogico.sql
-   ```
-   *(Todos os scripts de seed são idempotentes com `ON CONFLICT DO NOTHING`). Para mais detalhes, consulte o [README do Banco de Dados](app/backend/database/README.md).*
+3. Ao subir a aplicação Spring Boot, o **Flyway** criará automaticamente o schema `sigi`, as tabelas, constraints, índices (`app/backend/src/main/resources/db/migration/`) e, quando o perfil `dev` estiver ativo, os dados iniciais de teste (`app/backend/src/main/resources/db/seed/dev/`). Em `prd`, apenas as migrations estruturais são executadas.
+   *(Todos os scripts de seed são idempotentes com `ON CONFLICT DO NOTHING`).*
 
 #### 2.2. Variáveis de Ambiente do Backend
 O arquivo `app/backend/src/main/resources/application-dev.yaml` já possui valores padrão predefinidos para desenvolvimento local:
@@ -409,7 +400,7 @@ Rastreabilidade unificada de todo o ciclo assistencial do discente em ordem cron
 
 | Método | Endpoint | Cabeçalho | Descrição |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/alunos/{alunoId}/timeline` | `Authorization: Bearer <token>` | Recupera a lista ordenada de intervenções, atendimentos, elaboração de PEI/PEA e atualizações de estudos de caso |
+| `GET` | `/api/alunos/{alunoId}/timeline` | `Authorization: Bearer <token>` | Recupera a lista ordenada de intervenções, atendimentos, PEI/PEA, estudos de caso e relatórios RAI/RAE emitidos |
 
 ---
 
@@ -428,12 +419,47 @@ Upload e download seguro de documentos pedagógicos e laudos médicos com cifrag
 * **Tela de Login (`/login`) e Proteção de Rotas:** Autenticação por e-mail e senha, armazenamento seguro do token JWT, interceptor de expiração de sessão com redirecionamento (401) e modal de bloqueio LGPD (`ModalAcessoNegadoLGPD`) para tentativas não autorizadas (403).
 * **Gestão de Estudantes (`/estudantes`):** Tabela paginada rica com filtros rápidos combinados (nome/matrícula, curso, turma, tags de acessibilidade, status ativo), modais de cadastro de novos alunos e inativação lógica (`INATIVO` / `EVADIDO`).
 * **Painel Administrativo de Usuários (`/admin/usuarios`):** Acesso exclusivo para administradores (`ROLE_ADMIN`), permitindo visualização de perfis, auditoria e revogação imediata de credenciais em tempo real.
-* **Prontuário Inclusivo com Barra de Atalhos Rápidos (`ProntuarioQuickActions`):** Modais integrados para Novo Atendimento, Novo Estudo de Caso, Emissão de RAE (Relatório de Atendimento Educacional Especializado) e Geração de Dossiê com atualização imediata da Linha do Tempo.
+* **Prontuário Inclusivo com Barra de Atalhos Rápidos (`ProntuarioQuickActions`):** Modais integrados para Novo Atendimento, Novo Estudo de Caso, Emissão real de RAI/RAE via `POST /api/rais` (bimestre, tipo de relatório e indicativo de regressão) e Geração de Dossiê com atualização imediata da Linha do Tempo.
 * **Tratamento Visual RBAC e Sigilo LGPD (`SecaoProntuarioRbac`):** Interface adaptativa que oculta seções confidenciais (laudos clínicos, pareceres diagnósticos e histórico socioemocional) quando visualizada por professores ou perfis de acesso funcional.
 * **Formulários Especializados:** Formulário de Estudo de Caso (`/estudo-de-caso`) com seleção dinâmica de tags/indicadores, formulário de PEI (`/pei`) e formulário de PEA (`/pea`) com suporte a múltiplos planos por disciplina.
 * **Header Institucional Oficial:** Identidade visual do IFPB, indicação de campus (CLAI Cajazeiras/Sousa) e acessibilidade integrada com o componente flutuante **VLibras**.
-* **Notificações Flutuantes (Toast Alert):** Feedback em tempo real com suporte a mensagens de erro padronizadas pelo protocolo **RFC 9457**.
+* **Permissões de Anexos do PEI:** a tela do PEI (/pei) permite à Coordenação da CLAI definir os perfis com acesso aos anexos via PUT /api/peis/{id}/permissoes-anexos. Atas e PEA evitam chamadas que resultariam em 403 global para perfis sem acesso.
+* **Notificações Flutuantes (Toast Alert):** Feedback em tempo real com suporte a mensagens de erro padronizadas pelo protocolo **RFC 9457** (inclui tratamento de 413, 429 e erros de validação por campo).`r`n* **Documentação OpenAPI:** o backend expõe a especificação e a Swagger UI via springdoc (`/v3/api-docs` e `/swagger-ui.html`). Limite de upload multipart alinhado em 11MB entre backend e nginx; fuso `America/Fortaleza`.
 * **Modo Offline / Fallback Integrado:** Possibilidade de execução da interface em modo de demonstração via `localStorage` sem backend ativo (controlado pela flag `VITE_USE_LOCAL_FALLBACK`).
+
+---
+
+### 4.12. Módulo de Relatórios (RAI/RAE) e Notificações (US 03 / US 09 / US 01 / US 08 / US 10)
+
+| Método | Endpoint | Descrição |
+| :--- | :--- | :--- |
+| `POST` | `/api/rais` | Emite um RAI bimestral (ou RAE, via `tipoRelatorio: "RAE"`). Com `indicativoRegressao: true`, gera automaticamente notificação pendente ao perfil `COORDENADOR` para revisão do PEI (**TA3.3**). O registro passa a compor a Linha do Tempo (**TA9.2/TA9.3**). |
+| `GET` | `/api/rais/aluno/{alunoId}` | Lista os relatórios emitidos para o estudante, em ordem cronológica. |
+| `GET` | `/api/rais/{id}` | Detalha um relatório emitido. |
+| `POST` | `/api/notificacoes` | Cria notificação genérica por perfil (reutilizável pelas US 01, US 08 e US 10). |
+| `GET` | `/api/notificacoes?perfil=COORDENADOR&apenasNaoLidas=true` | Lista notificações do perfil, opcionalmente apenas pendentes. |
+| GET | `/api/notificacoes/minhas` | Lista as notificações do perfil do usuário autenticado (usado pela Central de Notificações para todos os perfis). |
+| `PATCH` | `/api/notificacoes/{id}/ler` | Marca uma notificação como lida. |
+
+**Payload de emissão (TA3.3):**
+
+```json
+{
+  "alunoId": "11111111-1111-1111-1111-111111111111",
+  "peiId": "33333333-3333-3333-3333-333333333333",
+  "acompanhamentoId": "44444444-4444-4444-4444-444444444444",
+  "tipoRelatorio": "RAI",
+  "bimestre": 2,
+  "indicativoRegressao": true,
+  "descricao": "Indicativo de regressão nas metas do PEI."
+}
+```
+
+**Fluxo no frontend:**
+
+* O atalho **Emitir RAE** abre o modal pré-carregado com o estudante, o PEI e o acompanhamento em foco. O formulário permite escolher `RAI` ou `RAE`, o bimestre (1 a 4), o indicativo de regressão e a descrição; a emissão é persistida via `POST /api/rais` e a Linha do Tempo é recarregada imediatamente.
+* O cabeçalho exibe a **Central de Notificações** para todos os perfis autenticados, consumindo `GET /api/notificacoes/minhas` (`DropdownNotificacoes`). O sino mostra a quantidade de pendências, permite marcar como lida (individualmente ou em bloco) e, ao clicar em uma notificação de regressão, navega direto para `/estudantes/{alunoId}/pei`.
+* Eventos `RAI` e `RAE` na Linha do Tempo possuem ícones e rótulos próprios e abrem um modal de detalhes com os dados do relatório.
 
 ---
 

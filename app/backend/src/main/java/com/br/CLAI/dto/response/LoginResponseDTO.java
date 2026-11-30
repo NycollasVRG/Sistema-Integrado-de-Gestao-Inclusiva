@@ -10,7 +10,7 @@ public record LoginResponseDTO(
         String tipoToken,
         UUID userId,
         String nome,
-        String email,
+        String username,
         Role role,
         NivelRestricao nivelRestricao,
         Boolean autorizacaoSaude,

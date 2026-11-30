@@ -9,9 +9,11 @@ interface TelaAlunoProps {
   indicadores: IndicadorReutilizavel[];
   onAbrirFormularioEstudo: () => void;
   onCriarPlanoAcao: () => void;
+  quantidadePlanosAcao?: number;
   peiAtual?: PeiResponseDTO | null;
   onAbrirFormularioPei?: () => void;
   onAbrirFormularioPea?: () => void;
+  onAbrirFormularioRai?: () => void;
 }
 
 export const TelaAluno: React.FC<TelaAlunoProps> = ({
@@ -20,9 +22,11 @@ export const TelaAluno: React.FC<TelaAlunoProps> = ({
   indicadores,
   onAbrirFormularioEstudo,
   onCriarPlanoAcao,
+  quantidadePlanosAcao = 0,
   peiAtual = null,
   onAbrirFormularioPei,
   onAbrirFormularioPea,
+  onAbrirFormularioRai,
 }) => {
   // Determina o status consolidado do Estudo de Caso
   const isPendente = !estudoAtual;
@@ -131,7 +135,7 @@ export const TelaAluno: React.FC<TelaAlunoProps> = ({
                   </div>
 
                   <div>
-                    <span className="text-xs font-semibold text-gray-500 uppercase block">Dificuldades / Indicadores:</span>
+                    <span className="text-xs font-semibold text-gray-500 uppercase block">Deficiências / Indicadores:</span>
                     <div className="flex flex-wrap gap-1.5 mt-1">
                       {dificuldadesDoEstudo.length > 0 ? (
                         dificuldadesDoEstudo.map((dif) => (
@@ -143,7 +147,7 @@ export const TelaAluno: React.FC<TelaAlunoProps> = ({
                           </span>
                         ))
                       ) : (
-                        <span className="text-xs text-gray-400">Nenhuma dificuldade associada</span>
+                        <span className="text-xs text-gray-400">Nenhuma deficiência associada</span>
                       )}
                     </div>
                   </div>
@@ -214,13 +218,21 @@ export const TelaAluno: React.FC<TelaAlunoProps> = ({
                     </div>
                   </div>
 
+                  {quantidadePlanosAcao > 0 && (
+                    <p className="text-xs text-emerald-800">
+                      {quantidadePlanosAcao === 1
+                        ? '1 Plano de Ação registrado para este estudante.'
+                        : `${quantidadePlanosAcao} Planos de Ação registrados para este estudante.`}
+                    </p>
+                  )}
+
                   <button
                     type="button"
                     onClick={onCriarPlanoAcao}
                     className="w-full py-2.5 px-4 rounded-md text-xs font-bold bg-ifpb-teal hover:bg-ifpb-tealHover text-white shadow transition-all duration-150 flex items-center justify-center space-x-2 cursor-pointer"
                   >
                     <PlusCircle className="w-4 h-4 text-white" />
-                    <span>Criar Plano de Ação</span>
+                    <span>{quantidadePlanosAcao > 0 ? 'Abrir Plano de Ação' : 'Criar Plano de Ação'}</span>
                   </button>
                 </div>
               )}
@@ -243,7 +255,18 @@ export const TelaAluno: React.FC<TelaAlunoProps> = ({
                   className="w-full py-2.5 px-4 rounded-md text-xs font-bold border border-ifpb-teal text-ifpb-teal hover:bg-ifpb-tealLight transition-colors flex items-center justify-center space-x-2 cursor-pointer"
                 >
                   <ClipboardList className="w-4 h-4" />
-                  <span>Acessar PEA</span>
+                  <span>Acessar PEA (Anexo III)</span>
+                </button>
+              )}
+
+              {onAbrirFormularioRai && (
+                <button
+                  type="button"
+                  onClick={onAbrirFormularioRai}
+                  className="w-full py-2.5 px-4 rounded-md text-xs font-bold border border-ifpb-teal text-ifpb-teal hover:bg-ifpb-tealLight transition-colors flex items-center justify-center space-x-2 cursor-pointer"
+                >
+                  <FileText className="w-4 h-4" />
+                  <span>Acessar / Emitir RAI (Anexo V)</span>
                 </button>
               )}
 

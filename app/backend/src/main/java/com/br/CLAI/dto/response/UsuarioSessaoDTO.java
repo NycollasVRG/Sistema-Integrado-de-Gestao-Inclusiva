@@ -9,7 +9,7 @@ import java.util.UUID;
 public record UsuarioSessaoDTO(
         UUID id,
         String nome,
-        String email,
+        String username,
         Role role,
         NivelRestricao nivelRestricao,
         Boolean autorizacaoSaude,

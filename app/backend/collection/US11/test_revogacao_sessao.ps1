@@ -1,4 +1,4 @@
-# ====================================================================
+﻿# ====================================================================
 # TESTE DOS CRITÉRIOS DE ACEITE DA TASK #50 / US 11 (TA11.4 e RBAC)
 # ====================================================================
 
@@ -10,7 +10,7 @@ Write-Host " [PASSO 1] Autenticar como ALUNO_APOIADOR (Obter token A)" -Foregrou
 Write-Host "===========================================================" -ForegroundColor Cyan
 
 $loginAlunoPayload = @{
-    email = "aluno.apoiador@sigi.ifpb.edu.br"
+    username = "aluno.apoiador.teste.aluno_apoiador"
     senha = "senha123"
 } | ConvertTo-Json
 
@@ -25,7 +25,7 @@ Write-Host "===========================================================" -Foregr
 
 $meResp1 = Invoke-RestMethod -Uri "$baseUrl/api/auth/me" -Method GET -Headers @{ Authorization = "Bearer $tokenAluno" }
 Write-Host " Requisição com token A autorizada com sucesso (HTTP 200)!" -ForegroundColor Green
-Write-Host " Usuário logado: $($meResp1.nome) ($($meResp1.email))"
+Write-Host " Usuário logado: $($meResp1.nome) ($($meResp1.username))"
 Write-Host " Authorities: $($meResp1.authorities -join ', ')"
 
 Write-Host "`n===========================================================" -ForegroundColor Cyan
@@ -45,7 +45,7 @@ Write-Host " [PASSO 4] Autenticar como ADMIN (Obter token Admin)" -ForegroundCol
 Write-Host "===========================================================" -ForegroundColor Cyan
 
 $loginAdminPayload = @{
-    email = "admin@sigi.ifpb.edu.br"
+    username = "administrador.do.sistema.admin"
     senha = "senha123"
 } | ConvertTo-Json
 

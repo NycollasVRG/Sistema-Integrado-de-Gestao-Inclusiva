@@ -12,10 +12,10 @@ import { ModalBase } from './ModalBase';
 import { ModalAlunoHeader } from './ModalAlunoHeader';
 import { ProntuarioService } from '../services/prontuarioService';
 import { EstudoDeCasoService } from '../services/estudoDeCasoService';
+import { isProblem } from '../services/apiClient';
 import type {
   EstudoDeCasoResponseDTO,
   IndicadorReutilizavel,
-  ProblemDetailRFC9457,
 } from '../types/estudoDeCaso';
 import type { AlunoModalData } from '../types/prontuarioAcoes';
 
@@ -32,7 +32,13 @@ export interface ModalNovoEstudoProps {
   onError?: (titulo: string, detalhe: string) => void;
 }
 
-export const ModalNovoEstudo: React.FC<ModalNovoEstudoProps> = ({
+export const ModalNovoEstudo: React.FC<ModalNovoEstudoProps> = (props) => {
+  if (!props.isOpen) return null;
+  const chave = `${props.aluno.id}-${props.estudoExistente?.id ?? 'novo'}-${props.estudoExistente?.status ?? 'pendente'}`;
+  return <ModalNovoEstudoConteudo key={chave} {...props} />;
+};
+
+const ModalNovoEstudoConteudo: React.FC<ModalNovoEstudoProps> = ({
   isOpen,
   onClose,
   aluno,
@@ -42,15 +48,21 @@ export const ModalNovoEstudo: React.FC<ModalNovoEstudoProps> = ({
   onError,
 }) => {
   const isRascunhoExistente = estudoExistente?.status === 'RASCUNHO';
+  const isConcluidoExistente =
+    estudoExistente?.status === 'ENCERRADO' || estudoExistente?.status === 'ATIVO';
 
   const [diagnostico, setDiagnostico] = useState<string>(
     isRascunhoExistente ? estudoExistente?.diagnosticoInicial || '' : ''
+  );
+  const [historico, setHistorico] = useState<string>(
+    isRascunhoExistente ? estudoExistente?.historico || '' : ''
   );
   const [indicadoresSelecionados, setIndicadoresSelecionados] = useState<string[]>(
     isRascunhoExistente ? estudoExistente?.indicadoresIds || [] : []
   );
 
   const [erroDiagnostico, setErroDiagnostico] = useState<string | null>(null);
+  const [erroHistorico, setErroHistorico] = useState<string | null>(null);
   const [erroIndicadores, setErroIndicadores] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [modoEnvio, setModoEnvio] = useState<'RASCUNHO' | 'ENCERRADO' | null>(null);
@@ -58,6 +70,7 @@ export const ModalNovoEstudo: React.FC<ModalNovoEstudoProps> = ({
   const handleFechar = () => {
     if (isSubmitting) return;
     setErroDiagnostico(null);
+    setErroHistorico(null);
     setErroIndicadores(null);
     onClose();
   };
@@ -75,32 +88,42 @@ export const ModalNovoEstudo: React.FC<ModalNovoEstudoProps> = ({
   };
 
   const enviarEstudo = async (modo: 'RASCUNHO' | 'ENCERRADO') => {
+    if (isConcluidoExistente) {
+      onError?.(
+        'Estudo de Caso Já Concluído',
+        'Este estudante já possui um Estudo de Caso concluído e não pode receber um duplicado.'
+      );
+      return;
+    }
+
     if (modo === 'ENCERRADO') {
-      let possuiErro = false;
+      const diagnosticoInvalido = !diagnostico.trim();
+      const historicoInvalido = !historico.trim();
+      const indicadoresInvalidos = indicadoresSelecionados.length === 0;
 
-      if (!diagnostico.trim()) {
-        setErroDiagnostico(
-          'O Diagnóstico Inicial é obrigatório para concluir o Estudo de Caso.'
-        );
-        possuiErro = true;
-      } else {
-        setErroDiagnostico(null);
-      }
+      setErroDiagnostico(
+        diagnosticoInvalido
+          ? 'O Diagnóstico Inicial é obrigatório para concluir o Estudo de Caso.'
+          : null
+      );
+      setErroHistorico(
+        historicoInvalido ? 'O Histórico é obrigatório para concluir o Estudo de Caso.' : null
+      );
+      setErroIndicadores(
+        indicadoresInvalidos
+          ? 'Selecione pelo menos uma Deficiência/Indicador identificada para o aluno.'
+          : null
+      );
 
-      if (indicadoresSelecionados.length === 0) {
-        setErroIndicadores(
-          'Selecione pelo menos uma Dificuldade/Indicador identificada para o aluno.'
-        );
-        possuiErro = true;
-      } else {
-        setErroIndicadores(null);
-      }
-
-      if (possuiErro) return;
+      if (diagnosticoInvalido || historicoInvalido || indicadoresInvalidos) return;
     } else {
       setErroDiagnostico(null);
+      setErroHistorico(null);
       setErroIndicadores(null);
     }
+
+    // Conclusão gera a versão vigente (ATIVO); o rótulo 'ENCERRADO' do modo é apenas de UI.
+    const statusEnvio = modo === 'ENCERRADO' ? 'ATIVO' : 'RASCUNHO';
 
     setModoEnvio(modo);
     setIsSubmitting(true);
@@ -109,15 +132,17 @@ export const ModalNovoEstudo: React.FC<ModalNovoEstudoProps> = ({
 
       if (isRascunhoExistente && estudoExistente) {
         resultado = await EstudoDeCasoService.atualizar(estudoExistente.id, {
-          status: modo,
+          status: statusEnvio,
           diagnosticoInicial: diagnostico.trim(),
+          historico: historico.trim(),
           indicadoresIds: indicadoresSelecionados,
         });
       } else {
         resultado = await ProntuarioService.criarEstudoRapido({
           alunoId: aluno.id,
-          status: modo,
+          status: statusEnvio,
           diagnosticoInicial: diagnostico.trim(),
+          historico: historico.trim(),
           indicadoresIds: indicadoresSelecionados,
         });
       }
@@ -125,11 +150,11 @@ export const ModalNovoEstudo: React.FC<ModalNovoEstudoProps> = ({
       await onSuccess(resultado, modo);
       onClose();
     } catch (err: unknown) {
-      const prob = err as Partial<ProblemDetailRFC9457>;
+      const prob = isProblem(err) ? err : null;
       if (onError) {
         onError(
-          prob.title || 'Falha ao Salvar Estudo de Caso',
-          prob.detail || 'Não foi possível salvar o Estudo de Caso.'
+          prob?.title || 'Falha ao Salvar Estudo de Caso',
+          prob?.detail || (err instanceof Error ? err.message : 'Não foi possível salvar o Estudo de Caso.')
         );
       }
     } finally {
@@ -160,7 +185,7 @@ export const ModalNovoEstudo: React.FC<ModalNovoEstudoProps> = ({
           <button
             type="button"
             onClick={() => enviarEstudo('RASCUNHO')}
-            disabled={isSubmitting}
+            disabled={isSubmitting || isConcluidoExistente}
             className="inline-flex items-center justify-center space-x-2 px-4 py-2.5 rounded-lg text-xs font-bold border border-ifpb-teal text-ifpb-teal bg-white hover:bg-ifpb-tealLight transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {isSubmitting && modoEnvio === 'RASCUNHO' ? (
@@ -174,7 +199,7 @@ export const ModalNovoEstudo: React.FC<ModalNovoEstudoProps> = ({
           <button
             type="button"
             onClick={() => enviarEstudo('ENCERRADO')}
-            disabled={isSubmitting}
+            disabled={isSubmitting || isConcluidoExistente}
             className="inline-flex items-center justify-center space-x-2 px-5 py-2.5 rounded-lg text-xs font-bold text-white bg-ifpb-teal hover:bg-ifpb-tealHover shadow-sm transition-all duration-150 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {isSubmitting && modoEnvio === 'ENCERRADO' ? (
@@ -211,8 +236,8 @@ export const ModalNovoEstudo: React.FC<ModalNovoEstudoProps> = ({
             if (e.target.value.trim()) setErroDiagnostico(null);
           }}
           placeholder="Digite o parecer técnico e observações iniciais da equipe..."
-          disabled={isSubmitting}
-          className={`w-full p-3 rounded-lg text-xs border bg-white text-gray-800 focus:outline-none focus:ring-2 resize-y ${
+          disabled={isSubmitting || isConcluidoExistente}
+          className={`w-full p-3 rounded-lg text-xs border bg-white text-gray-800 focus:outline-none focus:ring-2 resize-y disabled:bg-gray-100 disabled:cursor-not-allowed ${
             erroDiagnostico
               ? 'border-ifpb-red focus:ring-red-200'
               : 'border-gray-300 focus:ring-ifpb-teal/30 focus:border-ifpb-teal'
@@ -226,12 +251,47 @@ export const ModalNovoEstudo: React.FC<ModalNovoEstudoProps> = ({
         )}
       </div>
 
-      {/* Campo 2: Indicadores Reutilizáveis */}
+      {/* Campo 2: Histórico (obrigatório na conclusão - TA2.3) */}
+      <div>
+        <label
+          htmlFor="modal-estudo-historico"
+          className="block text-xs font-bold text-ifpb-dark mb-1"
+        >
+          2. Histórico <span className="text-ifpb-red">*</span>
+        </label>
+        <p className="text-[11px] text-gray-500 mb-2">
+          Registre o histórico escolar e de acompanhamento do estudante.
+        </p>
+        <textarea
+          id="modal-estudo-historico"
+          rows={3}
+          value={historico}
+          onChange={(e) => {
+            setHistorico(e.target.value);
+            if (e.target.value.trim()) setErroHistorico(null);
+          }}
+          placeholder="Descreva o histórico do estudante..."
+          disabled={isSubmitting || isConcluidoExistente}
+          className={`w-full p-3 rounded-lg text-xs border bg-white text-gray-800 focus:outline-none focus:ring-2 resize-y disabled:bg-gray-100 disabled:cursor-not-allowed ${
+            erroHistorico
+              ? 'border-ifpb-red focus:ring-red-200'
+              : 'border-gray-300 focus:ring-ifpb-teal/30 focus:border-ifpb-teal'
+          }`}
+        />
+        {erroHistorico && (
+          <p className="mt-1.5 text-xs text-ifpb-red flex items-center">
+            <AlertTriangle className="w-3.5 h-3.5 mr-1 shrink-0" />
+            {erroHistorico}
+          </p>
+        )}
+      </div>
+
+      {/* Campo 3: Indicadores Reutilizáveis */}
       <div>
         <div className="flex items-center justify-between mb-1">
           <label className="text-xs font-bold text-ifpb-dark flex items-center">
             <Tag className="w-3.5 h-3.5 mr-1.5 text-ifpb-teal" />
-            2. Dificuldades / Indicadores Identificados{' '}
+            3. Deficiências / Indicadores Identificados{' '}
             <span className="text-ifpb-red ml-1">*</span>
           </label>
           <span className="text-[11px] font-semibold text-ifpb-teal bg-ifpb-tealLight px-2 py-0.5 rounded-full">
@@ -239,7 +299,7 @@ export const ModalNovoEstudo: React.FC<ModalNovoEstudoProps> = ({
           </span>
         </div>
         <p className="text-[11px] text-gray-500 mb-2.5">
-          Selecione ao menos um indicador de barreira ou condição para conclusão do documento:
+          Selecione ao menos um indicador de deficiência ou condição para conclusão do documento:
         </p>
 
         <div
@@ -254,8 +314,8 @@ export const ModalNovoEstudo: React.FC<ModalNovoEstudoProps> = ({
                 key={ind.id}
                 type="button"
                 onClick={() => toggleIndicador(ind.id)}
-                disabled={isSubmitting}
-                className={`flex items-start space-x-2.5 p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
+                disabled={isSubmitting || isConcluidoExistente}
+                className={`flex items-start space-x-2.5 p-2.5 rounded-lg border text-left transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
                   selecionado
                     ? 'bg-ifpb-tealLight border-ifpb-teal text-ifpb-dark shadow-xs'
                     : 'bg-white border-gray-200 text-gray-700 hover:border-ifpb-teal/40'

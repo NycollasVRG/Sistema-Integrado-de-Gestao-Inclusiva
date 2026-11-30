@@ -3,21 +3,30 @@ package com.br.CLAI.service;
 import com.br.CLAI.domain.Aluno;
 import com.br.CLAI.domain.AnexoEstudante;
 import com.br.CLAI.domain.Usuario;
-import com.br.CLAI.domain.enums.NivelRestricao;
+import com.br.CLAI.domain.enums.Role;
 import com.br.CLAI.domain.enums.TipoClassificacaoAnexo;
 import com.br.CLAI.dto.response.AnexoEstudanteResponseDTO;
 import com.br.CLAI.exception.AcessoNegadoException;
+import com.br.CLAI.exception.ArmazenamentoException;
 import com.br.CLAI.exception.NaoEncontradoException;
 import com.br.CLAI.exception.RegraDeNegocioException;
 import com.br.CLAI.repository.AlunoRepository;
 import com.br.CLAI.repository.AnexoEstudanteRepository;
 import com.br.CLAI.security.RbacGuard;
+import com.br.CLAI.util.ArquivoUploadUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.time.LocalDateTime;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -33,16 +42,39 @@ public class AnexoEstudanteService {
     private final AnexoEstudanteRepository anexoEstudanteRepository;
     private final AlunoRepository alunoRepository;
     private final CryptoStorageService cryptoStorageService;
-    private final RbacGuard rbacGuard = new RbacGuard();
+    private final RbacGuard rbacGuard;
+    private final AcessoEstudanteService acessoEstudanteService;
 
     public AnexoEstudanteService(
             AnexoEstudanteRepository anexoEstudanteRepository,
             AlunoRepository alunoRepository,
             CryptoStorageService cryptoStorageService
     ) {
+        this(anexoEstudanteRepository, alunoRepository, cryptoStorageService, new RbacGuard(), null);
+    }
+
+    public AnexoEstudanteService(
+            AnexoEstudanteRepository anexoEstudanteRepository,
+            AlunoRepository alunoRepository,
+            CryptoStorageService cryptoStorageService,
+            RbacGuard rbacGuard
+    ) {
+        this(anexoEstudanteRepository, alunoRepository, cryptoStorageService, rbacGuard, null);
+    }
+
+    @Autowired
+    public AnexoEstudanteService(
+            AnexoEstudanteRepository anexoEstudanteRepository,
+            AlunoRepository alunoRepository,
+            CryptoStorageService cryptoStorageService,
+            RbacGuard rbacGuard,
+            AcessoEstudanteService acessoEstudanteService
+    ) {
         this.anexoEstudanteRepository = anexoEstudanteRepository;
         this.alunoRepository = alunoRepository;
         this.cryptoStorageService = cryptoStorageService;
+        this.rbacGuard = rbacGuard != null ? rbacGuard : new RbacGuard();
+        this.acessoEstudanteService = acessoEstudanteService;
     }
 
     /**
@@ -62,20 +94,26 @@ public class AnexoEstudanteService {
             throw new RegraDeNegocioException("A classificação do anexo (LAUDO_MEDICO, DIAGNOSTICO_NEUROPSICOLOGICO ou DOCUMENTO_PEDAGOGICO) é obrigatória.");
         }
 
+        Usuario usuarioAtual = resolverUsuarioAutenticado(null);
+        if (usuarioAtual != null && classificacao.isSensivel() && !rbacGuard.temRestricaoModeradaOuSuperior()) {
+            throw new AcessoNegadoException(
+                    "Acesso negado: apenas profissionais da equipe CLAI, Coordenação ou Administração podem enviar laudos e diagnósticos sensíveis."
+            );
+        }
+
         Aluno aluno = alunoRepository.findById(estudanteId)
                 .orElseThrow(() -> new NaoEncontradoException("Estudante não encontrado com o ID: " + estudanteId));
+        validarAcessoAoEstudante(estudanteId, usuarioAtual);
 
         byte[] bytesOriginais;
         try {
             bytesOriginais = arquivo.getBytes();
         } catch (IOException ex) {
-            throw new RegraDeNegocioException("Falha ao ler os bytes do arquivo enviado.");
+            throw new ArmazenamentoException("Falha de I/O ao ler os bytes do arquivo enviado.", ex);
         }
 
-        String nomeOriginal = sanitizarNomeArquivo(arquivo.getOriginalFilename());
-        String contentType = (arquivo.getContentType() != null && !arquivo.getContentType().isBlank())
-                ? arquivo.getContentType()
-                : "application/octet-stream";
+        String nomeOriginal = ArquivoUploadUtils.sanitizarNomeArquivo(arquivo.getOriginalFilename(), "documento.pdf");
+        String contentType = ArquivoUploadUtils.validarEResolverContentTypeSeguro(arquivo, bytesOriginais);
 
         boolean deveCriptografar = classificacao.isSensivel();
         String sufixoExtensao = deveCriptografar ? ".enc" : "";
@@ -91,6 +129,7 @@ public class AnexoEstudanteService {
         } else {
             caminhoSalvo = cryptoStorageService.salvarNoVolume(caminhoRelativo, bytesOriginais);
         }
+        registrarLimpezaEmRollback(caminhoSalvo);
 
         AnexoEstudante anexo = new AnexoEstudante(
                 aluno,
@@ -103,16 +142,19 @@ public class AnexoEstudanteService {
                 ivBase64
         );
 
+        if (usuarioAtual != null && usuarioAtual.getId() != null) {
+            anexo.setCriadoPor(usuarioAtual.getId());
+            anexo.setAtualizadoPor(usuarioAtual.getId());
+        }
+
         AnexoEstudante salvo = anexoEstudanteRepository.save(anexo);
-        return AnexoEstudanteResponseDTO.fromEntity(salvo);
+        boolean incluirRoles = ehCoordenadorAtivo(usuarioAtual)
+                && classificacao == TipoClassificacaoAnexo.LAUDO_MEDICO;
+        return AnexoEstudanteResponseDTO.fromEntity(salvo, incluirRoles);
     }
 
-    /**
-     * Realiza o download de um anexo validando rigorosamente as permissões de saúde (TA11.2 e TA3.2)
-     * e executando a descriptografia exclusivamente em memória (RAM).
-     */
     @Transactional(readOnly = true)
-    public AnexoDownloadPayload downloadAnexo(UUID anexoId, org.springframework.security.oauth2.jwt.Jwt jwtAutenticado) {
+    public AnexoDownloadPayload downloadAnexo(UUID anexoId, Jwt jwtAutenticado) {
         Usuario usuario = jwtAutenticado != null ? rbacGuard.converterJwtParaUsuario(jwtAutenticado) : null;
         return downloadAnexo(anexoId, usuario);
     }
@@ -124,9 +166,15 @@ public class AnexoEstudanteService {
 
         Usuario usuario = resolverUsuarioAutenticado(usuarioAutenticado);
 
-        if (anexo.getClassificacao() != null && anexo.getClassificacao().isSensivel()) {
+        if (anexo.getAluno() != null) {
+            validarAcessoAoEstudante(anexo.getAluno().getId(), usuario);
+        }
+
+        if (anexo.getClassificacao() == TipoClassificacaoAnexo.LAUDO_MEDICO) {
+            validarAcessoLaudoMedico(anexo, usuario);
+        } else if (anexo.getClassificacao() != null && anexo.getClassificacao().isSensivel()) {
             validarAcessoEstritoSaude(usuario);
-        } else if (usuario == null) {
+        } else if (usuario == null || !Boolean.TRUE.equals(usuario.getAcessoAtivo())) {
             throw new AcessoNegadoException("Autenticação obrigatória para acessar documentos do estudante.");
         }
 
@@ -146,16 +194,140 @@ public class AnexoEstudanteService {
         );
     }
 
-    private void validarAcessoEstritoSaude(Usuario usuario) {
-        boolean autorizado = usuario != null
-                && usuario.getNivelRestricao() == NivelRestricao.SUPER_RESTRICAO
-                && Boolean.TRUE.equals(usuario.getAutorizacaoSaude());
+    @Transactional(readOnly = true)
+    public List<AnexoEstudanteResponseDTO> listarAnexosPorEstudante(UUID estudanteId) {
+        return listarAnexosPorEstudante(estudanteId, null);
+    }
 
-        if (!autorizado) {
+    @Transactional(readOnly = true)
+    public List<AnexoEstudanteResponseDTO> listarAnexosPorEstudante(UUID estudanteId, Jwt jwtAutenticado) {
+        if (!alunoRepository.existsById(estudanteId)) {
+            throw new NaoEncontradoException("Estudante não encontrado com o ID: " + estudanteId);
+        }
+
+        Usuario usuario = resolverUsuarioPorJwtOuContexto(jwtAutenticado);
+        validarAcessoAoEstudante(estudanteId, usuario);
+        boolean ehCoordenador = ehCoordenadorAtivo(usuario);
+
+        return anexoEstudanteRepository.findByAlunoIdOrderByCriadoEmDesc(estudanteId)
+                .stream()
+                .filter(anexo -> {
+                    if (anexo.getClassificacao() == TipoClassificacaoAnexo.LAUDO_MEDICO) {
+                        return podeVisualizarLaudoMedico(anexo, usuario);
+                    }
+                    if (anexo.getClassificacao() != null && anexo.getClassificacao().isSensivel()) {
+                        return ehCoordenadorAtivo(usuario);
+                    }
+                    return true;
+                })
+                .map(anexo -> AnexoEstudanteResponseDTO.fromEntity(anexo, ehCoordenador))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<AnexoEstudanteResponseDTO> listarLaudosMedicosPorEstudante(UUID estudanteId, Jwt jwtAutenticado) {
+        if (!alunoRepository.existsById(estudanteId)) {
+            throw new NaoEncontradoException("Estudante não encontrado com o ID: " + estudanteId);
+        }
+
+        Usuario usuario = resolverUsuarioPorJwtOuContexto(jwtAutenticado);
+        validarAcessoAoEstudante(estudanteId, usuario);
+        boolean ehCoordenador = ehCoordenadorAtivo(usuario);
+
+        return anexoEstudanteRepository
+                .findByAlunoIdAndClassificacaoOrderByCriadoEmDesc(estudanteId, TipoClassificacaoAnexo.LAUDO_MEDICO)
+                .stream()
+                .filter(anexo -> podeVisualizarLaudoMedico(anexo, usuario))
+                .map(anexo -> AnexoEstudanteResponseDTO.fromEntity(anexo, ehCoordenador))
+                .toList();
+    }
+
+    @Transactional
+    public AnexoEstudanteResponseDTO atualizarPermissoesLaudo(
+            UUID anexoId,
+            Set<Role> rolesPermitidas,
+            Jwt jwtAutenticado
+    ) {
+        Usuario usuario = resolverUsuarioPorJwtOuContexto(jwtAutenticado);
+        if (!ehCoordenadorAtivo(usuario)) {
             throw new AcessoNegadoException(
-                    "Acesso negado: visualização e descriptografia de anexos médicos sensíveis restrita a profissionais com nível SUPER_RESTRICAO e autorização de saúde ativa."
+                    "Acesso negado: apenas a Coordenação da CLAI pode gerenciar permissões de visualização de Laudos Médicos."
             );
         }
+
+        AnexoEstudante anexo = anexoEstudanteRepository.findById(anexoId)
+                .orElseThrow(() -> new NaoEncontradoException("Anexo não encontrado com o ID: " + anexoId));
+
+        if (anexo.getClassificacao() != TipoClassificacaoAnexo.LAUDO_MEDICO) {
+            throw new RegraDeNegocioException(
+                    "O controle de permissões por cargo aplica-se exclusivamente a anexos classificados como LAUDO_MEDICO."
+            );
+        }
+
+        Set<Role> rolesSanitizadas = new LinkedHashSet<>();
+        if (rolesPermitidas != null) {
+            for (Role role : rolesPermitidas) {
+                if (role != null && role != Role.COORDENADOR) {
+                    rolesSanitizadas.add(role);
+                }
+            }
+        }
+
+        anexo.setRolesPermitidas(rolesSanitizadas);
+        if (usuario.getId() != null) {
+            anexo.setAtualizadoPor(usuario.getId());
+        }
+        anexo.setAtualizadoEm(LocalDateTime.now());
+
+        AnexoEstudante salvo = anexoEstudanteRepository.save(anexo);
+        return AnexoEstudanteResponseDTO.fromEntity(salvo, true);
+    }
+
+    private void registrarLimpezaEmRollback(String caminhoSalvo) {
+        if (caminhoSalvo != null && TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status == STATUS_ROLLED_BACK) {
+                        cryptoStorageService.excluirSilenciosamente(caminhoSalvo);
+                    }
+                }
+            });
+        }
+    }
+
+    private void validarAcessoLaudoMedico(AnexoEstudante anexo, Usuario usuario) {
+        if (!podeVisualizarLaudoMedico(anexo, usuario)) {
+            throw new AcessoNegadoException(
+                    "Acesso negado: a visualização e o download deste Laudo Médico são restritos à Coordenação da CLAI e aos cargos expressamente liberados."
+            );
+        }
+    }
+
+    private boolean podeVisualizarLaudoMedico(AnexoEstudante anexo, Usuario usuario) {
+        if (usuario == null || !Boolean.TRUE.equals(usuario.getAcessoAtivo()) || usuario.getRole() == null) {
+            return false;
+        }
+        return anexo.isRolePermitidaParaLaudo(usuario.getRole());
+    }
+
+    private boolean ehCoordenadorAtivo(Usuario usuario) {
+        return usuario != null
+                && Boolean.TRUE.equals(usuario.getAcessoAtivo())
+                && usuario.getRole() == Role.COORDENADOR;
+    }
+
+    private void validarAcessoEstritoSaude(Usuario usuario) {
+        if (!ehCoordenadorAtivo(usuario)) {
+            throw new AcessoNegadoException(
+                    "Acesso negado: visualização e descriptografia de anexos de dados sensíveis restrita exclusivamente ao(à) Coordenador(a) da CLAI."
+            );
+        }
+    }
+
+    private Usuario resolverUsuarioPorJwtOuContexto(Jwt jwtAutenticado) {
+        Usuario viaJwt = jwtAutenticado != null ? rbacGuard.converterJwtParaUsuario(jwtAutenticado) : null;
+        return resolverUsuarioAutenticado(viaJwt);
     }
 
     private Usuario resolverUsuarioAutenticado(Usuario usuarioParametro) {
@@ -165,27 +337,9 @@ public class AnexoEstudanteService {
         return rbacGuard.getUsuarioAutenticado().orElse(null);
     }
 
-    @Transactional(readOnly = true)
-    public List<AnexoEstudanteResponseDTO> listarAnexosPorEstudante(UUID estudanteId) {
-        if (!alunoRepository.existsById(estudanteId)) {
-            throw new NaoEncontradoException("Estudante não encontrado com o ID: " + estudanteId);
+    private void validarAcessoAoEstudante(UUID alunoId, Usuario usuario) {
+        if (acessoEstudanteService != null) {
+            acessoEstudanteService.validarAcessoAoEstudante(alunoId, usuario);
         }
-        return anexoEstudanteRepository.findByAlunoIdOrderByCriadoEmDesc(estudanteId)
-                .stream()
-                .map(AnexoEstudanteResponseDTO::fromEntity)
-                .toList();
-    }
-
-    private String sanitizarNomeArquivo(String nomeBruto) {
-        if (nomeBruto == null || nomeBruto.isBlank()) {
-            return "documento.pdf";
-        }
-        String apenasNome = nomeBruto.replace('\\', '/');
-        int ultimaBarra = apenasNome.lastIndexOf('/');
-        if (ultimaBarra >= 0) {
-            apenasNome = apenasNome.substring(ultimaBarra + 1);
-        }
-        String limpo = apenasNome.replaceAll("[^a-zA-Z0-9._-]", "_");
-        return limpo.isBlank() ? "documento.pdf" : limpo;
     }
 }

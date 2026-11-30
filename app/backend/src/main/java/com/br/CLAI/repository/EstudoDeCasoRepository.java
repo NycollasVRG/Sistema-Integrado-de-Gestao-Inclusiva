@@ -13,11 +13,13 @@ import java.util.UUID;
 public interface EstudoDeCasoRepository extends JpaRepository<EstudoDeCaso, UUID> {
 
     @Override
-    @EntityGraph(attributePaths = {"indicadores", "aluno"})
+    @EntityGraph(attributePaths = {"indicadores", "aluno", "estudoOrigem"})
     Optional<EstudoDeCaso> findById(UUID id);
 
-    @EntityGraph(attributePaths = {"indicadores", "aluno"})
+    @EntityGraph(attributePaths = {"indicadores", "aluno", "estudoOrigem"})
     List<EstudoDeCaso> findByAlunoId(UUID alunoId);
+
+    List<EstudoDeCaso> findByEstudoOrigemId(UUID estudoOrigemId);
 
     boolean existsByAlunoIdAndStatus(UUID alunoId, com.br.CLAI.domain.enums.StatusEstudoCaso status);
 

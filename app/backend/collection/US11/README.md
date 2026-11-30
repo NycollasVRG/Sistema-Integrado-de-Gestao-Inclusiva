@@ -1,18 +1,18 @@
 # US 11 - Autenticação JWT, Perfis RBAC, Revogação de Sessão (Task #50), Criptografia AES-256 (Task #51) e Matriz de Autorização Granular (Task #52)
 
-Este diretório contém as coleções Postman e scripts de teste automatizado para validação dos Critérios de Aceite da **US 11** (**TA11.1, TA11.2, TA11.3, TA11.4 e TA3.2**). A massa de dados (seed) dos usuários e perfis RBAC encontra-se consolidada em [`database/inserts/01_seed_us11_rbac.sql`](../../database/inserts/01_seed_us11_rbac.sql).
+Este diretório contém as coleções Postman e scripts de teste automatizado para validação dos Critérios de Aceite da **US 11** (**TA11.1, TA11.2, TA11.3, TA11.4 e TA3.2**). A massa de dados (seed) dos usuários e perfis RBAC encontra-se consolidada em [`R__01_seed_us11_rbac.sql`](../../src/main/resources/db/seed/dev/R__01_seed_us11_rbac.sql) e é aplicada automaticamente pelo **Flyway** no perfil `dev`.
 
 ---
 
 ## 👥 Matriz de Usuários e Permissões Granulares (Task #52 - TA11.3 / TA3.2)
 
-| Nome | E-mail | Senha | Role | Nível de Restrição | Autorização Saúde | Laudos Cifrados (TA11.2) | Dados Socioemocionais (TA11.3) | PEI Anexos Sensíveis (TA3.2) |
+| Nome | Username | Senha | Role | Nível de Restrição | Autorização Saúde | Laudos Cifrados (TA11.2) | Dados Socioemocionais (TA11.3) | PEI Anexos Sensíveis (TA3.2) |
 | :--- | :--- | :--- | :--- | :--- | :---: | :---: | :---: | :---: |
-| **Administrador (Saúde)** | `admin@sigi.ifpb.edu.br` | `senha123` | `ADMIN` | `SUPER_RESTRICAO` | Sim (`true`) | ✅ **200 OK** | ✅ **200 OK** (Exibe) | ✅ **200 OK** |
-| **Coordenador Geral** | `coordenador@sigi.ifpb.edu.br` | `senha123` | `COORDENADOR` | `SUPER_RESTRICAO` | Não (`false`) | ❌ **403 Forbidden** | ✅ **200 OK** (Exibe) | ✅ **200 OK** |
-| **Psicopedagoga CLAI** | `psicopedagogo@sigi.ifpb.edu.br` | `senha123` | `CLAI_PSICOPEDAGOGO` | `RESTRICAO_MODERADA` | Sim (`true`) | ❌ **403 Forbidden** | ✅ **200 OK** (Exibe) | ✅ **200 OK** |
-| **Professor Titular** | `professor@sigi.ifpb.edu.br` | `senha123` | `PROFESSOR` | `ACESSO_FUNCIONAL` | Não (`false`) | ❌ **403 Forbidden** | 🛡️ **Omitido no JSON** / **403 na Rota Direta** | ❌ **403 Forbidden** |
-| **Aluno Apoiador** | `aluno.apoiador@sigi.ifpb.edu.br` | `senha123` | `ALUNO_APOIADOR` | `ACESSO_FUNCIONAL` | Não (`false`) | ❌ **403 Forbidden** | 🛡️ **Omitido no JSON** / **403 na Rota Direta** | ❌ **403 Forbidden** |
+| **Administrador (Saúde)** | `administrador.do.sistema.admin` | `senha123` | `ADMIN` | `SUPER_RESTRICAO` | Sim (`true`) | ✅ **200 OK** | ✅ **200 OK** (Exibe) | ✅ **200 OK** |
+| **Coordenador Geral** | `coordenador.geral.clai.coordenador` | `senha123` | `COORDENADOR` | `SUPER_RESTRICAO` | Não (`false`) | ❌ **403 Forbidden** | ✅ **200 OK** (Exibe) | ✅ **200 OK** |
+| **Psicopedagoga CLAI** | `psicopedagoga.medica.especialista.clai_psicopedagogo` | `senha123` | `CLAI_PSICOPEDAGOGO` | `RESTRICAO_MODERADA` | Sim (`true`) | ❌ **403 Forbidden** | ✅ **200 OK** (Exibe) | ✅ **200 OK** |
+| **Professor Titular** | `professor.titular.professor` | `senha123` | `PROFESSOR` | `ACESSO_FUNCIONAL` | Não (`false`) | ❌ **403 Forbidden** | 🛡️ **Omitido no JSON** / **403 na Rota Direta** | ❌ **403 Forbidden** |
+| **Aluno Apoiador** | `aluno.apoiador.teste.aluno_apoiador` | `senha123` | `ALUNO_APOIADOR` | `ACESSO_FUNCIONAL` | Não (`false`) | ❌ **403 Forbidden** | 🛡️ **Omitido no JSON** / **403 na Rota Direta** | ❌ **403 Forbidden** |
 
 ---
 
@@ -35,12 +35,7 @@ Este diretório contém as coleções Postman e scripts de teste automatizado pa
 ## 🧪 Como Executar os Scripts de Validação
 
 ### 0. Preparar a Massa de Dados no Banco (Seeds)
-```bash
-# Exemplo via psql (a partir de app/backend):
-psql -U postgres -d sigi_clai -f database/inserts/01_seed_us11_rbac.sql
-psql -U postgres -d sigi_clai -f database/inserts/02_seed_us02_estudo_caso.sql
-psql -U postgres -d sigi_clai -f database/inserts/03_seed_us03_planejamento_pedagogico.sql
-```
+Ao iniciar o backend no perfil padrão (`dev`), o **Flyway** aplica automaticamente `db/migration` e todos os seeds de `src/main/resources/db/seed/dev/` (`R__01_seed_us11_rbac.sql`, `R__02_seed_us02_estudo_caso.sql` e `R__03_seed_us03_planejamento_pedagogico.sql`).
 
 ### 1. Validação da Task #52 (Matriz de Autorização Granular - TA11.3 e TA3.2)
 ```powershell

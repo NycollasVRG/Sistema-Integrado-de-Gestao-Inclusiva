@@ -4,6 +4,7 @@ import com.br.CLAI.dto.request.LoginRequestDTO;
 import com.br.CLAI.dto.response.LoginResponseDTO;
 import com.br.CLAI.dto.response.UsuarioSessaoDTO;
 import com.br.CLAI.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -25,8 +26,12 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<LoginResponseDTO> login(@Valid @RequestBody LoginRequestDTO request) {
-        return ResponseEntity.ok(authService.autenticar(request));
+    public ResponseEntity<LoginResponseDTO> login(
+            @Valid @RequestBody LoginRequestDTO request,
+            HttpServletRequest httpRequest
+    ) {
+        String ipOrigem = httpRequest != null ? httpRequest.getRemoteAddr() : null;
+        return ResponseEntity.ok(authService.autenticar(request, ipOrigem));
     }
 
     @GetMapping("/me")

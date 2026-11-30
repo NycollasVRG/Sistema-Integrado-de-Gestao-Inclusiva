@@ -47,27 +47,27 @@ class MethodSecurityRbacTest {
         SecurityContextHolder.clearContext();
         rbacGuard = new RbacGuard();
 
-        admin = new Usuario("Admin", "admin@sigi.ifpb.edu.br", "hash", Role.ADMIN, NivelRestricao.SUPER_RESTRICAO, true);
+        admin = new Usuario("Admin", "admin", "hash", Role.ADMIN, NivelRestricao.SUPER_RESTRICAO, true);
         admin.setId(UUID.randomUUID());
         admin.setAcessoAtivo(true);
 
-        coordenador = new Usuario("Coordenador", "coordenador@sigi.ifpb.edu.br", "hash", Role.COORDENADOR, NivelRestricao.SUPER_RESTRICAO, false);
+        coordenador = new Usuario("Coordenador", "coordenador", "hash", Role.COORDENADOR, NivelRestricao.SUPER_RESTRICAO, false);
         coordenador.setId(UUID.randomUUID());
         coordenador.setAcessoAtivo(true);
 
-        psicopedagogo = new Usuario("Psicopedagoga", "psicopedagoga@sigi.ifpb.edu.br", "hash", Role.CLAI_PSICOPEDAGOGO, NivelRestricao.RESTRICAO_MODERADA, true);
+        psicopedagogo = new Usuario("Psicopedagoga", "psicopedagoga", "hash", Role.CLAI_PSICOPEDAGOGO, NivelRestricao.RESTRICAO_MODERADA, true);
         psicopedagogo.setId(UUID.randomUUID());
         psicopedagogo.setAcessoAtivo(true);
 
-        professor = new Usuario("Professor", "professor@sigi.ifpb.edu.br", "hash", Role.PROFESSOR, NivelRestricao.ACESSO_FUNCIONAL, false);
+        professor = new Usuario("Professor", "professor", "hash", Role.PROFESSOR, NivelRestricao.ACESSO_FUNCIONAL, false);
         professor.setId(UUID.randomUUID());
         professor.setAcessoAtivo(true);
 
-        alunoApoiador = new Usuario("Apoiador", "apoiador@sigi.ifpb.edu.br", "hash", Role.ALUNO_APOIADOR, NivelRestricao.ACESSO_FUNCIONAL, false);
+        alunoApoiador = new Usuario("Apoiador", "apoiador", "hash", Role.ALUNO_APOIADOR, NivelRestricao.ACESSO_FUNCIONAL, false);
         alunoApoiador.setId(UUID.randomUUID());
         alunoApoiador.setAcessoAtivo(true);
 
-        usuarioInativo = new Usuario("Inativo", "inativo@sigi.ifpb.edu.br", "hash", Role.CLAI_PSICOPEDAGOGO, NivelRestricao.RESTRICAO_MODERADA, true);
+        usuarioInativo = new Usuario("Inativo", "inativo", "hash", Role.CLAI_PSICOPEDAGOGO, NivelRestricao.RESTRICAO_MODERADA, true);
         usuarioInativo.setId(UUID.randomUUID());
         usuarioInativo.setAcessoAtivo(false);
     }

@@ -5,6 +5,9 @@ server {
     root /usr/share/nginx/html;
     index index.html;
 
+    # Alinhado ao limite multipart de 10 MB (+ overhead) do backend
+    client_max_body_size 11M;
+
     # Compressão Gzip para otimizar entrega dos assets estáticos (JS/CSS/SVG)
     gzip on;
     gzip_types text/plain text/css application/json application/javascript text/xml application/xml application/xml+rss text/javascript image/svg+xml;

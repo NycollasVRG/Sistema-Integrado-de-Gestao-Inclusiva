@@ -28,13 +28,18 @@ Este documento foi projetado especificamente para servir como guia de contexto p
 
 ### Propósito da Aplicação
 
-O front-end do **SIGI / CLAI** é a interface web corporativa que centraliza o acolhimento, triagem e acompanhamento pedagógico de estudantes com necessidades específicas atendidos pelo NAPNE/CLAI do IFPB. Suas responsabilidades incluem:
+O front-end do **SIGI / CLAI** é a interface web corporativa que centraliza o acolhimento, triagem e acompanhamento pedagógico de estudantes com necessidades específicas atendidos pela CLAI/NAPNE do IFPB. Suas responsabilidades incluem:
 
-- **Ficha do Estudante / Prontuário Eletrônico:** Visualização consolidada dos dados cadastrais do aluno, indicadores de acessibilidade e linha do tempo de atendimentos.
-- **Gestão de Estudantes (US 12):** Painel administrativo com autenticação JWT, busca com debounce, filtros combinados (curso, turma, tag de dificuldade e status ativo/inativo), cadastro, edição cadastral e inativação lógica (`INATIVO` / `EVADIDO`).
-- **Estudo de Caso Multidisciplinar:** Registro do diagnóstico inicial e vínculo de indicadores/barreiras com suporte a rascunho (`RASCUNHO`), conclusão (`ATIVO`) e encerramento (`ENCERRADO`).
-- **Planejamento Pedagógico (PEI & PEA):** Elaboração e consulta do Plano Educacional Individualizado (PEI) e Planos de Ensino Adaptados por disciplina (PEA).
-- **Linha do Tempo (Timeline):** Rastreamento cronológico de todos os eventos educacionais, estudos de caso, planos pedagógicos e atendimentos do discente.
+- **Telas Iniciais por Cargo (`/inicio/*`):** Painéis dedicados para `ADMIN`, `COORDENADOR`, `CLAI_PSICOPEDAGOGO`, `PROFESSOR` e `ALUNO_APOIADOR`, com indicadores, atalhos rápidos e busca de estudantes.
+- **Gestão de Estudantes (US 12):** Listagem com busca incremental (debounce), filtros combinados (curso, turma, tag de dificuldade e status ativo/inativo), cadastro, edição cadastral e inativação lógica (`INATIVO` / `EVADIDO`).
+- **Ficha do Estudante / Prontuário Unificado (US 09):** Visão consolidada dos dados cadastrais, históricos sensíveis protegidos por RBAC/LGPD, anexos/laudos médicos, atas de reunião e linha do tempo cronológica.
+- **Estudo de Caso Multidisciplinar & Plano de Ação (Anexo II):** Registro versionado de Estudo de Caso (`RASCUNHO`, `ATIVO`, `ENCERRADO`) com reabertura auditada, controle de acesso a laudos por cargo e Plano de Ação da CLAI.
+- **Planejamento Pedagógico (PEI, PEA & RAI/RAE — Anexos III e V):** Elaboração de PEI, Planos de Ensino Adaptados por disciplina (PEA) e Relatórios de Acompanhamento Individualizado (RAI/RAE) com notificação automática em caso de regressão.
+- **Atas de Reunião e Termos Aditivos (US 08):** Fluxo em etapas (rascunho, documento assinado, assinaturas digitais com hash e finalização imutável com emissão de Termo Aditivo).
+- **Indicações e Triagem (US 10):** Envio de indicações pedagógicas e painel de aprovação/rejeição pela equipe CLAI.
+- **Adaptação de Provas via IA — DUA (US 07):** Envio de prova com minimização de dados (LGPD), preview editável por questão e download em HTML/TXT.
+- **Dashboard de Alertas Inteligentes (US 05):** Monitoramento de evasão, retenção e incoerências avaliativas com filtros e histórico de tratativas.
+- **Administração, Cargos, Vínculos e Auditoria (US 06):** Gestão de usuários, CRUD de cargos com nível padrão LGPD, vinculação estudante-profissional e trilha de auditoria somente leitura.
 
 ---
 
@@ -56,7 +61,7 @@ As ferramentas e versões abaixo foram extraídas diretamente dos arquivos de co
 | **Roteamento** | React Router DOM | `^7.18.4` | Roteador SPA declarativo baseado em `BrowserRouter`, `Routes`, `Route`, `useNavigate` e `useLocation`. |
 | **Linter Estático** | Oxlint | `^1.81.0` | Linter estático em Rust configurado com regras para React, TypeScript e Oxc em `.oxlintrc.json`. |
 | **Cliente HTTP** | `fetch` Nativo | *Nativo* | Wrapper `apiFetch` em `src/services/apiClient.ts` com tratamento padronizado de erros RFC 9457 (`ApiProblem`). *(Axios não utilizado)*. |
-| **Gerenciamento de Estado** | React Hooks | *Nativo* | Estado local com `useState`, `useRef`, `useCallback` e elevação de estado (*state lifting*) em `App.tsx`. *(Redux/Zustand não adotados)*. |
+| **Gerenciamento de Estado** | React Hooks & Context | *Nativo* | Estado de autenticação global em `AuthContext`, hooks reutilizáveis em `src/hooks/` e orquestração de prontuário em `App.tsx`. *(Redux/Zustand não adotados)*. |
 | **Formulários & Validação** | React Controlado | *Nativo* | Formulários controlados (`value` + `onChange`), validações manuais síncronas e mapeamento de erros da API. *(React Hook Form / Zod não adotados)*. |
 | **Servidor de Produção** | Nginx Alpine | `1.27-alpine` | Imagem de runtime Docker que serve assets estáticos e atua como proxy reverso para `/api/` do backend. |
 | **Testes Automatizados** | — | — | **Não implementado / Pendente de padronização** *(recomendado: Vitest + Testing Library)*. |
@@ -69,58 +74,84 @@ As ferramentas e versões abaixo foram extraídas diretamente dos arquivos de co
 
 ```text
 app/frontend/src/
-├── assets/                          # Ativos estáticos compilados
-│   ├── imagens/
-│   │   └── ifpb.png                 # Brasão oficial do IFPB Campus Cajazeiras
-│   ├── hero.png
-│   ├── react.svg
-│   └── vite.svg
-├── components/                      # Componentes de interface e formulários modulares
-│   ├── AreaGestaoEstudantes.tsx     # Wrapper com gate de login in-page para Gestão de Estudantes
-│   ├── ConfirmModal.tsx             # Modal genérico de confirmação com ações destrutivas
-│   ├── FormularioEstudoDeCaso.tsx   # Formulário completo de Estudo de Caso (Rascunho e Conclusão)
-│   ├── FormularioPea.tsx            # Formulário de Plano de Ensino Adaptado (por disciplina)
-│   ├── FormularioPei.tsx            # Formulário de Plano Educacional Individualizado
-│   ├── HeaderIFPB.tsx               # Cabeçalho padrão IFPB com logo institucional, título e menu hambúrguer RBAC
-│   ├── ModalAlunoHeader.tsx         # Modal de exibição detalhada dos dados do estudante
-│   ├── ModalBase.tsx                # Modal base com backdrop, ARIA dialog, ESC e bloqueio de scroll
-│   ├── ModalConfirmacaoAcao.tsx     # Confirmação para emissão de RAE e Dossiê do Estudante
-│   ├── ModalEstudante.tsx           # Modal de criação e edição cadastral de estudantes (US 12)
-│   ├── ModalInativarEstudante.tsx   # Modal de inativação lógica do estudante (INATIVO/EVADIDO)
-│   ├── ModalNovoAtendimento.tsx     # Modal de registro rápido de novo atendimento
-│   ├── ModalNovoEstudo.tsx          # Modal de criação rápida de rascunho/estudo a partir do prontuário
-│   ├── ProntuarioQuickActions.tsx   # Barra de atalhos rápidos do prontuário (US 09)
-│   ├── StudentHeader.tsx            # Cabeçalho da ficha do discente (nome, matrícula, tags de acessibilidade)
-│   ├── TelaAluno.tsx                # Aba principal da ficha do aluno e visão dos planos vigentes
-│   ├── Timeline.tsx                 # Contêiner cronológico de eventos do discente
-│   ├── TimelineItem.tsx             # Item individual de evento na linha do tempo
-│   └── ToastAlert.tsx               # Notificações flutuantes (sucesso, erro, alerta)
-├── config/                          # Constantes de configuração e flags de runtime
+├── assets/                          # Ativos estáticos compilados (brasão IFPB, SVGs)
+├── components/                      # Componentes reutilizáveis, formulários e modais
+│   ├── inicio/                      # Cards KPI, banners e lista rápida das telas iniciais
+│   ├── ConfirmModal.tsx             # Modal genérico de confirmação para ações destrutivas/descarte
+│   ├── DropdownNotificacoes.tsx     # Central de notificações no cabeçalho (TA3.3)
+│   ├── FormularioEstudoDeCaso.tsx   # Formulário versionado de Estudo de Caso (Rascunho/Concluído)
+│   ├── FormularioIndicacao.tsx      # Formulário de indicação pedagógica (US 10)
+│   ├── FormularioPea.tsx            # Formulário de Plano de Ensino Adaptado (Anexo III)
+│   ├── FormularioPei.tsx            # Formulário de Plano Educacional Individualizado (Anexo III)
+│   ├── FormularioPlanoAcao.tsx      # Formulário do Plano de Ação da CLAI (Anexo II)
+│   ├── FormularioRai.tsx            # Formulário de RAI/RAE (Anexo V)
+│   ├── HeaderIFPB.tsx               # Cabeçalho institucional com notificações e controle de sessão
+│   ├── LayoutAutenticado.tsx        # Shell autenticado com SidebarMenu e área principal
+│   ├── ModalAta.tsx                 # Modal de registro, assinaturas e finalização de atas (US 08)
+│   ├── ModalBase.tsx                # Modal base acessível integrado ao useModalBehavior
+│   ├── ModalDetalheAta.tsx          # Detalhe somente leitura da ata e emissão de Termo Aditivo
+│   ├── ModalDetalheAtendimento.tsx  # Visualização/edição de atendimento na janela de 24h
+│   ├── ModalDetalheRai.tsx          # Visualização detalhada de RAI/RAE pela timeline
+│   ├── ModalNovoAtendimento.tsx     # Registro de atendimento com rascunho automático offline
+│   ├── ModalNovoEstudo.tsx          # Criação rápida de rascunho/estudo a partir do prontuário
+│   ├── PreviewAdaptacaoDua.tsx      # Preview editável por questão da prova adaptada DUA (US 07)
+│   ├── ProntuarioQuickActions.tsx   # Barra de atalhos rápidos do prontuário
+│   ├── RotaProtegida.tsx            # Guard de autenticação e autorização para rotas privadas
+│   ├── SecaoAtasReuniao.tsx         # Listagem de atas vinculadas ao prontuário do estudante
+│   ├── SecaoProntuarioRbac.tsx      # Históricos sensíveis e anexos protegidos por RBAC/LGPD
+│   ├── SidebarMenu.tsx              # Navegação lateral filtrada por cargo e permissões
+│   ├── StudentHeader.tsx            # Cabeçalho da ficha do discente (nome, matrícula, tags)
+│   ├── TelaAluno.tsx                # Aba principal do prontuário e acesso aos documentos vigentes
+│   ├── Timeline.tsx                 # Linha do tempo cronológica de eventos do estudante
+│   └── ToastAlert.tsx               # Notificações flutuantes acessíveis (aria-live)
+├── config/
 │   └── featureFlags.ts              # API_URL e flag USE_LOCAL_FALLBACK
+├── contexts/
+│   └── AuthContext.tsx              # Provedor global de sessão JWT, permissões RBAC e sincronia entre abas
+├── hooks/
+│   ├── useAgora.ts                  # Relógio reativo com desligamento automático após expiração
+│   └── useModalBehavior.ts          # Bloqueio de scroll (ref-count), pilha LIFO de Escape e foco
 ├── pages/                           # Visões completas de rota
-│   └── GestaoEstudantes.tsx         # Painel de listagem, busca debounced, filtros e paginação (US 12)
-├── services/                        # Camada de comunicação com a API REST
-│   ├── alunoService.ts              # Serviço de obtenção do cabeçalho do aluno
-│   ├── apiClient.ts                 # Cliente HTTP fetch unificado com tratamento RFC 9457
-│   ├── authGestaoEstudantes.ts      # Autenticação JWT em memória para a Gestão de Estudantes
-│   ├── estudoDeCasoService.ts       # CRUD de Estudo de Caso com fallback local opcional
-│   ├── gestaoEstudantesService.ts   # CRUD e busca paginada de estudantes com Bearer Token
-│   ├── peaService.ts                # Operações de PEA (Planos Adaptados)
-│   ├── peiService.ts                # Operações de PEI (Plano Individualizado)
-│   ├── prontuarioService.ts         # Agregação do prontuário, atendimentos e emissão de documentos
-│   └── timelineService.ts           # Agregação cronológica de eventos da timeline
-├── types/                           # Contratos de dados TypeScript e DTOs
-│   ├── alunoHeader.ts               # Contrato do cabeçalho resumido do estudante
-│   ├── estudoDeCaso.ts              # DTOs de Estudo de Caso e RFC 9457 ProblemDetail
-│   ├── gestaoEstudantes.ts          # DTOs de paginação, filtros e formulário de estudantes
-│   ├── pea.ts                       # DTOs de PEA (Request, Response, Update)
-│   ├── pei.ts                       # DTOs de PEI (Request, Response, Update)
-│   ├── prontuarioAcoes.ts           # DTOs de ações do prontuário (atendimentos, dossiê, RAE)
-│   └── timeline.ts                  # DTO do evento de linha do tempo
-├── utils/                           # Utilitários puros
-│   └── data.ts                      # Formatação de datas em fuso horário local (evita shift UTC)
-├── App.css                          # Arquivo legado do template (não utilizado na estilização)
-├── App.tsx                          # Componente raiz: rotas, orquestração de estado e modais
+│   ├── inicio/                      # InicioAdmin, InicioCoordenador, InicioPsicopedagogo, InicioProfessor, InicioAlunoApoiador
+│   ├── AdaptacaoDua.tsx             # Envio e revisão de adaptação DUA de provas (US 07)
+│   ├── DashboardAlertas.tsx         # Dashboard de alertas inteligentes e tratativas (US 05)
+│   ├── FormularioEstudante.tsx      # Cadastro e edição cadastral de estudantes (US 12)
+│   ├── GestaoEstudantes.tsx         # Catálogo paginado de estudantes com busca e filtros (US 12)
+│   ├── IndicarEstudante.tsx         # Página de indicação pedagógica de estudante (US 10)
+│   ├── Login.tsx                    # Tela de autenticação no SIGI-CLAI
+│   ├── PainelAdminAuditoria.tsx     # Trilha imutável de auditoria somente leitura (US 06)
+│   ├── PainelCargos.tsx             # CRUD de cargos institucionais e padrões LGPD
+│   ├── PainelUsuarios.tsx           # CRUD de usuários, perfis e permissões LGPD
+│   ├── PainelVinculosEstudantes.tsx # Vinculação de estudantes a professores e cargos
+│   └── TriagemIndicacoes.tsx        # Fila de triagem e decisão de indicações (US 10)
+├── services/                        # Camada de comunicação HTTP via apiFetch (RFC 9457)
+│   ├── alunoService.ts
+│   ├── anexoService.ts
+│   ├── apiClient.ts
+│   ├── ataService.ts
+│   ├── auditoriaService.ts
+│   ├── authService.ts
+│   ├── authSessao.ts
+│   ├── cargoService.ts
+│   ├── dashboardAlertaService.ts
+│   ├── dossieService.ts
+│   ├── duaService.ts
+│   ├── estudoDeCasoService.ts
+│   ├── gestaoEstudantesService.ts
+│   ├── indicacaoService.ts
+│   ├── notificacaoService.ts
+│   ├── peaService.ts
+│   ├── peiService.ts
+│   ├── planoAcaoService.ts
+│   ├── prontuarioService.ts
+│   ├── raiService.ts
+│   ├── rascunhoAtendimentoService.ts
+│   ├── timelineService.ts
+│   ├── usuarioService.ts
+│   └── vinculoService.ts
+├── types/                           # Contratos TypeScript e DTOs espelhando o backend
+├── utils/                           # Utilitários puros (data, atendimento, dashboardAlertas, dua, impressaoAnexosClai, indicacao, mensagensErro, rotasPorCargo)
+├── App.tsx                          # Roteador principal, carregamento por sub-rota e orquestração do prontuário
 ├── index.css                        # Estilos globais e diretivas @tailwind
 └── main.tsx                         # Ponto de entrada React com StrictMode e BrowserRouter
 ```
@@ -132,8 +163,10 @@ app/frontend/src/
 | Diretório | Responsabilidade | O que DEVE conter | O que NÃO DEVE conter |
 | :--- | :--- | :--- | :--- |
 | `src/assets/` | Ativos estáticos | Imagens PNG, SVGs institucionais, ícones fixos | Código TypeScript, arquivos CSS soltos |
-| `src/components/` | Componentes reutilizáveis | Modais, formulários, botões, headers, elementos de layout | Chamadas HTTP `fetch` diretas sem passar por `services/` |
+| `src/components/` | Componentes reutilizáveis | Modais, formulários, headers, menus, elementos de layout | Chamadas HTTP `fetch` diretas sem passar por `services/` |
 | `src/config/` | Configurações de execução | Constantes derivadas de variáveis de ambiente (`import.meta.env`) | Lógica de negócio, estados ou JSX |
+| `src/contexts/` | Contextos globais | Provedores React (ex: `AuthContext.tsx` para sessão e RBAC) | Regras de tela específicas ou markup de página |
+| `src/hooks/` | Hooks customizados | Comportamentos reutilizáveis (`useModalBehavior`, `useAgora`) | Chamadas HTTP diretas ou JSX |
 | `src/pages/` | Telas de rotas completas | Composição de componentes para compor uma página de rota inteira | Regras de persistência em baixo nível |
 | `src/services/` | Camada de integração | Funções ou classes de integração HTTP via `apiFetch`, tratamento de resposta e normalização de DTOs | Elementos visuais JSX ou hooks de UI |
 | `src/types/` | Contratos estáticos | Interfaces TypeScript, types e enums que espelham DTOs do backend | Lógica executável ou valores de runtime (exceto types/enums) |
@@ -157,7 +190,7 @@ Ao receber comandos para criar novas funcionalidades, o Agente de IA deve seguir
 
 ### Convenções de Nomenclatura
 
-- **Componentes React:** `PascalCase.tsx` (ex: `ModalEstudante.tsx`, `StudentHeader.tsx`, `ConfirmModal.tsx`).
+- **Componentes React:** `PascalCase.tsx` (ex: `FormularioEstudante.tsx`, `StudentHeader.tsx`, `ConfirmModal.tsx`).
 - **Arquivos de Serviço:** `camelCase.ts` (ex: `alunoService.ts`, `timelineService.ts`, `apiClient.ts`) ou classes estáticas `PascalCase` dentro de arquivo camelCase (`gestaoEstudantesService.ts` contendo `GestaoEstudantesService`).
 - **Arquivos de Tipos:** `camelCase.ts` (ex: `estudoDeCaso.ts`, `gestaoEstudantes.ts`).
 - **Interfaces e Tipos:** `PascalCase` sem prefixo `I` (ex: `EstudanteResumo`, `ModalBaseProps`).
@@ -279,74 +312,58 @@ className={`p-4 rounded-xl shadow-lg border flex items-start space-x-3 transitio
 
 ### Estrutura de Rotas SPA ([`src/App.tsx`](src/App.tsx))
 
-A navegação client-side utiliza `react-router-dom` v7. O roteador raiz `<BrowserRouter>` é instanciado em [`src/main.tsx`](src/main.tsx) e as rotas são declaradas em [`src/App.tsx`](src/App.tsx):
+A navegação client-side utiliza `react-router-dom` v7 com `<BrowserRouter>` em [`src/main.tsx`](src/main.tsx). Todas as rotas autenticadas são envolvidas por `<RotaProtegida />` e `<LayoutAutenticado />` em [`src/App.tsx`](src/App.tsx):
 
 | Caminho da Rota | Componente Renderizado | Descrição da Tela |
 | :--- | :--- | :--- |
-| `/` | `StudentHeader` + `ProntuarioQuickActions` + `Timeline` + `TelaAluno` | Ficha do Estudante em foco e visualização unificada do prontuário. |
-| `/estudantes` | `<AreaGestaoEstudantes />` | Portal de Gestão de Estudantes (com login in-page e listagem US 12). |
-| `/estudo-de-caso` | `<FormularioEstudoDeCaso />` | Elaboração e edição de Estudo de Caso (rascunho ou conclusão). |
-| `/pei` | `<FormularioPei />` | Formulário do Plano Educacional Individualizado do discente. |
-| `/pea` | `<FormularioPea />` | Formulário do Plano de Ensino Adaptado por disciplina. |
-| `*` | `<Navigate to="/" replace />` | Rota curinga que redireciona qualquer URL desconhecida para `/`. |
+| `/` e `/login` | `<Login />` | Autenticação no SIGI-CLAI (redireciona para `/inicio` quando autenticado). |
+| `/inicio` e `/inicio/*` | `<InicioAdmin />`, `<InicioCoordenador />`, `<InicioPsicopedagogo />`, `<InicioProfessor />`, `<InicioAlunoApoiador />` | Tela inicial dedicada por cargo (`rotasPorCargo.ts`). |
+| `/estudantes` | `<AreaGestaoEstudantes />` | Catálogo paginado de estudantes com busca e filtros (US 12). |
+| `/estudantes/novo` e `/estudantes/:id/editar` | `<FormularioEstudante />` | Cadastro e edição cadastral de estudantes (US 12). |
+| `/estudantes/:id/prontuario` | `StudentHeader` + `ProntuarioQuickActions` + `SecaoProntuarioRbac` + `SecaoAtasReuniao` + `Timeline` + `TelaAluno` | Prontuário unificado do estudante em foco. |
+| `/estudantes/:id/estudo-de-caso` | `<FormularioEstudoDeCaso />` | Estudo de Caso versionado e laudos vinculados. |
+| `/estudantes/:id/plano-acao` | `<FormularioPlanoAcao />` | Plano de Ação da CLAI (Anexo II). |
+| `/estudantes/:id/pei` | `<FormularioPei />` | Plano Educacional Individualizado (Anexo III). |
+| `/estudantes/:id/pea` | `<FormularioPea />` | Plano de Ensino Adaptado por disciplina (Anexo III). |
+| `/estudantes/:id/rai` | `<FormularioRai />` | Relatório de Acompanhamento Individualizado — RAI/RAE (Anexo V). |
+| `/indicacoes/nova` e `/triagem` | `<IndicarEstudante />` / `<TriagemIndicacoes />` | Indicação pedagógica e painel de triagem da CLAI (US 10). |
+| `/adaptacao-dua` | `<AdaptacaoDua />` | Adaptação DUA de provas via IA com preview editável (US 07). |
+| `/dashboard` | `<DashboardAlertas />` | Dashboard de métricas, alertas inteligentes e tratativas (US 05). |
+| `/usuarios`, `/cargos`, `/vinculos`, `/admin/auditoria` | `<PainelUsuarios />`, `<PainelCargos />`, `<PainelVinculosEstudantes />`, `<PainelAdminAuditoria />` | Administração de usuários, cargos, vínculos e trilha de auditoria. |
+| `/admin/usuarios` e `/admin` | `<Navigate to="/usuarios" replace />` | Rotas legadas redirecionadas para a gestão unificada de usuários. |
+| `*` | `<RedirecionarParaInicioDoCargo />` | Redireciona URLs desconhecidas para a tela inicial do cargo autenticado. |
 
-A navegação principal do sistema é centralizada no **Menu Hambúrguer ("Menu Pizza")** do cabeçalho institucional (`HeaderIFPB`), cujas opções de telas (Ficha do Estudante, Gestão de Estudantes e Gestão de Usuários) são exibidas de acordo com o nível de restrição RBAC do usuário autenticado.
+A navegação principal é controlada em [`SidebarMenu.tsx`](src/components/SidebarMenu.tsx), exibindo apenas as rotas permitidas ao perfil e nível de restrição do usuário logado.
 
 ---
 
-### Fluxo de Autenticação Client-Side ([`src/services/authGestaoEstudantes.ts`](src/services/authGestaoEstudantes.ts))
+### Fluxo de Autenticação Client-Side & RBAC ([`src/contexts/AuthContext.tsx`](src/contexts/AuthContext.tsx))
 
-O backend SIGI-CLAI utiliza autenticação stateless com tokens JWT (HS256) validados via Spring Security OAuth2 Resource Server.
+O backend SIGI-CLAI utiliza autenticação stateless com tokens JWT (HS256) validados via Spring Security OAuth2 Resource Server. No front-end, a sessão é gerenciada por [`AuthContext.tsx`](src/contexts/AuthContext.tsx), [`authService.ts`](src/services/authService.ts) e [`authSessao.ts`](src/services/authSessao.ts):
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor User as Usuário (Gestor/Docente)
-    participant UI as AreaGestaoEstudantes.tsx
-    participant Auth as authGestaoEstudantes.ts
-    participant API as Backend POST /api/auth/login
-    participant Service as gestaoEstudantesService.ts
-
-    User->>UI: Informa e-mail e senha
-    UI->>Auth: entrarGestao(email, senha)
-    Auth->>API: fetch('/api/auth/login', { email, senha })
-    API-->>Auth: LoginResponseDTO (token, role, userId, etc.)
-    Note over Auth: Armazena token JWT exclusivamente EM MEMÓRIA (sessaoAtual)
-    Auth-->>UI: Retorna SessaoGestaoEstudantes
-    UI->>Service: GestaoEstudantesService.listar(...)
-    Service->>Auth: obterTokenGestao()
-    Service->>API: fetch('/api/alunos', headers: { Authorization: 'Bearer <token>' })
-    API-->>Service: PaginaEstudantes (200 OK)
-```
-
-#### Características Cruciais da Autenticação:
-
-1. **Armazenamento Seguro em Memória:**
-   O token **não** é salvo em `localStorage` nem em `sessionStorage` para mitigar ataques de exfiltração via XSS. Ele permanece na variável de módulo `let sessaoAtual: SessaoGestaoEstudantes | null = null;`. Ao recarregar a página (F5), a sessão é limpa e o usuário deve autenticar novamente.
-2. **Contrato de Sessão (`SessaoGestaoEstudantes`):**
+1. **Validação Estrutural e Persistência Controlada:**
+   `lerSessao()` valida `token`, `userId` e `role` antes de hidratar a sessão do `localStorage`, e o `AuthContext` sincroniza `login`, `logout` e `localStorage.clear()` entre abas via evento `storage`.
+2. **Contrato de Sessão (`SessaoUsuario` em `src/types/auth.ts`):**
    ```ts
-   export interface SessaoGestaoEstudantes {
+   export type Role = 'ADMIN' | 'COORDENADOR' | 'CLAI_PSICOPEDAGOGO' | 'PROFESSOR' | 'ALUNO_APOIADOR';
+   export type NivelRestricao = 'SUPER_RESTRICAO' | 'RESTRICAO_MODERADA' | 'ACESSO_FUNCIONAL';
+
+   export interface SessaoUsuario {
      token: string;
      tipoToken: string;
      userId: string;
      nome: string;
-     email: string;
-     role: string;               // ADMIN, GESTOR, PROFESSOR
-     nivelRestricao: string;     // PUBLICO, RESTRITO, CONFIDENCIAL
-     autorizacaoSaude: boolean;  // Acesso a laudos médicos sensíveis
+      username: string;
+     role: Role;
+     nivelRestricao: NivelRestricao;
+     autorizacaoSaude: boolean;
      tokenVersion: number;
    }
    ```
-3. **Injeção do Bearer Token:**
-   Em `gestaoEstudantesService.ts`, todas as requisições autenticadas injetam o token:
-   ```ts
-   const token = obterTokenGestao();
-   if (!token) throw new ErroApiAlunos(401, 'Sua sessão expirou. Faça login novamente.');
-   // Header: Authorization: `Bearer ${token}`
-   ```
+3. **Injeção do Bearer Token e 401/403:**
+   `apiFetch` em `src/services/apiClient.ts` injeta `Authorization: Bearer <token>`, define `Content-Type: application/json` para payloads `string` sem cabeçalho explícito e dispara `notificarSessaoExpirada()` (401) ou `notificarAcessoNegado()` (403 LGPD).
 4. **Proteção de Rotas:**
-   - *Status Atual:* As rotas `/`, `/pei`, `/pea` e `/estudo-de-caso` estão abertas no client-side para facilitar prototipação e testes, mas suas chamadas de API exigem token ou utilizam fallbacks.
-   - A rota `/estudantes` é protegida internamente pelo componente `<AreaGestaoEstudantes />`: se `sessaoAtual === null`, exibe o formulário de login antes de renderizar o painel de listagem.
+   Todas as rotas internas exigem sessão válida via `<RotaProtegida />` e checagens de perfil/permissão (`podeGerirEstudantes`, `podeGerirAtas`, `podeGerirCargos`, `podeGerirUsuarios`, `podeGerirVinculos`, `podeBaixarLaudo`, etc.).
 
 ---
 
@@ -429,14 +446,13 @@ Os serviços de `estudoDeCasoService.ts`, `peiService.ts` e `timelineService.ts`
 
 ### Gerenciamento de Estado
 
-- **Estado Local de Telas:** Cada componente e formulário controla seu próprio estado interno via `useState` e referências com `useRef`.
-- **Estado Global Elevado (*State Lifting* em `App.tsx`):** O componente raiz `App.tsx` mantém e sincroniza os estados compartilhados da aplicação:
+- **Estado Local de Telas:** Cada componente e formulário controla seu próprio estado interno via `useState` e referências com `useRef`, protegendo edições pendentes com `isDirty` + `<ConfirmModal />`.
+- **Carregamento Sob Demanda e Estados Derivados (`App.tsx`):** O componente raiz `App.tsx` carrega os recursos do prontuário conforme a sub-rota ativa (`prontuario`, `estudo-de-caso`, `pei`, `pea`, `plano-acao`, `rai`) com cancelamento via `AbortController`, estados de erro explícitos por módulo e derivação sem estado duplicado (`estudoAtual` derivado de `estudosDoAluno[0] ?? null` e `atasPorId` via `useMemo`):
   - `alunoSelecionado`: Estudante atualmente em foco no prontuário.
-  - `estudoAtual`: Estudo de caso vigente do estudante.
-  - `peiAtual` e `peaAtual`: Planos pedagógicos em edição ou consulta.
+  - `estudosDoAluno`, `peiAtual`, `peasDoAluno`, `planosAcaoDoAluno`, `raisDoAluno` e `atasDoAluno`: Dados carregados sob demanda do estudante em foco.
   - `timeline`: Lista de eventos cronológicos carregados da API.
-  - `toasts`: Fila de notificações flutuantes ativas.
-  - `modalAtivo`: Controle de exibição dos modais de ações rápidas (`'ATENDIMENTO' | 'ESTUDO' | 'EMITIR_RAE' | 'GERAR_DOSSIE' | null`).
+  - `toasts`: Fila de notificações flutuantes ativas com limpeza de timers.
+  - `modalAtivo`: Controle de exibição dos modais de ações rápidas (`'ATENDIMENTO' | 'ESTUDO' | 'EMITIR_RAE' | 'GERAR_DOSSIE' | 'ATA' | null`).
 
 ---
 
@@ -447,7 +463,7 @@ Os serviços de `estudoDeCasoService.ts`, `peiService.ts` e `timelineService.ts`
 O projeto utiliza **componentes controlados nativos do React** sem dependência de bibliotecas externas como React Hook Form ou Formik:
 
 ```tsx
-// Exemplo real de formulário controlado extraído de src/components/ModalEstudante.tsx
+// Exemplo real de formulário controlado baseado em src/pages/FormularioEstudante.tsx
 const [dados, setDados] = useState<DadosEstudanteFormulario>(() => obterEstadoInicial(estudante, tagsDisponiveis));
 const [salvando, setSalvando] = useState(false);
 const [erro, setErro] = useState('');
@@ -498,13 +514,13 @@ adicionarToast(
 
 ---
 
-### Sistema de Modais Acessíveis (`ModalBase.tsx`)
+### Sistema de Modais Acessíveis (`ModalBase.tsx` e `useModalBehavior.ts`)
 
-Todos os modais do sistema devem utilizar `<ModalBase>` como invólucro para garantir coerência visual e conformidade de acessibilidade:
+Todos os modais do sistema devem utilizar `<ModalBase>` (ou, em modais customizados, o hook `useModalBehavior`) para garantir coerência visual e conformidade de acessibilidade:
 
-- **Atributos de Acessibilidade:** `role="dialog"`, `aria-modal="true"`, `aria-labelledby="prontuario-modal-title"`.
-- **Interação de Teclado:** Pressionar `Escape` fecha o modal automaticamente (a menos que `isLoading` seja verdadeiro).
-- **Bloqueio de Scroll:** O elemento `document.body.style.overflow` é alterado para `'hidden'` enquanto o modal estiver aberto, prevenindo rolagem da página de fundo.
+- **Atributos de Acessibilidade:** `role="dialog"`, `aria-modal="true"`, `aria-labelledby={tituloId}` gerado via `useId()` (sem IDs duplicados ao empilhar modais).
+- **Interação de Teclado (Pilha LIFO):** Pressionar `Escape` fecha apenas o modal do topo (a menos que `isLoading` seja verdadeiro) e restaura o foco ao elemento acionador ao fechar.
+- **Bloqueio de Scroll com Contagem de Referências:** `useModalBehavior` gerencia `document.body.style.overflow = 'hidden'` por contagem de modais abertos, evitando que fechar um modal filho destrave o scroll do modal pai.
 - **Backdrop:** Fundo escurecido com leve efeito de desfoque (`backdrop-blur-[1px] bg-black/50`).
 - **Cabeçalho Gradiente:** Gradiente institucional IFPB (`from-ifpb-teal to-[#164e4b]`).
 
@@ -534,7 +550,7 @@ flowchart TD
     Passo3["3. Criar Componentes e Modais (src/components/<Feature>.tsx)"]
     Passo4["4. Criar View/Página (src/pages/<Feature>.tsx - se aplicável)"]
     Passo5["5. Registrar Rota no App.tsx"]
-    Passo6["6. Incluir Atalho no MenuDev.tsx"]
+    Passo6["6. Incluir Navegação no SidebarMenu.tsx"]
     Passo7["7. Validar com Oxlint e Compilação TypeScript"]
 
     Passo1 --> Passo2 --> Passo3 --> Passo4 --> Passo5 --> Passo6 --> Passo7
@@ -560,8 +576,8 @@ flowchart TD
      ```tsx
      <Route path="/sua-rota" element={<SuaPagina />} />
      ```
-6. **Passo 6 — Atualizar Menu de Desenvolvimento:**
-   - Adicione o atalho da rota no array `TELAS` em `src/components/MenuDev.tsx` para permitir navegação rápida durante desenvolvimento local.
+6. **Passo 6 — Atualizar Navegação e Permissões:**
+   - Se a tela tiver entrada no menu lateral, adicione o item em `src/components/SidebarMenu.tsx` respeitando as flags RBAC de `AuthContext.tsx` (e, se aplicável, a rota inicial em `src/utils/rotasPorCargo.ts`).
 7. **Passo 7 — Validação e Build:**
    - Execute a verificação estática com `npm run lint` no diretório `app/frontend`.
    - Execute o build estrito com `npm run build` (`tsc -b && vite build`) para garantir que nenhuma regra de tipo ou `verbatimModuleSyntax` foi violada.
