@@ -120,12 +120,11 @@ app/frontend/src/
 │   ├── IndicarEstudante.tsx         # Página de indicação pedagógica de estudante (US 10)
 │   ├── Login.tsx                    # Tela de autenticação no SIGI-CLAI
 │   ├── PainelAdminAuditoria.tsx     # Trilha imutável de auditoria somente leitura (US 06)
-│   ├── PainelAdminUsuarios.tsx      # Gestão administrativa de usuários e permissões
 │   ├── PainelCargos.tsx             # CRUD de cargos institucionais e padrões LGPD
+│   ├── PainelUsuarios.tsx           # CRUD de usuários, perfis e permissões LGPD
 │   ├── PainelVinculosEstudantes.tsx # Vinculação de estudantes a professores e cargos
 │   └── TriagemIndicacoes.tsx        # Fila de triagem e decisão de indicações (US 10)
 ├── services/                        # Camada de comunicação HTTP via apiFetch (RFC 9457)
-│   ├── adminUsuariosService.ts
 │   ├── alunoService.ts
 │   ├── anexoService.ts
 │   ├── apiClient.ts
@@ -148,6 +147,7 @@ app/frontend/src/
 │   ├── raiService.ts
 │   ├── rascunhoAtendimentoService.ts
 │   ├── timelineService.ts
+│   ├── usuarioService.ts
 │   └── vinculoService.ts
 ├── types/                           # Contratos TypeScript e DTOs espelhando o backend
 ├── utils/                           # Utilitários puros (data, atendimento, dashboardAlertas, dua, impressaoAnexosClai, indicacao, mensagensErro, rotasPorCargo)
@@ -329,7 +329,8 @@ A navegação client-side utiliza `react-router-dom` v7 com `<BrowserRouter>` em
 | `/indicacoes/nova` e `/triagem` | `<IndicarEstudante />` / `<TriagemIndicacoes />` | Indicação pedagógica e painel de triagem da CLAI (US 10). |
 | `/adaptacao-dua` | `<AdaptacaoDua />` | Adaptação DUA de provas via IA com preview editável (US 07). |
 | `/dashboard` | `<DashboardAlertas />` | Dashboard de métricas, alertas inteligentes e tratativas (US 05). |
-| `/cargos`, `/vinculos`, `/admin/usuarios`, `/admin/auditoria` | `<PainelCargos />`, `<PainelVinculosEstudantes />`, `<PainelAdminUsuarios />`, `<PainelAdminAuditoria />` | Administração de cargos, vínculos, usuários e trilha de auditoria. |
+| `/usuarios`, `/cargos`, `/vinculos`, `/admin/auditoria` | `<PainelUsuarios />`, `<PainelCargos />`, `<PainelVinculosEstudantes />`, `<PainelAdminAuditoria />` | Administração de usuários, cargos, vínculos e trilha de auditoria. |
+| `/admin/usuarios` e `/admin` | `<Navigate to="/usuarios" replace />` | Rotas legadas redirecionadas para a gestão unificada de usuários. |
 | `*` | `<RedirecionarParaInicioDoCargo />` | Redireciona URLs desconhecidas para a tela inicial do cargo autenticado. |
 
 A navegação principal é controlada em [`SidebarMenu.tsx`](src/components/SidebarMenu.tsx), exibindo apenas as rotas permitidas ao perfil e nível de restrição do usuário logado.
@@ -362,7 +363,7 @@ O backend SIGI-CLAI utiliza autenticação stateless com tokens JWT (HS256) vali
 3. **Injeção do Bearer Token e 401/403:**
    `apiFetch` em `src/services/apiClient.ts` injeta `Authorization: Bearer <token>`, define `Content-Type: application/json` para payloads `string` sem cabeçalho explícito e dispara `notificarSessaoExpirada()` (401) ou `notificarAcessoNegado()` (403 LGPD).
 4. **Proteção de Rotas:**
-   Todas as rotas internas exigem sessão válida via `<RotaProtegida />` e checagens de perfil/permissão (`podeGerirEstudantes`, `podeGerirAtas`, `podeGerirCargos`, `podeGerirVinculos`, `podeBaixarLaudo`, etc.).
+   Todas as rotas internas exigem sessão válida via `<RotaProtegida />` e checagens de perfil/permissão (`podeGerirEstudantes`, `podeGerirAtas`, `podeGerirCargos`, `podeGerirUsuarios`, `podeGerirVinculos`, `podeBaixarLaudo`, etc.).
 
 ---
 

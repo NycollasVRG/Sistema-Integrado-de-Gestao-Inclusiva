@@ -39,7 +39,7 @@ A API centraliza o acompanhamento pedagógico, clínico e administrativo de estu
 | **Dashboard de Alertas Pedagógicos & SUAP (US 05)** | Motor de análise de boletins SUAP (retenção/jubilamento e dissonância pedagógica), filtros por unidade/curso/turma/severidade e marcação de ciência/tratamento. |
 | **Adaptação DUA via IA (US 07)** | Integração com a API Gemini para adaptação DUA de provas com minimização de dados (remoção de nome, matrícula e CPF) e verificação de preservação numérica. |
 | **Auditoria Imutável e Dossiê Jurídico (US 06)** | Trilha `append-only` em `sigi.audit_log` (com trigger no PostgreSQL bloqueando `UPDATE`/`DELETE`), consulta paginada para `ADMIN` e exportação de Dossiê Jurídico (`INTERNO` / `EXTERNO`). |
-| **Autenticação, RBAC, Cargos e Vínculos (US 11)** | Login com JWT + *rate limiting* (`429`), autoridades sincronizadas com o banco em tempo real, revogação imediata de sessão, gestão de cargos (`/api/cargos`) e vínculo estudante ↔ profissional (`/api/vinculos`). |
+| **Autenticação, RBAC, Usuários, Cargos e Vínculos (US 11)** | Login com JWT + *rate limiting* (`429`), autoridades sincronizadas com o banco em tempo real, revogação imediata de sessão, CRUD de usuários (`/api/usuarios`, `ADMIN`/`COORDENADOR`), gestão de cargos (`/api/cargos`) e vínculo estudante ↔ profissional (`/api/vinculos`). |
 
 ### Stack tecnológica
 
@@ -88,7 +88,8 @@ A API centraliza o acompanhamento pedagógico, clínico e administrativo de estu
    - **Proteção contra força bruta (`LoginRateLimiter`):** após **5 falhas consecutivas** na janela de **60 segundos** para o mesmo par IP + e-mail, retorna **`429 Too Many Requests`** com header `Retry-After`.
 2. Todas as demais rotas de negócio exigem `Authorization: Bearer <token>`.
 3. O `JwtDecoder` valida assinatura HS256, expiração e consulta o usuário no banco (`sessionValidator`) verificando `acessoAtivo = true` e `tokenVersion`. As *authorities* são hidratadas diretamente do banco de dados a cada requisição (mudanças de cargo/revogação têm efeito imediato).
-4. **Revogação imediata (TA11.4):** `PATCH /api/admin/usuarios/{id}/revogar-acesso` define `acessoAtivo = false` e incrementa `tokenVersion`. O administrador não pode revogar o próprio acesso.
+4. **Revogação imediata (TA11.4):** `PATCH /api/admin/usuarios/{id}/revogar-acesso` define `acessoAtivo = false` e incrementa `tokenVersion`. O administrador não pode revogar o próprio acesso. O CRUD em `/api/usuarios` aplica a mesma invalidação em `PATCH /{id}/status`, troca de senha e alteração de perfil/nível/autorização de saúde.
+   - **Cadastro de usuários:** `ADMIN` e `COORDENADOR` criam/editam/ativam/excluem; o coordenador não pode criar `ADMIN`, conceder `SUPER_RESTRICAO` ou autorização de saúde, nem gerenciar administradores ou a si mesmo. Usuários com `sistema = true` não podem ser desativados, excluídos ou ter o e-mail alterado.
 5. **Isolamento por Vínculo (`AcessoEstudanteService`):**
    - `ADMIN` e `COORDENADOR`: acesso amplo a todos os estudantes.
    - `PROFESSOR` e `ALUNO_APOIADOR`: acesso estrito apenas aos estudantes explicitamente vinculados pelo Coordenador em `/api/vinculos`.
@@ -113,8 +114,8 @@ A API centraliza o acompanhamento pedagógico, clínico e administrativo de estu
 | **Aprovar / Rejeitar Indicações e Dashboard Alertas** | `403` | `403` | ✅ | ✅ | ✅ |
 | **Exportar Dossiê Jurídico** | `403` | `403` | ✅ | ✅ | ✅ |
 | **Vínculos (`/api/vinculos`) e Permissões de Laudos** | `403` | `403` | `403` | ✅ | `403` |
-| **Cargos (`/api/cargos` escrita)** | `403` | `403` | `403` | ✅ | ✅ |
-| **Auditoria (`/api/admin/auditoria`) e Usuários (`/api/admin/usuarios`)** | `403` | `403` | `403` | `403` | ✅ |
+| **Cargos (`/api/cargos` escrita) e Usuários (`/api/usuarios`)** | `403` | `403` | `403` | ✅ | ✅ |
+| **Auditoria (`/api/admin/auditoria`) e Revogação legada (`/api/admin/usuarios`)** | `403` | `403` | `403` | `403` | ✅ |
 
 ¹ Em `GET /api/peis/{id}/anexos-sensiveis`, o endpoint exige `COORDENADOR` por padrão ou perfil explicitamente liberado naquele PEI via `PUT /api/peis/{id}/permissoes-anexos`.
 
@@ -160,6 +161,8 @@ A API centraliza o acompanhamento pedagógico, clínico e administrativo de estu
 - **Estruturais (`db/migration/`, perfis `dev` e `prd`):** `V1` a `V17`:
   - `V1`–`V2`: schema `sigi`, tabelas base, índices e comentários LGPD.
   - `V3`–`V16`: alinhamento Anexo III (PEI/PEA), versionamento de Estudo de Caso, Plano de Ação (Anexo II), RAI/Notificações, Atendimentos, `foto_url`, permissões de laudos (`anexo_role_permitida`), Indicações, Atas de Reunião, `audit_log`, Alertas Pedagógicos, Anexos oficiais, Cargos e Vínculos Estudante ↔ Profissional.
+  - `V17`: *hardening* de constraints/índices, imutabilidade do `audit_log` e permissões de anexos do PEI.
+  - `V18`: coluna `sigi.usuario.sistema` para proteger os usuários estruturais do sistema no CRUD de usuários.
   - `V17__hardening_constraints_indexes_audit_and_pei_permissoes.sql`: extensão `pg_trgm` + índices GIN, substituição de `UNIQUE` globais por índices parciais `WHERE deleted = FALSE`, `sigi.pei_anexo_role_permitida`, coluna `aluno_id` em `notificacao`/`audit_log` e trigger de imutabilidade em `sigi.audit_log`.
 - **Seeds (`db/seed/dev/`, apenas `dev`):** `R__01` a `R__04`.
 
@@ -185,7 +188,8 @@ cd app/backend
 | Módulo | Base Route | Principais Rotas |
 | :--- | :--- | :--- |
 | **Auth** | `/api/auth` | `POST /login` (pública, rate-limit `429`), `GET /me` |
-| **Admin Usuários** | `/api/admin/usuarios` | `GET /`, `PATCH /{id}/revogar-acesso` (`ADMIN`) |
+| **Usuários** | `/api/usuarios` | `GET /`, `GET /{id}`, `POST /`, `PUT /{id}`, `PATCH /{id}/status`, `DELETE /{id}` (leitura e escrita: `ADMIN` e `COORDENADOR`; coordenador não cria `ADMIN` nem concede `SUPER_RESTRICAO`/autorização de saúde) |
+| **Admin Usuários (legado)** | `/api/admin/usuarios` | `GET /`, `PATCH /{id}/revogar-acesso` (`ADMIN`) |
 | **Admin Auditoria** | `/api/admin/auditoria` | `GET /` (paginado/filtrado no banco, `ADMIN`) |
 | **Alunos** | `/api/alunos` | `GET /`, `GET /{id}`, `GET /{id}/acompanhamento`, `POST /`, `PUT /{id}`, `DELETE /{id}` |
 | **Prontuário & Timeline** | `/api/alunos` | `GET /{estudanteId}/prontuario`, `GET /{estudanteId}/historico-socioemocional`, `GET /{alunoId}/timeline` |
