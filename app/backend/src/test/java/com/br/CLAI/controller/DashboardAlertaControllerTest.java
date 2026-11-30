@@ -101,14 +101,14 @@ class DashboardAlertaControllerTest {
         staticRbacGuard = new RbacGuard();
         staticAlertaService = alertaService;
 
-        professor = registrarUsuario("Prof. Regente", "prof.us05@sigi.ifpb.edu.br",
+        professor = registrarUsuario("Prof. Regente", "prof.us05",
                 Role.PROFESSOR, NivelRestricao.ACESSO_FUNCIONAL);
-        coordenador = registrarUsuario("Coord. Curso", "coord.us05@sigi.ifpb.edu.br",
+        coordenador = registrarUsuario("Coord. Curso", "coord.us05",
                 Role.COORDENADOR, NivelRestricao.SUPER_RESTRICAO);
-        psicopedagogo = registrarUsuario("Gestor CLAI", "clai.us05@sigi.ifpb.edu.br",
+        psicopedagogo = registrarUsuario("Gestor CLAI", "clai.us05",
                 Role.CLAI_PSICOPEDAGOGO, NivelRestricao.RESTRICAO_MODERADA);
 
-        lenient().when(usuarioRepository.findByEmail(any(String.class)))
+        lenient().when(usuarioRepository.findByUsername(any(String.class)))
                 .thenAnswer(inv -> Optional.ofNullable(bancoUsuarios.get(inv.getArgument(0))));
 
         alertaId = UUID.randomUUID();
@@ -139,12 +139,12 @@ class DashboardAlertaControllerTest {
         }
     }
 
-    private Usuario registrarUsuario(String nome, String email, Role role, NivelRestricao nivel) {
-        Usuario u = new Usuario(nome, email, "hash", role, nivel, false);
+    private Usuario registrarUsuario(String nome, String username, Role role, NivelRestricao nivel) {
+        Usuario u = new Usuario(nome, username, "hash", role, nivel, false);
         u.setId(UUID.randomUUID());
         u.setAcessoAtivo(true);
         u.setTokenVersion(1);
-        bancoUsuarios.put(email, u);
+        bancoUsuarios.put(username, u);
         return u;
     }
 

@@ -94,11 +94,11 @@ class LaudoMedicoRbacEstudoCasoIntegrationTest {
                 .apply(springSecurity())
                 .build();
 
-        coordenador = criarUsuario("Coordenadora CLAI", "coord.laudo@sigi.ifpb.edu.br", Role.COORDENADOR, NivelRestricao.SUPER_RESTRICAO, false);
-        admin = criarUsuario("Admin Sistema", "admin.laudo@sigi.ifpb.edu.br", Role.ADMIN, NivelRestricao.SUPER_RESTRICAO, true);
-        psicopedagogo = criarUsuario("Psicopedagogo CLAI", "psico.laudo@sigi.ifpb.edu.br", Role.CLAI_PSICOPEDAGOGO, NivelRestricao.RESTRICAO_MODERADA, true);
-        professor = criarUsuario("Professor Titular", "prof.laudo@sigi.ifpb.edu.br", Role.PROFESSOR, NivelRestricao.ACESSO_FUNCIONAL, false);
-        alunoApoiador = criarUsuario("Aluno Apoiador", "apoiador.laudo@sigi.ifpb.edu.br", Role.ALUNO_APOIADOR, NivelRestricao.ACESSO_FUNCIONAL, false);
+        coordenador = criarUsuario("Coordenadora CLAI", "coord.laudo", Role.COORDENADOR, NivelRestricao.SUPER_RESTRICAO, false);
+        admin = criarUsuario("Admin Sistema", "admin.laudo", Role.ADMIN, NivelRestricao.SUPER_RESTRICAO, true);
+        psicopedagogo = criarUsuario("Psicopedagogo CLAI", "psico.laudo", Role.CLAI_PSICOPEDAGOGO, NivelRestricao.RESTRICAO_MODERADA, true);
+        professor = criarUsuario("Professor Titular", "prof.laudo", Role.PROFESSOR, NivelRestricao.ACESSO_FUNCIONAL, false);
+        alunoApoiador = criarUsuario("Aluno Apoiador", "apoiador.laudo", Role.ALUNO_APOIADOR, NivelRestricao.ACESSO_FUNCIONAL, false);
 
         aluno = new Aluno("Estudante Laudo Teste", "2026-LAUDO-" + UUID.randomUUID().toString().substring(0, 6));
         aluno.setCurso("Informática");
@@ -124,8 +124,8 @@ class LaudoMedicoRbacEstudoCasoIntegrationTest {
         );
     }
 
-    private Usuario criarUsuario(String nome, String email, Role role, NivelRestricao nivel, boolean authSaude) {
-        Usuario u = new Usuario(nome, email, "$2a$10$hash", role, nivel, authSaude);
+    private Usuario criarUsuario(String nome, String username, Role role, NivelRestricao nivel, boolean authSaude) {
+        Usuario u = new Usuario(nome, username, "$2a$10$hash", role, nivel, authSaude);
         u.setAcessoAtivo(true);
         u.setTokenVersion(1);
         return usuarioRepository.saveAndFlush(u);

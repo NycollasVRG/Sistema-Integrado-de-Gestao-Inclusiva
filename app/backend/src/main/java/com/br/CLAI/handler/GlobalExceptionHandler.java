@@ -108,7 +108,7 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleAuthenticationException(AuthenticationException ex) {
         ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
                 HttpStatus.UNAUTHORIZED,
-                "Credenciais inválidas: e-mail ou senha incorretos."
+                "Credenciais inválidas: username ou senha incorretos."
         );
         problemDetail.setTitle("Falha na Autenticação");
         problemDetail.setType(URI.create("https://api.sigi.com/errors/falha-autenticacao"));

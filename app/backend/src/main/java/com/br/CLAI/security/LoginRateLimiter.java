@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Limitador de tentativas falhas de autenticação por chave (IP + e-mail) em janela deslizante,
+ * Limitador de tentativas falhas de autenticação por chave (IP + username) em janela deslizante,
  * prevenindo ataques de força bruta e credential stuffing em {@code POST /api/auth/login}.
  */
 @Component
@@ -43,8 +43,8 @@ public class LoginRateLimiter {
         this.clock = clock != null ? clock : Clock.systemUTC();
     }
 
-    public void verificarPermissaoTentativa(String email, String ipOrigem) {
-        String chave = construirChave(email, ipOrigem);
+    public void verificarPermissaoTentativa(String username, String ipOrigem) {
+        String chave = construirChave(username, ipOrigem);
         Instant agora = Instant.now(clock);
         Instant corte = agora.minus(janela);
 
@@ -68,11 +68,11 @@ public class LoginRateLimiter {
         }
     }
 
-    public void registrarFalha(String email, String ipOrigem) {
+    public void registrarFalha(String username, String ipOrigem) {
         if (falhasPorChave.size() >= MAX_CHAVES_MONITORADAS) {
             limparChavesExpiradas();
         }
-        String chave = construirChave(email, ipOrigem);
+        String chave = construirChave(username, ipOrigem);
         Instant agora = Instant.now(clock);
         Instant corte = agora.minus(janela);
 
@@ -83,8 +83,8 @@ public class LoginRateLimiter {
         }
     }
 
-    public void limparFalhas(String email, String ipOrigem) {
-        falhasPorChave.remove(construirChave(email, ipOrigem));
+    public void limparFalhas(String username, String ipOrigem) {
+        falhasPorChave.remove(construirChave(username, ipOrigem));
     }
 
     private void limparChavesExpiradas() {
@@ -104,9 +104,9 @@ public class LoginRateLimiter {
         }
     }
 
-    private String construirChave(String email, String ipOrigem) {
-        String emailNorm = email != null ? email.trim().toLowerCase(Locale.ROOT) : "anon";
+    private String construirChave(String username, String ipOrigem) {
+        String usernameNorm = username != null ? username.trim().toLowerCase(Locale.ROOT) : "anon";
         String ipNorm = (ipOrigem != null && !ipOrigem.isBlank()) ? ipOrigem.trim() : "unknown";
-        return ipNorm + "|" + emailNorm;
+        return ipNorm + "|" + usernameNorm;
     }
 }

@@ -24,8 +24,8 @@ public class Usuario extends BaseEntity implements UserDetails {
     @Column(name = "nome", nullable = false)
     private String nome;
 
-    @Column(name = "email", nullable = false, unique = true)
-    private String email;
+    @Column(name = "username", nullable = false, unique = true)
+    private String username;
 
     @Column(name = "senha", nullable = false)
     private String senha;
@@ -53,9 +53,9 @@ public class Usuario extends BaseEntity implements UserDetails {
     public Usuario() {
     }
 
-    public Usuario(String nome, String email, String senha, Role role, NivelRestricao nivelRestricao, Boolean autorizacaoSaude) {
+    public Usuario(String nome, String username, String senha, Role role, NivelRestricao nivelRestricao, Boolean autorizacaoSaude) {
         this.nome = nome;
-        this.email = email;
+        this.username = username;
         this.senha = senha;
         this.role = role;
         this.nivelRestricao = nivelRestricao;
@@ -87,7 +87,7 @@ public class Usuario extends BaseEntity implements UserDetails {
 
     @Override
     public String getUsername() {
-        return this.email;
+        return this.username;
     }
 
     @Override
@@ -118,12 +118,8 @@ public class Usuario extends BaseEntity implements UserDetails {
         this.nome = nome;
     }
 
-    public String getEmail() {
-        return email;
-    }
-
-    public void setEmail(String email) {
-        this.email = email;
+    public void setUsername(String username) {
+        this.username = username;
     }
 
     public String getSenha() {

@@ -53,6 +53,18 @@ const PERFIS_COORDENADOR: Role[] = [
   'ALUNO_APOIADOR',
 ];
 
+function gerarPreviewUsername(nome: string, role: Role): string {
+  const nomeNormalizado = nome
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '.')
+    .replace(/\.+/g, '.')
+    .replace(/^\.|\.$/g, '');
+  const roleNormalizado = role.toLowerCase();
+  return nomeNormalizado ? `${nomeNormalizado}.${roleNormalizado}` : roleNormalizado;
+}
+
 interface ModalFormularioUsuarioProps {
   usuarioEmEdicao: UsuarioDTO | null;
   isAdmin: boolean;
@@ -76,9 +88,11 @@ const ModalFormularioUsuario: React.FC<ModalFormularioUsuarioProps> = ({
   const ehSistema = Boolean(usuarioEmEdicao?.sistema);
 
   const [nome, setNome] = useState(usuarioEmEdicao?.nome ?? '');
-  const [email, setEmail] = useState(usuarioEmEdicao?.email ?? '');
   const [senha, setSenha] = useState('');
   const [role, setRole] = useState<Role>(usuarioEmEdicao?.role ?? 'PROFESSOR');
+  const usernameExibido = editando
+    ? (usuarioEmEdicao?.username ?? '')
+    : gerarPreviewUsername(nome, role);
   const [nivelRestricao, setNivelRestricao] = useState<NivelRestricao>(
     usuarioEmEdicao?.nivelRestricao ?? 'ACESSO_FUNCIONAL',
   );
@@ -113,15 +127,10 @@ const ModalFormularioUsuario: React.FC<ModalFormularioUsuarioProps> = ({
     setErroLocal(null);
 
     const nomeLimpo = nome.trim();
-    const emailLimpo = email.trim().toLowerCase();
     const senhaLimpa = senha.trim();
 
     if (nomeLimpo.length < 2) {
       setErroLocal('Informe um nome com pelo menos 2 caracteres.');
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailLimpo)) {
-      setErroLocal('Informe um e-mail válido.');
       return;
     }
     if (!editando && senhaLimpa.length < 8) {
@@ -147,7 +156,6 @@ const ModalFormularioUsuario: React.FC<ModalFormularioUsuarioProps> = ({
 
     const dadosBase = {
       nome: nomeLimpo,
-      email: emailLimpo,
       role,
       nivelRestricao,
       autorizacaoSaude: podeManterAutorizacaoSaude ? autorizacaoSaude : false,
@@ -194,7 +202,7 @@ const ModalFormularioUsuario: React.FC<ModalFormularioUsuarioProps> = ({
               </h2>
               <p className="text-xs text-gray-500">
                 {ehSistema
-                  ? 'Usuário estrutural do sistema: e-mail protegido e acesso sempre ativo.'
+                  ? 'Usuário estrutural do sistema: username protegido e acesso sempre ativo.'
                   : isAdmin
                   ? 'Defina identificação, perfil de acesso e permissões LGPD.'
                   : 'Coordenadores não criam administradores nem concedem Super Restrição ou acesso à saúde.'}
@@ -240,27 +248,22 @@ const ModalFormularioUsuario: React.FC<ModalFormularioUsuarioProps> = ({
           </div>
 
           <div>
-            <label htmlFor="usuario-email" className="block text-xs font-semibold text-gray-700 mb-1">
-              E-mail Institucional <span className="text-red-500">*</span>
+            <label htmlFor="usuario-username" className="block text-xs font-semibold text-gray-700 mb-1">
+              Username
             </label>
             <input
-              id="usuario-email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              maxLength={255}
-              required
-              disabled={ehSistema}
-              placeholder="nome.sobrenome@ifpb.edu.br"
-              className={`w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-ifpb-teal focus:border-ifpb-teal ${
-                ehSistema ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : ''
-              }`}
+              id="usuario-username"
+              type="text"
+              value={usernameExibido}
+              readOnly
+              disabled
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-gray-100 text-gray-500 cursor-not-allowed"
             />
-            {ehSistema && (
-              <p className="text-[11px] text-gray-500 mt-1">
-                O e-mail identificador de usuários estruturais não pode ser alterado.
-              </p>
-            )}
+            <p className="text-[11px] text-gray-500 mt-1">
+              {editando
+                ? 'O username é definido na criação e permanece fixo após o cadastro.'
+                : 'Gerado automaticamente no formato nome.cargo a partir do nome e do perfil de acesso.'}
+            </p>
           </div>
 
           <div>
@@ -479,7 +482,7 @@ export const PainelUsuarios: React.FC<PainelUsuariosProps> = ({ onNotificar }) =
       const atendeBusca =
         !termo ||
         u.nome.toLowerCase().includes(termo) ||
-        u.email.toLowerCase().includes(termo);
+        u.username.toLowerCase().includes(termo);
 
       const atendePerfil = filtroPerfil === 'TODOS' || u.role === filtroPerfil;
 
@@ -521,13 +524,13 @@ export const PainelUsuarios: React.FC<PainelUsuariosProps> = ({ onNotificar }) =
       if (usuarioEmEdicao) {
         const atualizado = await UsuarioService.atualizar(usuarioEmEdicao.id, payload as UsuarioUpdateDTO);
         setUsuarios((prev) => prev.map((u) => (u.id === atualizado.id ? atualizado : u)));
-        const msg = `Usuário "${atualizado.nome}" (${atualizado.email}) atualizado com sucesso.`;
+        const msg = `Usuário "${atualizado.nome}" (${atualizado.username}) atualizado com sucesso.`;
         setFeedback({ tipo: 'sucesso', texto: msg });
         onNotificar?.('sucesso', 'Usuário Atualizado', msg);
       } else {
         const criado = await UsuarioService.criar(payload as UsuarioRequestDTO);
         setUsuarios((prev) => [...prev, criado]);
-        const msg = `Usuário "${criado.nome}" (${criado.email}) criado com sucesso.`;
+        const msg = `Usuário "${criado.nome}" (${criado.username}) criado com sucesso.`;
         setFeedback({ tipo: 'sucesso', texto: msg });
         onNotificar?.('sucesso', 'Usuário Criado', msg);
       }
@@ -569,7 +572,7 @@ export const PainelUsuarios: React.FC<PainelUsuariosProps> = ({ onNotificar }) =
     try {
       await UsuarioService.excluir(usuarioParaExcluir.id);
       setUsuarios((prev) => prev.filter((u) => u.id !== usuarioParaExcluir.id));
-      const msg = `Usuário "${usuarioParaExcluir.nome}" (${usuarioParaExcluir.email}) excluído com sucesso.`;
+      const msg = `Usuário "${usuarioParaExcluir.nome}" (${usuarioParaExcluir.username}) excluído com sucesso.`;
       setFeedback({ tipo: 'sucesso', texto: msg });
       onNotificar?.('sucesso', 'Usuário Excluído', msg);
       setUsuarioParaExcluir(null);
@@ -703,7 +706,7 @@ export const PainelUsuarios: React.FC<PainelUsuariosProps> = ({ onNotificar }) =
             type="text"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
-            placeholder="Buscar por nome ou e-mail..."
+            placeholder="Buscar por nome ou username..."
             className="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-ifpb-teal focus:border-ifpb-teal"
           />
         </div>
@@ -796,7 +799,7 @@ export const PainelUsuarios: React.FC<PainelUsuariosProps> = ({ onNotificar }) =
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-gray-500">{usuario.email}</p>
+                        <p className="text-xs text-gray-500">{usuario.username}</p>
                       </div>
                     </td>
 
@@ -931,7 +934,7 @@ export const PainelUsuarios: React.FC<PainelUsuariosProps> = ({ onNotificar }) =
       {usuarioParaExcluir && (
         <ConfirmModal
           titulo="Excluir Usuário"
-          mensagem={`Tem certeza que deseja excluir o usuário "${usuarioParaExcluir.nome}" (${usuarioParaExcluir.email})?`}
+          mensagem={`Tem certeza que deseja excluir o usuário "${usuarioParaExcluir.nome}" (${usuarioParaExcluir.username})?`}
           textoConfirmar="Sim, Excluir Usuário"
           textoCancelar="Cancelar"
           variante="perigo"

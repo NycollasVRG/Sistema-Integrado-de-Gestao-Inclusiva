@@ -14,15 +14,15 @@ import java.util.UUID;
 @Repository
 public interface UsuarioRepository extends JpaRepository<Usuario, UUID> {
 
-    Optional<Usuario> findByEmail(String email);
+    Optional<Usuario> findByUsername(String username);
 
-    Optional<Usuario> findByEmailIgnoreCase(String email);
+    Optional<Usuario> findByUsernameIgnoreCase(String username);
 
-    boolean existsByEmail(String email);
+    boolean existsByUsername(String username);
 
-    boolean existsByEmailIgnoreCase(String email);
+    boolean existsByUsernameIgnoreCase(String username);
 
-    boolean existsByEmailIgnoreCaseAndIdNot(String email, UUID id);
+    boolean existsByUsernameIgnoreCaseAndIdNot(String username, UUID id);
 
     List<Usuario> findAllByOrderBySistemaDescNomeAsc();
 

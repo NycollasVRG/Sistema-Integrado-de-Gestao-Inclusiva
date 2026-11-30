@@ -60,7 +60,7 @@ class AuditoriaControllerTest {
 
         Usuario admin = new Usuario(
                 "Admin Auditoria " + sufixo,
-                "admin.auditoria." + sufixo + "@sigi.ifpb.edu.br",
+                "admin.auditoria." + sufixo,
                 "hash", Role.ADMIN, NivelRestricao.SUPER_RESTRICAO, true
         );
         admin.setAcessoAtivo(true);
@@ -69,7 +69,7 @@ class AuditoriaControllerTest {
 
         Usuario professor = new Usuario(
                 "Professor Auditoria " + sufixo,
-                "prof.auditoria." + sufixo + "@sigi.ifpb.edu.br",
+                "prof.auditoria." + sufixo,
                 "hash", Role.PROFESSOR, NivelRestricao.ACESSO_FUNCIONAL, false
         );
         professor.setAcessoAtivo(true);

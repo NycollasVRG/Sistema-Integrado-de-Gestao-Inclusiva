@@ -13,10 +13,10 @@ interface BannerBoasVindasCargoProps {
   acaoExtra?: React.ReactNode;
 }
 
-function primeiroNome(nome?: string | null, email?: string | null): string {
+function primeiroNome(nome?: string | null, username?: string | null): string {
   const base = nome?.trim();
   if (base) return base.split(/\s+/)[0];
-  return email?.split('@')[0] || 'Usuário';
+  return username?.split('.')[0] || 'Usuário';
 }
 
 export const BannerBoasVindasCargo: React.FC<BannerBoasVindasCargoProps> = ({
@@ -36,7 +36,7 @@ export const BannerBoasVindasCargo: React.FC<BannerBoasVindasCargoProps> = ({
           </div>
           <div className="min-w-0">
             <h1 className="text-lg sm:text-xl font-bold text-gray-900 tracking-tight truncate">
-              Olá, {primeiroNome(sessao.nome, sessao.email)}
+              Olá, {primeiroNome(sessao.nome, sessao.username)}
             </h1>
             <p className="text-xs sm:text-sm text-gray-500 mt-0.5 truncate">
               {subtitulo || DESCRICAO_CURTA_ROLE[sessao.role]}

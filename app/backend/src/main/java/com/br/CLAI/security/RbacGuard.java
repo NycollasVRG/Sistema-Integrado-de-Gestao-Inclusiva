@@ -59,7 +59,7 @@ public class RbacGuard {
                 usuario.setId(UUID.fromString(userIdStr));
             }
 
-            usuario.setEmail(jwt.getSubject());
+            usuario.setUsername(jwt.getSubject());
             usuario.setNome(jwt.getClaimAsString("nome"));
 
             String roleStr = jwt.getClaimAsString("role");

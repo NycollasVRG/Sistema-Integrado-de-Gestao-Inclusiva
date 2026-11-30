@@ -12,12 +12,12 @@
 -- =============================================================================
 
 INSERT INTO sigi.usuario (
-    id, nome, email, senha, role, nivel_restricao, autorizacao_saude, acesso_ativo, token_version, sistema, deleted, criado_em, atualizado_em
+    id, nome, username, senha, role, nivel_restricao, autorizacao_saude, acesso_ativo, token_version, sistema, deleted, criado_em, atualizado_em
 ) VALUES
     (
         'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
         'Administrador do Sistema',
-        'admin@sigi.ifpb.edu.br',
+        'administrador.do.sistema.admin',
         '$2a$10$P.HQ81At.XE1IE7ekR9tDOqLhit.7kAiWoqOgFRI2J2t0K6QksLeC',
         'ADMIN',
         'SUPER_RESTRICAO',
@@ -32,7 +32,7 @@ INSERT INTO sigi.usuario (
     (
         'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
         'Aluno Apoiador Teste',
-        'aluno.apoiador@sigi.ifpb.edu.br',
+        'aluno.apoiador.teste.aluno_apoiador',
         '$2a$10$P.HQ81At.XE1IE7ekR9tDOqLhit.7kAiWoqOgFRI2J2t0K6QksLeC',
         'ALUNO_APOIADOR',
         'ACESSO_FUNCIONAL',
@@ -47,7 +47,7 @@ INSERT INTO sigi.usuario (
     (
         'cccccccc-cccc-cccc-cccc-cccccccccccc',
         'Coordenador Geral CLAI',
-        'coordenador@sigi.ifpb.edu.br',
+        'coordenador.geral.clai.coordenador',
         '$2a$10$P.HQ81At.XE1IE7ekR9tDOqLhit.7kAiWoqOgFRI2J2t0K6QksLeC',
         'COORDENADOR',
         'SUPER_RESTRICAO',
@@ -62,7 +62,7 @@ INSERT INTO sigi.usuario (
     (
         'dddddddd-dddd-dddd-dddd-dddddddddddd',
         'Psicopedagoga Médica Especialista',
-        'psicopedagogo@sigi.ifpb.edu.br',
+        'psicopedagoga.medica.especialista.clai_psicopedagogo',
         '$2a$10$P.HQ81At.XE1IE7ekR9tDOqLhit.7kAiWoqOgFRI2J2t0K6QksLeC',
         'CLAI_PSICOPEDAGOGO',
         'RESTRICAO_MODERADA',
@@ -77,7 +77,7 @@ INSERT INTO sigi.usuario (
     (
         'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
         'Professor Titular',
-        'professor@sigi.ifpb.edu.br',
+        'professor.titular.professor',
         '$2a$10$P.HQ81At.XE1IE7ekR9tDOqLhit.7kAiWoqOgFRI2J2t0K6QksLeC',
         'PROFESSOR',
         'ACESSO_FUNCIONAL',
@@ -91,15 +91,19 @@ INSERT INTO sigi.usuario (
     )
 ON CONFLICT DO NOTHING;
 
--- Bancos já semeados antes da V18 permanecem idempotentes: marca os usuários base
--- como estruturais mesmo quando o INSERT anterior foi ignorado pelo ON CONFLICT.
-UPDATE sigi.usuario
-SET sistema = TRUE
-WHERE deleted = FALSE
-  AND LOWER(email) IN (
-      'admin@sigi.ifpb.edu.br',
-      'aluno.apoiador@sigi.ifpb.edu.br',
-      'coordenador@sigi.ifpb.edu.br',
-      'psicopedagogo@sigi.ifpb.edu.br',
-      'professor@sigi.ifpb.edu.br'
-  );
+-- Bancos já semeados antes da V18/V19 permanecem idempotentes: sincroniza username
+-- e marca os usuários base como estruturais pelos UUIDs fixos.
+UPDATE sigi.usuario AS u
+SET username = v.username,
+    sistema = TRUE,
+    atualizado_em = CURRENT_TIMESTAMP
+FROM (VALUES
+    ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'::uuid, 'administrador.do.sistema.admin'),
+    ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid, 'aluno.apoiador.teste.aluno_apoiador'),
+    ('cccccccc-cccc-cccc-cccc-cccccccccccc'::uuid, 'coordenador.geral.clai.coordenador'),
+    ('dddddddd-dddd-dddd-dddd-dddddddddddd'::uuid, 'psicopedagoga.medica.especialista.clai_psicopedagogo'),
+    ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee'::uuid, 'professor.titular.professor')
+) AS v(id, username)
+WHERE u.id = v.id
+  AND u.deleted = FALSE
+  AND (u.username IS DISTINCT FROM v.username OR u.sistema IS DISTINCT FROM TRUE);

@@ -98,7 +98,7 @@ class AuditoriaDossieIntegrationTest {
 
         adminUser = new Usuario(
                 "Admin Auditoria " + sufixo,
-                "admin.us06." + sufixo + "@sigi.ifpb.edu.br",
+                "admin.us06." + sufixo,
                 "hash",
                 Role.ADMIN,
                 NivelRestricao.SUPER_RESTRICAO,
@@ -110,7 +110,7 @@ class AuditoriaDossieIntegrationTest {
 
         professorUser = new Usuario(
                 "Professor " + sufixo,
-                "prof.us06." + sufixo + "@sigi.ifpb.edu.br",
+                "prof.us06." + sufixo,
                 "hash",
                 Role.PROFESSOR,
                 NivelRestricao.ACESSO_FUNCIONAL,

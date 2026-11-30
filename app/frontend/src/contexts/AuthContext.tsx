@@ -14,7 +14,7 @@ interface AuthContextValue {
   /** Motivo do encerramento forçado da sessão, quando aplicável. */
   avisoSessao: string | null;
   limparAviso: () => void;
-  login: (email: string, senha: string) => Promise<SessaoUsuario>;
+  login: (username: string, senha: string) => Promise<SessaoUsuario>;
   logout: () => void;
   isAdmin: boolean;
   isCoordenador: boolean;
@@ -90,8 +90,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
-  const login = useCallback(async (email: string, senha: string) => {
-    const nova = await autenticar(email, senha);
+  const login = useCallback(async (username: string, senha: string) => {
+    const nova = await autenticar(username, senha);
     setSessao(nova);
     setVerificandoSessao(false);
     setAvisoSessao(null);

@@ -5,7 +5,7 @@ export type EscopoVinculo = 'SEMPRE' | 'QUANDO_VINCULADO' | 'ACESSO_TOTAL';
 export interface ProfissionalVinculoDTO {
   id: string;
   nome: string;
-  email: string;
+  username: string;
   role: Role;
   nivelRestricao: NivelRestricao;
   acessoAtivo: boolean;
@@ -17,7 +17,7 @@ export interface VinculoEstudanteDTO {
   id: string;
   usuarioId: string;
   usuarioNome: string;
-  usuarioEmail: string;
+  usuarioUsername: string;
   usuarioRole: Role;
   cargoId: string | null;
   cargoCodigo: string | null;

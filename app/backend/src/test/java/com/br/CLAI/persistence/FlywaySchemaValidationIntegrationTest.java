@@ -42,7 +42,7 @@ class FlywaySchemaValidationIntegrationTest {
     private UsuarioRepository usuarioRepository;
 
     @Test
-    @DisplayName("Perfil dev: Flyway aplica V1 a V16 e seeds R__01..04 e Hibernate validate passa")
+    @DisplayName("Perfil dev: Flyway aplica V1 a V19 e seeds R__01..04 e Hibernate validate passa")
     void deveExecutarMigrationsESeedsDevEValidarSchemaJpa() {
         List<String> scriptsAplicados = Arrays.stream(flyway.info().applied())
                 .map(MigrationInfo::getScript)
@@ -67,6 +67,8 @@ class FlywaySchemaValidationIntegrationTest {
                 "V15__create_cargo.sql",
                 "V16__create_vinculo_estudante_profissional.sql",
                 "V17__hardening_constraints_indexes_audit_and_pei_permissoes.sql",
+                "V18__adicionar_sistema_usuario.sql",
+                "V19__renomear_email_para_username.sql",
                 "R__01_seed_us11_rbac.sql",
                 "R__02_seed_us02_estudo_caso.sql",
                 "R__03_seed_us03_planejamento_pedagogico.sql",
@@ -87,10 +89,15 @@ class FlywaySchemaValidationIntegrationTest {
         assertEquals(1, indiceEstudoAtivo);
 
         assertEquals(5, usuarioRepository.count(), "Os 5 usuários base RBAC devem ser semeados em dev.");
+        assertTrue(usuarioRepository.findByUsername("administrador.do.sistema.admin").isPresent());
+        assertTrue(usuarioRepository.findByUsername("aluno.apoiador.teste.aluno_apoiador").isPresent());
+        assertTrue(usuarioRepository.findByUsername("coordenador.geral.clai.coordenador").isPresent());
+        assertTrue(usuarioRepository.findByUsername("psicopedagoga.medica.especialista.clai_psicopedagogo").isPresent());
+        assertTrue(usuarioRepository.findByUsername("professor.titular.professor").isPresent());
     }
 
     @Test
-    @DisplayName("Perfil prd: Flyway aplica apenas db/migration (V1 a V13) sem inserir dados fictícios")
+    @DisplayName("Perfil prd: Flyway aplica apenas db/migration (V1 a V19) sem inserir dados fictícios")
     void deveExecutarApenasMigrationsEstruturaisSemSeedsParaPrd() throws Exception {
         String baseUrl = postgres.getJdbcUrl();
         try (Connection conn = DriverManager.getConnection(baseUrl, postgres.getUsername(), postgres.getPassword());
@@ -130,7 +137,9 @@ class FlywaySchemaValidationIntegrationTest {
                 "V14__alinhamento_anexos_oficiais_clai.sql",
                 "V15__create_cargo.sql",
                 "V16__create_vinculo_estudante_profissional.sql",
-                "V17__hardening_constraints_indexes_audit_and_pei_permissoes.sql"
+                "V17__hardening_constraints_indexes_audit_and_pei_permissoes.sql",
+                "V18__adicionar_sistema_usuario.sql",
+                "V19__renomear_email_para_username.sql"
         ), scriptsPrd);
 
         try (Connection prdConn = DriverManager.getConnection(prdUrl, postgres.getUsername(), postgres.getPassword());

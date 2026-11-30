@@ -1,4 +1,4 @@
-# ====================================================================
+﻿# ====================================================================
 # TESTE DOS CRITÉRIOS DE ACEITE DA TASK #51 / US 11 (TA11.1, TA11.2, TA3.2)
 # Motor de Criptografia em Repouso (AES-256-GCM) para Anexos Médicos
 # ====================================================================
@@ -6,9 +6,9 @@
 $baseUrl = "http://localhost:8080"
 $estudanteId = "11111111-1111-1111-1111-111111111111"
 
-function Obter-TokenJwt($email, $senha) {
+function Obter-TokenJwt($username, $senha) {
     $payload = @{
-        email = $email
+        username = $username
         senha = $senha
     } | ConvertTo-Json
     $resp = Invoke-RestMethod -Uri "$baseUrl/api/auth/login" -Method POST -ContentType "application/json" -Body $payload
@@ -19,7 +19,7 @@ Write-Host "===========================================================" -Foregr
 Write-Host " [PASSO 1] Autenticar com perfil Autorizado Saúde (SUPER_RESTRICAO + autorizacaoSaude=true)" -ForegroundColor Cyan
 Write-Host "===========================================================" -ForegroundColor Cyan
 
-$tokenSaude = Obter-TokenJwt "admin@sigi.ifpb.edu.br" "senha123"
+$tokenSaude = Obter-TokenJwt "administrador.do.sistema.admin" "senha123"
 Write-Host " Token de Saúde (SUPER_RESTRICAO + autorizacaoSaude=true) obtido com sucesso!" -ForegroundColor Green
 
 Write-Host "`n===========================================================" -ForegroundColor Cyan
@@ -60,7 +60,7 @@ Write-Host "`n===========================================================" -Fore
 Write-Host " [PASSO 4 - CA 3 / TA11.2 e TA3.2] Coordenador (SUPER_RESTRICAO, autorizacaoSaude=false) tenta baixar (Deve dar 403)" -ForegroundColor Cyan
 Write-Host "===========================================================" -ForegroundColor Cyan
 
-$tokenCoordenador = Obter-TokenJwt "coordenador@sigi.ifpb.edu.br" "senha123"
+$tokenCoordenador = Obter-TokenJwt "coordenador.geral.clai.coordenador" "senha123"
 try {
     Invoke-RestMethod -Uri "$baseUrl/api/anexos/$anexoId/download" -Method GET -Headers @{ Authorization = "Bearer $tokenCoordenador" }
     Write-Host " FALHA: Coordenador sem autorização de saúde não deveria baixar laudo médico!" -ForegroundColor Red
@@ -73,7 +73,7 @@ Write-Host "`n===========================================================" -Fore
 Write-Host " [PASSO 5 - CA 3 / TA11.2 e TA3.2] Professor (ACESSO_FUNCIONAL, autorizacaoSaude=false) tenta baixar (Deve dar 403)" -ForegroundColor Cyan
 Write-Host "===========================================================" -ForegroundColor Cyan
 
-$tokenProfessor = Obter-TokenJwt "professor@sigi.ifpb.edu.br" "senha123"
+$tokenProfessor = Obter-TokenJwt "professor.titular.professor" "senha123"
 try {
     Invoke-RestMethod -Uri "$baseUrl/api/anexos/$anexoId/download" -Method GET -Headers @{ Authorization = "Bearer $tokenProfessor" }
     Write-Host " FALHA: Professor não deveria baixar laudo médico!" -ForegroundColor Red
@@ -86,7 +86,7 @@ Write-Host "`n===========================================================" -Fore
 Write-Host " [PASSO 6 - CA 3 / TA11.2] Perfil com RESTRICAO_MODERADA (mesmo com autorizacaoSaude=true) tenta baixar (Deve dar 403)" -ForegroundColor Cyan
 Write-Host "===========================================================" -ForegroundColor Cyan
 
-$tokenPsicopedagogo = Obter-TokenJwt "psicopedagogo@sigi.ifpb.edu.br" "senha123"
+$tokenPsicopedagogo = Obter-TokenJwt "psicopedagoga.medica.especialista.clai_psicopedagogo" "senha123"
 try {
     Invoke-RestMethod -Uri "$baseUrl/api/anexos/$anexoId/download" -Method GET -Headers @{ Authorization = "Bearer $tokenPsicopedagogo" }
     Write-Host " FALHA: Perfil sem SUPER_RESTRICAO não deveria baixar laudo médico!" -ForegroundColor Red

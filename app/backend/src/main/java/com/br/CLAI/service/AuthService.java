@@ -18,6 +18,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 @Service
@@ -50,19 +51,20 @@ public class AuthService {
     }
 
     public LoginResponseDTO autenticar(LoginRequestDTO request, String ipOrigem) {
-        loginRateLimiter.verificarPermissaoTentativa(request.email(), ipOrigem);
+        String username = normalizarLogin(request.username());
+        loginRateLimiter.verificarPermissaoTentativa(username, ipOrigem);
 
         Authentication authentication;
         try {
             authentication = authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(request.email(), request.senha())
+                    new UsernamePasswordAuthenticationToken(username, request.senha())
             );
         } catch (AuthenticationException ex) {
-            loginRateLimiter.registrarFalha(request.email(), ipOrigem);
+            loginRateLimiter.registrarFalha(username, ipOrigem);
             throw ex;
         }
 
-        loginRateLimiter.limparFalhas(request.email(), ipOrigem);
+        loginRateLimiter.limparFalhas(username, ipOrigem);
 
         Usuario usuario = (Usuario) authentication.getPrincipal();
         String token = jwtService.gerarToken(usuario);
@@ -72,7 +74,7 @@ public class AuthService {
                 "Bearer",
                 usuario.getId(),
                 usuario.getNome(),
-                usuario.getEmail(),
+                usuario.getUsername(),
                 usuario.getRole(),
                 usuario.getNivelRestricao(),
                 usuario.getAutorizacaoSaude(),
@@ -98,7 +100,7 @@ public class AuthService {
         return new UsuarioSessaoDTO(
                 usuario.getId(),
                 usuario.getNome(),
-                usuario.getEmail(),
+                usuario.getUsername(),
                 usuario.getRole(),
                 usuario.getNivelRestricao(),
                 usuario.getAutorizacaoSaude(),
@@ -116,7 +118,7 @@ public class AuthService {
         return new UsuarioSessaoDTO(
                 usuario.getId(),
                 usuario.getNome(),
-                usuario.getEmail(),
+                usuario.getUsername(),
                 usuario.getRole(),
                 usuario.getNivelRestricao(),
                 usuario.getAutorizacaoSaude(),
@@ -124,5 +126,12 @@ public class AuthService {
                 usuario.getTokenVersion(),
                 authorities
         );
+    }
+
+    private String normalizarLogin(String username) {
+        if (username == null) {
+            return null;
+        }
+        return username.trim().toLowerCase(Locale.ROOT);
     }
 }

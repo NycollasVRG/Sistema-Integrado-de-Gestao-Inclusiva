@@ -143,50 +143,50 @@ class AnexoSecurityIntegrationTest {
         // Configurar Matriz de Usuários da Task #50
         profissionalSaudeSuperRestrito = registrarUsuario(
                 "Dra. Helena Saúde",
-                "saude.autorizada@sigi.ifpb.edu.br",
+                "saude.autorizada",
                 Role.ADMIN,
                 NivelRestricao.SUPER_RESTRICAO,
                 true
         );
         adminTiSemAutorizacaoSaude = registrarUsuario(
                 "Admin TI Infraestrutura",
-                "admin.ti@sigi.ifpb.edu.br",
+                "admin.ti",
                 Role.ADMIN,
                 NivelRestricao.SUPER_RESTRICAO,
                 false
         );
         coordenadorSemAutorizacaoSaude = registrarUsuario(
                 "Coordenador Geral CLAI",
-                "coordenador@sigi.ifpb.edu.br",
+                "coordenador",
                 Role.COORDENADOR,
                 NivelRestricao.SUPER_RESTRICAO,
                 false
         );
         psicopedagogoRestricaoModerada = registrarUsuario(
                 "Psicopedagogo Moderado",
-                "psicopedagogo@sigi.ifpb.edu.br",
+                "psicopedagogo",
                 Role.CLAI_PSICOPEDAGOGO,
                 NivelRestricao.RESTRICAO_MODERADA,
                 true
         );
         professorSemAutorizacaoSaude = registrarUsuario(
                 "Professor Titular",
-                "professor@sigi.ifpb.edu.br",
+                "professor",
                 Role.PROFESSOR,
                 NivelRestricao.ACESSO_FUNCIONAL,
                 false
         );
         alunoApoiador = registrarUsuario(
                 "Aluno Apoiador",
-                "aluno.apoiador@sigi.ifpb.edu.br",
+                "aluno.apoiador",
                 Role.ALUNO_APOIADOR,
                 NivelRestricao.ACESSO_FUNCIONAL,
                 false
         );
 
-        lenient().when(usuarioRepository.findByEmail(any(String.class))).thenAnswer(inv -> {
-            String email = inv.getArgument(0);
-            return Optional.ofNullable(bancoUsuariosSimulado.get(email));
+        lenient().when(usuarioRepository.findByUsername(any(String.class))).thenAnswer(inv -> {
+            String username = inv.getArgument(0);
+            return Optional.ofNullable(bancoUsuariosSimulado.get(username));
         });
     }
 
@@ -197,16 +197,16 @@ class AnexoSecurityIntegrationTest {
 
     private Usuario registrarUsuario(
             String nome,
-            String email,
+            String username,
             Role role,
             NivelRestricao nivelRestricao,
             boolean autorizacaoSaude
     ) {
-        Usuario u = new Usuario(nome, email, "hash", role, nivelRestricao, autorizacaoSaude);
+        Usuario u = new Usuario(nome, username, "hash", role, nivelRestricao, autorizacaoSaude);
         u.setId(UUID.randomUUID());
         u.setAcessoAtivo(true);
         u.setTokenVersion(1);
-        bancoUsuariosSimulado.put(email, u);
+        bancoUsuariosSimulado.put(username, u);
         return u;
     }
 

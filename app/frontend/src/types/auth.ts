@@ -16,7 +16,7 @@ export interface SessaoUsuario {
   tipoToken: string;
   userId: string;
   nome: string;
-  email: string;
+  username: string;
   role: Role;
   nivelRestricao: NivelRestricao;
   autorizacaoSaude: boolean;

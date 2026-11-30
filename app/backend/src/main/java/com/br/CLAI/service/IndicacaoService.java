@@ -267,7 +267,7 @@ public class IndicacaoService {
                                      Set<String> disciplinas) {
         String titulo = limitarTamanho("Nova indicação para triagem — " + aluno.getNomeCompleto(), 255);
         String disciplinasTexto = String.join(", ", disciplinas);
-        String nomeSolicitante = solicitante.getNome() != null ? solicitante.getNome() : solicitante.getEmail();
+        String nomeSolicitante = solicitante.getNome() != null ? solicitante.getNome() : solicitante.getUsername();
 
         String mensagem = String.format(
                 "O estudante %s (matrícula %s) foi indicado por %s para triagem pedagógica. "

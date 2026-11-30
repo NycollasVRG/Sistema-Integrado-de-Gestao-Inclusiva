@@ -17,6 +17,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -62,17 +63,13 @@ public class UsuarioService {
     @Transactional
     public UsuarioResponseDTO criar(UsuarioRequestDTO dto) {
         Usuario gestor = gestorAutenticado();
-        String emailNormalizado = normalizarEmail(dto.email());
+        String username = gerarUsernameUnico(dto.nome(), dto.role());
 
         validarPerfisPermitidos(gestor, null, dto.role(), dto.nivelRestricao(), dto.autorizacaoSaude());
 
-        if (usuarioRepository.existsByEmailIgnoreCase(emailNormalizado)) {
-            throw new ConflitoException("Já existe um usuário cadastrado com o e-mail: " + emailNormalizado);
-        }
-
         Usuario usuario = new Usuario(
                 dto.nome().trim(),
-                emailNormalizado,
+                username,
                 passwordEncoder.encode(dto.senha()),
                 dto.role(),
                 dto.nivelRestricao(),
@@ -90,17 +87,6 @@ public class UsuarioService {
         Usuario gestor = gestorAutenticado();
         validarGestorPodeGerenciar(gestor, usuario);
 
-        String emailNormalizado = normalizarEmail(dto.email());
-        if (Boolean.TRUE.equals(usuario.getSistema())
-                && !emailNormalizado.equalsIgnoreCase(usuario.getEmail())) {
-            throw new RegraDeNegocioException(
-                    "Não é permitido alterar o e-mail identificador de um usuário estrutural do sistema."
-            );
-        }
-        if (usuarioRepository.existsByEmailIgnoreCaseAndIdNot(emailNormalizado, id)) {
-            throw new ConflitoException("Já existe outro usuário cadastrado com o e-mail: " + emailNormalizado);
-        }
-
         validarPerfisPermitidos(gestor, usuario, dto.role(), dto.nivelRestricao(), dto.autorizacaoSaude());
 
         boolean permissoesAlteradas = usuario.getRole() != dto.role()
@@ -109,7 +95,6 @@ public class UsuarioService {
                         && Boolean.TRUE.equals(dto.autorizacaoSaude());
 
         usuario.setNome(dto.nome().trim());
-        usuario.setEmail(emailNormalizado);
         usuario.setRole(dto.role());
         usuario.setNivelRestricao(dto.nivelRestricao());
         usuario.setAutorizacaoSaude(Boolean.TRUE.equals(dto.autorizacaoSaude()));
@@ -224,15 +209,42 @@ public class UsuarioService {
         }
     }
 
-    private String normalizarEmail(String email) {
-        if (email == null || email.isBlank()) {
-            throw new RegraDeNegocioException("O e-mail do usuário é obrigatório.");
+    private String gerarUsernameUnico(String nome, Role role) {
+        String base = gerarUsername(nome, role);
+        if (!usuarioRepository.existsByUsernameIgnoreCase(base)) {
+            return base;
         }
-        return email.trim().toLowerCase(Locale.ROOT);
+        for (int sequencia = 2; sequencia <= 999; sequencia++) {
+            String candidato = base + "." + sequencia;
+            if (!usuarioRepository.existsByUsernameIgnoreCase(candidato)) {
+                return candidato;
+            }
+        }
+        throw new ConflitoException("Não foi possível gerar um username único para o usuário.");
+    }
+
+    private String gerarUsername(String nome, Role role) {
+        if (nome == null || nome.isBlank()) {
+            throw new RegraDeNegocioException("O nome do usuário é obrigatório.");
+        }
+        if (role == null) {
+            throw new RegraDeNegocioException("O perfil de acesso é obrigatório.");
+        }
+        String nomeNormalizado = Normalizer.normalize(nome, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "")
+                .toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", ".")
+                .replaceAll("\\.+", ".")
+                .replaceAll("^\\.|\\.$", "");
+        if (nomeNormalizado.isBlank()) {
+            nomeNormalizado = "usuario";
+        }
+        String roleNormalizado = role.name().toLowerCase(Locale.ROOT);
+        return nomeNormalizado + "." + roleNormalizado;
     }
 
     private boolean correspondeBusca(Usuario usuario, String termo) {
         return (usuario.getNome() != null && usuario.getNome().toLowerCase(Locale.ROOT).contains(termo))
-                || (usuario.getEmail() != null && usuario.getEmail().toLowerCase(Locale.ROOT).contains(termo));
+                || (usuario.getUsername() != null && usuario.getUsername().toLowerCase(Locale.ROOT).contains(termo));
     }
 }

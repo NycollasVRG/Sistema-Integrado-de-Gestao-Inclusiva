@@ -277,7 +277,7 @@ public class VinculoEstudanteService {
 
     private boolean correspondeBuscaUsuario(Usuario usuario, String termo) {
         return (usuario.getNome() != null && usuario.getNome().toLowerCase(Locale.ROOT).contains(termo))
-                || (usuario.getEmail() != null && usuario.getEmail().toLowerCase(Locale.ROOT).contains(termo))
+                || (usuario.getUsername() != null && usuario.getUsername().toLowerCase(Locale.ROOT).contains(termo))
                 || (usuario.getRole() != null && usuario.getRole().name().toLowerCase(Locale.ROOT).contains(termo));
     }
 }

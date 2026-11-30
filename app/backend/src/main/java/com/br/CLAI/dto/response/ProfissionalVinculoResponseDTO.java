@@ -9,7 +9,7 @@ import java.util.UUID;
 public record ProfissionalVinculoResponseDTO(
         UUID id,
         String nome,
-        String email,
+        String username,
         Role role,
         NivelRestricao nivelRestricao,
         Boolean acessoAtivo,
@@ -20,7 +20,7 @@ public record ProfissionalVinculoResponseDTO(
         return new ProfissionalVinculoResponseDTO(
                 usuario.getId(),
                 usuario.getNome(),
-                usuario.getEmail(),
+                usuario.getUsername(),
                 usuario.getRole(),
                 usuario.getNivelRestricao(),
                 usuario.getAcessoAtivo(),

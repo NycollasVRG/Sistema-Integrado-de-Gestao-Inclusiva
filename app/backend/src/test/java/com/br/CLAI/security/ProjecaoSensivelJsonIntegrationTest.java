@@ -153,7 +153,7 @@ class ProjecaoSensivelJsonIntegrationTest {
 
         professorUser = registrarUsuario(
                 "Professor Titular",
-                "professor@sigi.ifpb.edu.br",
+                "professor",
                 Role.PROFESSOR,
                 NivelRestricao.ACESSO_FUNCIONAL,
                 false
@@ -161,7 +161,7 @@ class ProjecaoSensivelJsonIntegrationTest {
 
         psicopedagogoUser = registrarUsuario(
                 "Psicopedagoga CLAI",
-                "psicopedagoga@sigi.ifpb.edu.br",
+                "psicopedagoga",
                 Role.CLAI_PSICOPEDAGOGO,
                 NivelRestricao.RESTRICAO_MODERADA,
                 true
@@ -169,7 +169,7 @@ class ProjecaoSensivelJsonIntegrationTest {
 
         coordenadorUser = registrarUsuario(
                 "Coordenador Geral",
-                "coordenador@sigi.ifpb.edu.br",
+                "coordenador",
                 Role.COORDENADOR,
                 NivelRestricao.SUPER_RESTRICAO,
                 false
@@ -177,15 +177,15 @@ class ProjecaoSensivelJsonIntegrationTest {
 
         adminUser = registrarUsuario(
                 "Admin Institucional",
-                "admin@sigi.ifpb.edu.br",
+                "admin",
                 Role.ADMIN,
                 NivelRestricao.SUPER_RESTRICAO,
                 true
         );
 
-        lenient().when(usuarioRepository.findByEmail(any(String.class))).thenAnswer(inv -> {
-            String email = inv.getArgument(0);
-            return Optional.ofNullable(bancoUsuariosSimulado.get(email));
+        lenient().when(usuarioRepository.findByUsername(any(String.class))).thenAnswer(inv -> {
+            String username = inv.getArgument(0);
+            return Optional.ofNullable(bancoUsuariosSimulado.get(username));
         });
     }
 
@@ -196,16 +196,16 @@ class ProjecaoSensivelJsonIntegrationTest {
 
     private Usuario registrarUsuario(
             String nome,
-            String email,
+            String username,
             Role role,
             NivelRestricao nivelRestricao,
             boolean autorizacaoSaude
     ) {
-        Usuario u = new Usuario(nome, email, "hash", role, nivelRestricao, autorizacaoSaude);
+        Usuario u = new Usuario(nome, username, "hash", role, nivelRestricao, autorizacaoSaude);
         u.setId(UUID.randomUUID());
         u.setAcessoAtivo(true);
         u.setTokenVersion(1);
-        bancoUsuariosSimulado.put(email, u);
+        bancoUsuariosSimulado.put(username, u);
         return u;
     }
 
