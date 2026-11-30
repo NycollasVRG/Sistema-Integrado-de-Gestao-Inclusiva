@@ -7,7 +7,6 @@ import {
   History,
   Home,
   LayoutDashboard,
-  Shield,
   UserCheck,
   Users,
 } from 'lucide-react';
@@ -37,6 +36,7 @@ export interface PermissoesMenu {
   podeVerDashboard: boolean;
   podeAdaptarDua: boolean;
   podeGerirCargos: boolean;
+  podeGerirUsuarios: boolean;
   podeGerirVinculos: boolean;
 }
 
@@ -50,6 +50,7 @@ export function obterSecoesMenuLateral(permissoes: PermissoesMenu): SecaoMenuLat
     podeVerDashboard,
     podeAdaptarDua,
     podeGerirCargos,
+    podeGerirUsuarios,
     podeGerirVinculos,
   } = permissoes;
 
@@ -117,15 +118,15 @@ export function obterSecoesMenuLateral(permissoes: PermissoesMenu): SecaoMenuLat
     },
   ];
 
-  if (isAdmin || podeGerirCargos || podeGerirVinculos) {
+  if (podeGerirUsuarios || podeGerirCargos || podeGerirVinculos) {
     const itensGestao: ItemMenuLateral[] = [];
 
-    if (isAdmin) {
+    if (podeGerirUsuarios) {
       itensGestao.push({
-        id: 'admin-usuarios',
+        id: 'gestao-usuarios',
         rotulo: 'Gestão de Usuários',
-        to: '/admin/usuarios',
-        icone: Shield,
+        to: '/usuarios',
+        icone: Users,
       });
     }
 

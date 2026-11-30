@@ -35,6 +35,7 @@ interface AuthContextValue {
   podeAdaptarDua: boolean;
   /** Gestão do catálogo de cargos: ADMIN e COORDENADOR podem criar/editar/excluir. */
   podeGerirCargos: boolean;
+  podeGerirUsuarios: boolean;
   /** Vínculo de estudantes a professores e outros cargos: exclusivo do Coordenador da CLAI. */
   podeGerirVinculos: boolean;
 }
@@ -136,6 +137,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         sessao?.role === 'ADMIN',
       podeAdaptarDua: podeAdaptarDua(sessao?.role),
       podeGerirCargos: sessao?.role === 'ADMIN' || sessao?.role === 'COORDENADOR',
+      podeGerirUsuarios: sessao?.role === 'ADMIN' || sessao?.role === 'COORDENADOR',
       podeGerirVinculos: sessao?.role === 'COORDENADOR',
     };
   }, [sessao, verificandoSessao, avisoSessao, limparAviso, login, logout]);

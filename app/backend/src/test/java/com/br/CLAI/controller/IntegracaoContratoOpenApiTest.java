@@ -70,6 +70,7 @@ class IntegracaoContratoOpenApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.openapi").exists())
                 .andExpect(jsonPath("$.paths['/api/cargos']").exists())
+                .andExpect(jsonPath("$.paths['/api/usuarios']").exists())
                 .andExpect(jsonPath("$.paths['/api/notificacoes/minhas']").exists())
                 .andExpect(jsonPath("$.paths['/api/peis/{id}/permissoes-anexos']").exists());
     }
