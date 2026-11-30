@@ -62,7 +62,7 @@ public class UsuarioAdminService {
 
         return new UsuarioRevogadoResponseDTO(
                 atualizado.getId(),
-                atualizado.getEmail(),
+                atualizado.getUsername(),
                 atualizado.getNome(),
                 atualizado.getAcessoAtivo(),
                 atualizado.getTokenVersion(),

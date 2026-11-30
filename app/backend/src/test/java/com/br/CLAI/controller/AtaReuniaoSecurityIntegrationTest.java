@@ -95,12 +95,12 @@ class AtaReuniaoSecurityIntegrationTest {
         staticRbacGuard = new RbacGuard();
         staticService = ataReuniaoService;
 
-        professor = registrar("Prof. Teste", "prof@sigi.ifpb.edu.br",
+        professor = registrar("Prof. Teste", "prof",
                 Role.PROFESSOR, NivelRestricao.ACESSO_FUNCIONAL);
-        psicopedagogo = registrar("Psico CLAI", "psico@sigi.ifpb.edu.br",
+        psicopedagogo = registrar("Psico CLAI", "psico",
                 Role.CLAI_PSICOPEDAGOGO, NivelRestricao.RESTRICAO_MODERADA);
 
-        lenient().when(usuarioRepository.findByEmail(any(String.class)))
+        lenient().when(usuarioRepository.findByUsername(any(String.class)))
                 .thenAnswer(inv -> Optional.ofNullable(bancoUsuarios.get(inv.getArgument(0))));
 
         JwtAuthenticationProvider jwtAuthProvider = new JwtAuthenticationProvider(
@@ -192,10 +192,10 @@ class AtaReuniaoSecurityIntegrationTest {
                 .andExpect(status().isCreated());
     }
 
-    private Usuario registrar(String nome, String email, Role role, NivelRestricao nivel) {
-        Usuario u = new Usuario(nome, email, "hash", role, nivel, false);
+    private Usuario registrar(String nome, String username, Role role, NivelRestricao nivel) {
+        Usuario u = new Usuario(nome, username, "hash", role, nivel, false);
         u.setId(UUID.randomUUID());
-        bancoUsuarios.put(email, u);
+        bancoUsuarios.put(username, u);
         return u;
     }
 

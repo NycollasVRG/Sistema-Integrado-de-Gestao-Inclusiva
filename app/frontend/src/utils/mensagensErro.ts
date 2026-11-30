@@ -25,7 +25,7 @@ export function mensagemPadraoPorStatus(
   if (status === 401 && ehLogin) {
     return {
       title: 'Não foi possível entrar',
-      detail: 'E-mail ou senha incorretos.',
+      detail: 'Username ou senha incorretos.',
     };
   }
 
@@ -123,7 +123,7 @@ export function sanitizarDetalhe(
     return fallback;
   }
   if (limpo.toLocaleLowerCase('pt-BR').startsWith('credenciais inválidas')) {
-    return 'E-mail ou senha incorretos.';
+    return 'Username ou senha incorretos.';
   }
   if (limpo.toLocaleLowerCase('pt-BR').startsWith('autenticação obrigatória')) {
     return 'Faça login novamente para continuar.';

@@ -4,7 +4,7 @@ import java.util.UUID;
 
 public record UsuarioRevogadoResponseDTO(
         UUID id,
-        String email,
+        String username,
         String nome,
         Boolean acessoAtivo,
         Integer tokenVersion,

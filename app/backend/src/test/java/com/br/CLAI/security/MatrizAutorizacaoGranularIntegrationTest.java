@@ -204,15 +204,15 @@ class MatrizAutorizacaoGranularIntegrationTest {
         lenient().when(peiService.listarAnexosSensiveis(any(UUID.class), any())).thenReturn(List.of(peaDTO));
         lenient().when(peiService.listarAnexosSensiveis(any(UUID.class))).thenReturn(List.of(peaDTO));
 
-        professorUser = registrarUsuario("Professor", "professor@sigi.ifpb.edu.br", Role.PROFESSOR, NivelRestricao.ACESSO_FUNCIONAL, false);
-        alunoApoiadorUser = registrarUsuario("Apoiador", "apoiador@sigi.ifpb.edu.br", Role.ALUNO_APOIADOR, NivelRestricao.ACESSO_FUNCIONAL, false);
-        psicopedagogoUser = registrarUsuario("Psicopedagoga", "psicopedagoga@sigi.ifpb.edu.br", Role.CLAI_PSICOPEDAGOGO, NivelRestricao.RESTRICAO_MODERADA, true);
-        coordenadorUser = registrarUsuario("Coordenador", "coordenador@sigi.ifpb.edu.br", Role.COORDENADOR, NivelRestricao.SUPER_RESTRICAO, false);
-        adminUser = registrarUsuario("Admin", "admin@sigi.ifpb.edu.br", Role.ADMIN, NivelRestricao.SUPER_RESTRICAO, true);
+        professorUser = registrarUsuario("Professor", "professor", Role.PROFESSOR, NivelRestricao.ACESSO_FUNCIONAL, false);
+        alunoApoiadorUser = registrarUsuario("Apoiador", "apoiador", Role.ALUNO_APOIADOR, NivelRestricao.ACESSO_FUNCIONAL, false);
+        psicopedagogoUser = registrarUsuario("Psicopedagoga", "psicopedagoga", Role.CLAI_PSICOPEDAGOGO, NivelRestricao.RESTRICAO_MODERADA, true);
+        coordenadorUser = registrarUsuario("Coordenador", "coordenador", Role.COORDENADOR, NivelRestricao.SUPER_RESTRICAO, false);
+        adminUser = registrarUsuario("Admin", "admin", Role.ADMIN, NivelRestricao.SUPER_RESTRICAO, true);
 
-        lenient().when(usuarioRepository.findByEmail(any(String.class))).thenAnswer(inv -> {
-            String email = inv.getArgument(0);
-            return Optional.ofNullable(bancoUsuariosSimulado.get(email));
+        lenient().when(usuarioRepository.findByUsername(any(String.class))).thenAnswer(inv -> {
+            String username = inv.getArgument(0);
+            return Optional.ofNullable(bancoUsuariosSimulado.get(username));
         });
 
         // Inicializar contexto Spring com Method Security ativo (@PreAuthorize habilitado)
@@ -247,12 +247,12 @@ class MatrizAutorizacaoGranularIntegrationTest {
         }
     }
 
-    private Usuario registrarUsuario(String nome, String email, Role role, NivelRestricao nivel, boolean saude) {
-        Usuario u = new Usuario(nome, email, "hash", role, nivel, saude);
+    private Usuario registrarUsuario(String nome, String username, Role role, NivelRestricao nivel, boolean saude) {
+        Usuario u = new Usuario(nome, username, "hash", role, nivel, saude);
         u.setId(UUID.randomUUID());
         u.setAcessoAtivo(true);
         u.setTokenVersion(1);
-        bancoUsuariosSimulado.put(email, u);
+        bancoUsuariosSimulado.put(username, u);
         return u;
     }
 

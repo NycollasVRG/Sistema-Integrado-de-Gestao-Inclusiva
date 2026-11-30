@@ -107,16 +107,16 @@ class IndicacaoControllerSecurityIntegrationTest {
         staticRbacGuard = new RbacGuard();
         staticIndicacaoService = indicacaoService;
 
-        professor = registrarUsuario("Professor João", "prof@sigi.ifpb.edu.br",
+        professor = registrarUsuario("Professor João", "prof",
                 Role.PROFESSOR, NivelRestricao.ACESSO_FUNCIONAL);
-        alunoApoiador = registrarUsuario("Apoiador Ana", "apoiador@sigi.ifpb.edu.br",
+        alunoApoiador = registrarUsuario("Apoiador Ana", "apoiador",
                 Role.ALUNO_APOIADOR, NivelRestricao.ACESSO_FUNCIONAL);
-        psicopedagogo = registrarUsuario("Psicopedagoga Maria", "psico@sigi.ifpb.edu.br",
+        psicopedagogo = registrarUsuario("Psicopedagoga Maria", "psico",
                 Role.CLAI_PSICOPEDAGOGO, NivelRestricao.RESTRICAO_MODERADA);
-        coordenador = registrarUsuario("Coordenador Pedro", "coord@sigi.ifpb.edu.br",
+        coordenador = registrarUsuario("Coordenador Pedro", "coord",
                 Role.COORDENADOR, NivelRestricao.SUPER_RESTRICAO);
 
-        lenient().when(usuarioRepository.findByEmail(any(String.class)))
+        lenient().when(usuarioRepository.findByUsername(any(String.class)))
                 .thenAnswer(inv -> Optional.ofNullable(bancoUsuarios.get(inv.getArgument(0))));
 
         alunoId = UUID.randomUUID();
@@ -148,12 +148,12 @@ class IndicacaoControllerSecurityIntegrationTest {
         }
     }
 
-    private Usuario registrarUsuario(String nome, String email, Role role, NivelRestricao nivel) {
-        Usuario u = new Usuario(nome, email, "hash", role, nivel, false);
+    private Usuario registrarUsuario(String nome, String username, Role role, NivelRestricao nivel) {
+        Usuario u = new Usuario(nome, username, "hash", role, nivel, false);
         u.setId(UUID.randomUUID());
         u.setAcessoAtivo(true);
         u.setTokenVersion(1);
-        bancoUsuarios.put(email, u);
+        bancoUsuarios.put(username, u);
         return u;
     }
 

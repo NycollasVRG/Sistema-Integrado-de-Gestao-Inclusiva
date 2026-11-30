@@ -252,7 +252,7 @@ export const PainelVinculosEstudantes: React.FC<PainelVinculosEstudantesProps> =
       const bateBusca =
         !termo ||
         p.nome.toLowerCase().includes(termo) ||
-        p.email.toLowerCase().includes(termo) ||
+        p.username.toLowerCase().includes(termo) ||
         (ROTULO_ROLE[p.role] ?? p.role).toLowerCase().includes(termo);
       return bateRole && bateBusca;
     });
@@ -602,7 +602,7 @@ export const PainelVinculosEstudantes: React.FC<PainelVinculosEstudantesProps> =
                   type="text"
                   value={buscaProfissional}
                   onChange={(e) => setBuscaProfissional(e.target.value)}
-                  placeholder="Buscar por nome ou e-mail..."
+                  placeholder="Buscar por nome ou username..."
                   className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-ifpb-teal"
                 />
               </div>
@@ -651,7 +651,7 @@ export const PainelVinculosEstudantes: React.FC<PainelVinculosEstudantesProps> =
                           <p className="text-sm font-semibold text-gray-900 truncate">
                             {prof.nome}
                           </p>
-                          <p className="text-xs text-gray-500 truncate">{prof.email}</p>
+                          <p className="text-xs text-gray-500 truncate">{prof.username}</p>
                         </div>
                         <span
                           className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
@@ -696,7 +696,7 @@ export const PainelVinculosEstudantes: React.FC<PainelVinculosEstudantesProps> =
                         2. Estudantes sob responsabilidade de {profissionalSelecionado.nome}
                       </h2>
                       <p className="text-xs text-gray-500 mt-0.5">
-                        {profissionalSelecionado.email} &bull;{' '}
+                        {profissionalSelecionado.username} &bull;{' '}
                         {ROTULO_ROLE[profissionalSelecionado.role] ?? profissionalSelecionado.role}
                       </p>
                     </div>

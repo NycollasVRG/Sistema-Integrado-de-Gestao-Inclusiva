@@ -62,15 +62,15 @@ class CargoControllerTest {
                 .build();
 
         String sufixo = UUID.randomUUID().toString().substring(0, 8);
-        tokenAdmin = criarUsuarioEToken("admin.cargo." + sufixo + "@sigi.ifpb.edu.br", Role.ADMIN, NivelRestricao.SUPER_RESTRICAO, true);
-        tokenCoordenador = criarUsuarioEToken("coord.cargo." + sufixo + "@sigi.ifpb.edu.br", Role.COORDENADOR, NivelRestricao.SUPER_RESTRICAO, false);
-        tokenPsicopedagogo = criarUsuarioEToken("psico.cargo." + sufixo + "@sigi.ifpb.edu.br", Role.CLAI_PSICOPEDAGOGO, NivelRestricao.RESTRICAO_MODERADA, true);
-        tokenProfessor = criarUsuarioEToken("prof.cargo." + sufixo + "@sigi.ifpb.edu.br", Role.PROFESSOR, NivelRestricao.ACESSO_FUNCIONAL, false);
-        tokenAlunoApoiador = criarUsuarioEToken("apoiador.cargo." + sufixo + "@sigi.ifpb.edu.br", Role.ALUNO_APOIADOR, NivelRestricao.ACESSO_FUNCIONAL, false);
+        tokenAdmin = criarUsuarioEToken("admin.cargo." + sufixo, Role.ADMIN, NivelRestricao.SUPER_RESTRICAO, true);
+        tokenCoordenador = criarUsuarioEToken("coord.cargo." + sufixo, Role.COORDENADOR, NivelRestricao.SUPER_RESTRICAO, false);
+        tokenPsicopedagogo = criarUsuarioEToken("psico.cargo." + sufixo, Role.CLAI_PSICOPEDAGOGO, NivelRestricao.RESTRICAO_MODERADA, true);
+        tokenProfessor = criarUsuarioEToken("prof.cargo." + sufixo, Role.PROFESSOR, NivelRestricao.ACESSO_FUNCIONAL, false);
+        tokenAlunoApoiador = criarUsuarioEToken("apoiador.cargo." + sufixo, Role.ALUNO_APOIADOR, NivelRestricao.ACESSO_FUNCIONAL, false);
     }
 
-    private String criarUsuarioEToken(String email, Role role, NivelRestricao nivel, boolean authSaude) {
-        Usuario usuario = new Usuario("Usuario " + role.name(), email, "hash", role, nivel, authSaude);
+    private String criarUsuarioEToken(String username, Role role, NivelRestricao nivel, boolean authSaude) {
+        Usuario usuario = new Usuario("Usuario " + role.name(), username, "hash", role, nivel, authSaude);
         usuario.setAcessoAtivo(true);
         usuario.setTokenVersion(1);
         usuario = usuarioRepository.saveAndFlush(usuario);

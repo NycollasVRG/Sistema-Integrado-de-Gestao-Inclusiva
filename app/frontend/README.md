@@ -353,7 +353,7 @@ O backend SIGI-CLAI utiliza autenticação stateless com tokens JWT (HS256) vali
      tipoToken: string;
      userId: string;
      nome: string;
-     email: string;
+      username: string;
      role: Role;
      nivelRestricao: NivelRestricao;
      autorizacaoSaude: boolean;

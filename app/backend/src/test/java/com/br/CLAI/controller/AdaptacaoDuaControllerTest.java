@@ -99,16 +99,16 @@ class AdaptacaoDuaControllerTest {
         staticRbacGuard = new RbacGuard();
         staticService = service;
 
-        professor = registrarUsuario("Prof. Regente", "prof.us07@sigi.ifpb.edu.br",
+        professor = registrarUsuario("Prof. Regente", "prof.us07",
                 Role.PROFESSOR, NivelRestricao.ACESSO_FUNCIONAL);
-        coordenador = registrarUsuario("Coord. Curso", "coord.us07@sigi.ifpb.edu.br",
+        coordenador = registrarUsuario("Coord. Curso", "coord.us07",
                 Role.COORDENADOR, NivelRestricao.SUPER_RESTRICAO);
-        psicopedagogo = registrarUsuario("Gestor CLAI", "clai.us07@sigi.ifpb.edu.br",
+        psicopedagogo = registrarUsuario("Gestor CLAI", "clai.us07",
                 Role.CLAI_PSICOPEDAGOGO, NivelRestricao.RESTRICAO_MODERADA);
-        alunoApoiador = registrarUsuario("Aluno Apoiador", "apoiador.us07@sigi.ifpb.edu.br",
+        alunoApoiador = registrarUsuario("Aluno Apoiador", "apoiador.us07",
                 Role.ALUNO_APOIADOR, NivelRestricao.ACESSO_FUNCIONAL);
 
-        lenient().when(usuarioRepository.findByEmail(any(String.class)))
+        lenient().when(usuarioRepository.findByUsername(any(String.class)))
                 .thenAnswer(inv -> Optional.ofNullable(bancoUsuarios.get(inv.getArgument(0))));
 
         testContext = new AnnotationConfigApplicationContext(SecurityTestConfig.class);
@@ -136,12 +136,12 @@ class AdaptacaoDuaControllerTest {
         }
     }
 
-    private Usuario registrarUsuario(String nome, String email, Role role, NivelRestricao nivel) {
-        Usuario u = new Usuario(nome, email, "hash", role, nivel, false);
+    private Usuario registrarUsuario(String nome, String username, Role role, NivelRestricao nivel) {
+        Usuario u = new Usuario(nome, username, "hash", role, nivel, false);
         u.setId(UUID.randomUUID());
         u.setAcessoAtivo(true);
         u.setTokenVersion(1);
-        bancoUsuarios.put(email, u);
+        bancoUsuarios.put(username, u);
         return u;
     }
 

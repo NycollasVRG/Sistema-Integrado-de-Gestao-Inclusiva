@@ -51,7 +51,7 @@ class IntegracaoContratoOpenApiTest {
         String sufixo = UUID.randomUUID().toString().substring(0, 8);
         Usuario usuario = new Usuario(
                 "Coord Contrato",
-                "coord.contrato." + sufixo + "@sigi.ifpb.edu.br",
+                "coord.contrato." + sufixo,
                 "hash",
                 Role.COORDENADOR,
                 NivelRestricao.SUPER_RESTRICAO,

@@ -84,12 +84,12 @@ A API centraliza o acompanhamento pedagógico, clínico e administrativo de estu
 
 #### 2.1 Autenticação, Rate Limiting e Autorização (RBAC)
 
-1. `POST /api/auth/login` autentica com `email` e `senha` (BCrypt) e retorna o JWT (`LoginResponseDTO`).
-   - **Proteção contra força bruta (`LoginRateLimiter`):** após **5 falhas consecutivas** na janela de **60 segundos** para o mesmo par IP + e-mail, retorna **`429 Too Many Requests`** com header `Retry-After`.
+1. `POST /api/auth/login` autentica com `username` e `senha` (BCrypt) e retorna o JWT (`LoginResponseDTO`).
+   - **Proteção contra força bruta (`LoginRateLimiter`):** após **5 falhas consecutivas** na janela de **60 segundos** para o mesmo par IP + username, retorna **`429 Too Many Requests`** com header `Retry-After`.
 2. Todas as demais rotas de negócio exigem `Authorization: Bearer <token>`.
 3. O `JwtDecoder` valida assinatura HS256, expiração e consulta o usuário no banco (`sessionValidator`) verificando `acessoAtivo = true` e `tokenVersion`. As *authorities* são hidratadas diretamente do banco de dados a cada requisição (mudanças de cargo/revogação têm efeito imediato).
 4. **Revogação imediata (TA11.4):** `PATCH /api/admin/usuarios/{id}/revogar-acesso` define `acessoAtivo = false` e incrementa `tokenVersion`. O administrador não pode revogar o próprio acesso. O CRUD em `/api/usuarios` aplica a mesma invalidação em `PATCH /{id}/status`, troca de senha e alteração de perfil/nível/autorização de saúde.
-   - **Cadastro de usuários:** `ADMIN` e `COORDENADOR` criam/editam/ativam/excluem; o coordenador não pode criar `ADMIN`, conceder `SUPER_RESTRICAO` ou autorização de saúde, nem gerenciar administradores ou a si mesmo. Usuários com `sistema = true` não podem ser desativados, excluídos ou ter o e-mail alterado.
+   - **Cadastro de usuários:** `ADMIN` e `COORDENADOR` criam/editam/ativam/excluem; o coordenador não pode criar `ADMIN`, conceder `SUPER_RESTRICAO` ou autorização de saúde, nem gerenciar administradores ou a si mesmo. O `username` é gerado automaticamente no formato `nome.cargo` na criação e permanece fixo após o cadastro. Usuários com `sistema = true` não podem ser desativados ou excluídos.
 5. **Isolamento por Vínculo (`AcessoEstudanteService`):**
    - `ADMIN` e `COORDENADOR`: acesso amplo a todos os estudantes.
    - `PROFESSOR` e `ALUNO_APOIADOR`: acesso estrito apenas aos estudantes explicitamente vinculados pelo Coordenador em `/api/vinculos`.
@@ -232,7 +232,7 @@ O [`GlobalExceptionHandler`](src/main/java/com/br/CLAI/handler/GlobalExceptionHa
 
 ## 6. Como Testar a API no Postman (`collection/`)
 
-As coleções Postman v2.1 permanecem em [`app/backend/collection/`](collection) (`US02`, `US03`, `US11`). No perfil `dev`, o Flyway semeia automaticamente os usuários base (`senha123`): `admin@sigi.ifpb.edu.br`, `coordenador@sigi.ifpb.edu.br`, `psicopedagogo@sigi.ifpb.edu.br`, `professor@sigi.ifpb.edu.br` e `aluno.apoiador@sigi.ifpb.edu.br`.
+As coleções Postman v2.1 permanecem em [`app/backend/collection/`](collection) (`US02`, `US03`, `US11`). No perfil `dev`, o Flyway semeia automaticamente os usuários base (`senha123`): `administrador.do.sistema.admin`, `coordenador.geral.clai.coordenador`, `psicopedagoga.medica.especialista.clai_psicopedagogo`, `professor.titular.professor` e `aluno.apoiador.teste.aluno_apoiador`.
 
 > [!NOTE]
 > Para as coleções `US02` e `US03`, realize antes `POST /api/auth/login` e configure o `Bearer Token` no Postman (o header legado `X-User-Id` é ignorado pelo back-end).

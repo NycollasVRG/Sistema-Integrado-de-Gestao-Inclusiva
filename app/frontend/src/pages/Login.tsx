@@ -10,7 +10,7 @@ export const Login: React.FC = () => {
   const { autenticado, verificandoSessao, sessao, login, avisoSessao, limparAviso } = useAuth();
   const destino = obterRotaInicialPorRole(sessao?.role);
 
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [senha, setSenha] = useState('');
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const [carregando, setCarregando] = useState(false);
@@ -28,15 +28,15 @@ export const Login: React.FC = () => {
 
   async function entrar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    if (!email.trim() || !senha) {
-      setErro('Informe o e-mail e a senha.');
+    if (!username.trim() || !senha) {
+      setErro('Informe o username e a senha.');
       return;
     }
     setErro('');
     limparAviso();
     setCarregando(true);
     try {
-      const novaSessao = await login(email, senha);
+      const novaSessao = await login(username, senha);
       navigate(obterRotaInicialPorRole(novaSessao.role), { replace: true });
     } catch (falha: unknown) {
       const prob = toProblem(falha, 'Não foi possível entrar', 'Não foi possível entrar. Tente novamente.');
@@ -73,15 +73,15 @@ export const Login: React.FC = () => {
 
         <form onSubmit={entrar} className="space-y-4">
           <label className="block text-sm font-medium text-gray-700">
-            E-mail
+            Username
             <input
-              type="email"
+              type="text"
               autoComplete="username"
               required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
               className="mt-1 block w-full rounded-lg border border-gray-300 p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ifpb-teal/30 focus:border-ifpb-teal"
-              placeholder="seuemail@exemplo.com"
+              placeholder="nome.cargo"
             />
           </label>
           <div>

@@ -88,7 +88,7 @@ class AtaReuniaoControllerTest {
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .build();
 
-        coordenador = new Usuario("Coord CLAI", "coord@sigi.ifpb.edu.br", "hash",
+        coordenador = new Usuario("Coord CLAI", "coord", "hash",
                 Role.COORDENADOR, NivelRestricao.SUPER_RESTRICAO, true);
         coordenador.setId(UUID.randomUUID());
 

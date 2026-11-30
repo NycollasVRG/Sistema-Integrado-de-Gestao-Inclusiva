@@ -3,7 +3,7 @@ import type { NivelRestricao, Role } from './auth';
 export interface UsuarioDTO {
   id: string;
   nome: string;
-  email: string;
+  username: string;
   role: Role;
   nivelRestricao: NivelRestricao;
   autorizacaoSaude: boolean;
@@ -16,7 +16,6 @@ export interface UsuarioDTO {
 
 export interface UsuarioRequestDTO {
   nome: string;
-  email: string;
   senha: string;
   role: Role;
   nivelRestricao: NivelRestricao;
@@ -26,7 +25,6 @@ export interface UsuarioRequestDTO {
 
 export interface UsuarioUpdateDTO {
   nome: string;
-  email: string;
   senha?: string | null;
   role: Role;
   nivelRestricao: NivelRestricao;

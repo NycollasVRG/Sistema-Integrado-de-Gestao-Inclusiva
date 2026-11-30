@@ -201,7 +201,7 @@ class UsuarioIdentidadeAutenticadaIntegrationTest {
         psicopedagogaUser = registrarUsuario(
                 UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-000000000001"),
                 "Psicopedagoga CLAI",
-                "psicopedagoga@sigi.ifpb.edu.br",
+                "psicopedagoga",
                 Role.CLAI_PSICOPEDAGOGO,
                 NivelRestricao.RESTRICAO_MODERADA,
                 true,
@@ -211,7 +211,7 @@ class UsuarioIdentidadeAutenticadaIntegrationTest {
         coordenadorUser = registrarUsuario(
                 UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-000000000002"),
                 "Coordenador CLAI",
-                "coordenador@sigi.ifpb.edu.br",
+                "coordenador",
                 Role.COORDENADOR,
                 NivelRestricao.SUPER_RESTRICAO,
                 false,
@@ -221,7 +221,7 @@ class UsuarioIdentidadeAutenticadaIntegrationTest {
         professorUser = registrarUsuario(
                 UUID.fromString("cccccccc-cccc-cccc-cccc-000000000003"),
                 "Professor Titular",
-                "professor@sigi.ifpb.edu.br",
+                "professor",
                 Role.PROFESSOR,
                 NivelRestricao.ACESSO_FUNCIONAL,
                 false,
@@ -231,7 +231,7 @@ class UsuarioIdentidadeAutenticadaIntegrationTest {
         usuarioRevogado = registrarUsuario(
                 UUID.fromString("dddddddd-dddd-dddd-dddd-000000000004"),
                 "Servidor Desligado",
-                "revogado@sigi.ifpb.edu.br",
+                "revogado",
                 Role.CLAI_PSICOPEDAGOGO,
                 NivelRestricao.RESTRICAO_MODERADA,
                 false,
@@ -286,9 +286,9 @@ class UsuarioIdentidadeAutenticadaIntegrationTest {
             return ent;
         });
 
-        lenient().when(usuarioRepository.findByEmail(any(String.class))).thenAnswer(inv -> {
-            String email = inv.getArgument(0);
-            return Optional.ofNullable(bancoUsuariosSimulado.get(email));
+        lenient().when(usuarioRepository.findByUsername(any(String.class))).thenAnswer(inv -> {
+            String username = inv.getArgument(0);
+            return Optional.ofNullable(bancoUsuariosSimulado.get(username));
         });
 
         testContext = new AnnotationConfigApplicationContext(SecurityTestConfig.class);
@@ -325,17 +325,17 @@ class UsuarioIdentidadeAutenticadaIntegrationTest {
     private Usuario registrarUsuario(
             UUID id,
             String nome,
-            String email,
+            String username,
             Role role,
             NivelRestricao nivel,
             boolean saude,
             boolean ativo
     ) {
-        Usuario u = new Usuario(nome, email, "hash", role, nivel, saude);
+        Usuario u = new Usuario(nome, username, "hash", role, nivel, saude);
         u.setId(id);
         u.setAcessoAtivo(ativo);
         u.setTokenVersion(1);
-        bancoUsuariosSimulado.put(email, u);
+        bancoUsuariosSimulado.put(username, u);
         return u;
     }
 

@@ -102,7 +102,7 @@ class Us02EstudoCasoEPlanoAcaoTest {
     private Usuario psicopedagogaUser;
     private Usuario coordenadorUser;
 
-    private final Map<String, Usuario> usuariosPorEmail = new HashMap<>();
+    private final Map<String, Usuario> usuariosPorUsername = new HashMap<>();
     private final Map<UUID, Usuario> usuariosPorId = new HashMap<>();
     private final List<EstudoDeCaso> estudosEmMemoria = new ArrayList<>();
     private final Map<UUID, PlanoAcao> planosEmMemoria = new HashMap<>();
@@ -110,7 +110,7 @@ class Us02EstudoCasoEPlanoAcaoTest {
     @BeforeEach
     void setUp() {
         SecurityContextHolder.clearContext();
-        usuariosPorEmail.clear();
+        usuariosPorUsername.clear();
         usuariosPorId.clear();
         estudosEmMemoria.clear();
         planosEmMemoria.clear();
@@ -175,7 +175,7 @@ class Us02EstudoCasoEPlanoAcaoTest {
         psicopedagogaUser = registrarUsuario(
                 UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-000000000010"),
                 "Dra. Ana Psicopedagoga",
-                "ana.psico@sigi.ifpb.edu.br",
+                "dra.ana.psicopedagoga.clai_psicopedagogo",
                 Role.CLAI_PSICOPEDAGOGO,
                 NivelRestricao.RESTRICAO_MODERADA
         );
@@ -183,13 +183,13 @@ class Us02EstudoCasoEPlanoAcaoTest {
         coordenadorUser = registrarUsuario(
                 UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-000000000020"),
                 "Prof. Carlos Coordenador",
-                "carlos.coord@sigi.ifpb.edu.br",
+                "prof.carlos.coordenador.coordenador",
                 Role.COORDENADOR,
                 NivelRestricao.SUPER_RESTRICAO
         );
 
-        lenient().when(usuarioRepository.findByEmail(any(String.class))).thenAnswer(inv ->
-                Optional.ofNullable(usuariosPorEmail.get((String) inv.getArgument(0)))
+        lenient().when(usuarioRepository.findByUsername(any(String.class))).thenAnswer(inv ->
+                Optional.ofNullable(usuariosPorUsername.get((String) inv.getArgument(0)))
         );
         lenient().when(usuarioRepository.findById(any(UUID.class))).thenAnswer(inv ->
                 Optional.ofNullable(usuariosPorId.get((UUID) inv.getArgument(0)))
@@ -230,12 +230,12 @@ class Us02EstudoCasoEPlanoAcaoTest {
         SecurityContextHolder.clearContext();
     }
 
-    private Usuario registrarUsuario(UUID id, String nome, String email, Role role, NivelRestricao nivel) {
-        Usuario u = new Usuario(nome, email, "hash", role, nivel, true);
+    private Usuario registrarUsuario(UUID id, String nome, String username, Role role, NivelRestricao nivel) {
+        Usuario u = new Usuario(nome, username, "hash", role, nivel, true);
         u.setId(id);
         u.setAcessoAtivo(true);
         u.setTokenVersion(1);
-        usuariosPorEmail.put(email, u);
+        usuariosPorUsername.put(username, u);
         usuariosPorId.put(id, u);
         return u;
     }

@@ -1,4 +1,4 @@
-# =========================================================================
+﻿# =========================================================================
 # Script de Validação Ponta a Ponta: Matriz de Autorização Granular (Task #52 - TA11.3 / TA3.2)
 # =========================================================================
 
@@ -9,9 +9,9 @@ Write-Host "====================================================================
 Write-Host " INICIANDO VALIDAÇÃO: MATRIZ DE AUTORIZAÇÃO GRANULAR (TASK #52)" -ForegroundColor Cyan
 Write-Host "======================================================================" -ForegroundColor Cyan
 
-function Autenticar-Usuario($email, $senha) {
+function Autenticar-Usuario($username, $senha) {
     $body = @{
-        email = $email
+        username = $username
         senha = $senha
     } | ConvertTo-Json
 
@@ -19,7 +19,7 @@ function Autenticar-Usuario($email, $senha) {
         $resp = Invoke-RestMethod -Uri "$BaseUrl/api/auth/login" -Method Post -Body $body -ContentType "application/json"
         return $resp.token
     } catch {
-        Write-Host "Falha ao autenticar $email : $_" -ForegroundColor Red
+        Write-Host "Falha ao autenticar $username : $_" -ForegroundColor Red
         return $null
     }
 }
@@ -27,10 +27,10 @@ function Autenticar-Usuario($email, $senha) {
 # 1. Autenticações
 Write-Host "`n[Passo 1] Autenticando usuários da matriz..." -ForegroundColor Yellow
 
-$TokenProfessor = Autenticar-Usuario "professor@sigi.ifpb.edu.br" "senha123"
-$TokenPsicopedagogo = Autenticar-Usuario "psicopedagogo@sigi.ifpb.edu.br" "senha123"
-$TokenCoordenador = Autenticar-Usuario "coordenador@sigi.ifpb.edu.br" "senha123"
-$TokenAdmin = Autenticar-Usuario "admin@sigi.ifpb.edu.br" "senha123"
+$TokenProfessor = Autenticar-Usuario "professor.titular.professor" "senha123"
+$TokenPsicopedagogo = Autenticar-Usuario "psicopedagoga.medica.especialista.clai_psicopedagogo" "senha123"
+$TokenCoordenador = Autenticar-Usuario "coordenador.geral.clai.coordenador" "senha123"
+$TokenAdmin = Autenticar-Usuario "administrador.do.sistema.admin" "senha123"
 
 if (-not $TokenProfessor -or -not $TokenPsicopedagogo) {
     Write-Host "Abortando: Certifique-se de que a aplicação está em execução na porta 8080 com os dados de seed." -ForegroundColor Red

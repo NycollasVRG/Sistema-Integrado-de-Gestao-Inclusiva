@@ -32,7 +32,7 @@ public class JwtService {
         Instant expiracao = agora.plusMillis(jwtExpirationMs);
 
         JwtClaimsSet.Builder claimsBuilder = JwtClaimsSet.builder()
-                .subject(usuario.getEmail())
+                .subject(usuario.getUsername())
                 .issuedAt(agora)
                 .expiresAt(expiracao)
                 .claim("role", usuario.getRole().name())

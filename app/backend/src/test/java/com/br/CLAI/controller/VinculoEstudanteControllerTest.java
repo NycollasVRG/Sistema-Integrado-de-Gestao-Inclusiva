@@ -81,15 +81,15 @@ class VinculoEstudanteControllerTest {
                 .build();
 
         String sufixo = UUID.randomUUID().toString().substring(0, 8);
-        coordenador = criarUsuario("Coordenador CLAI", "coord.vinc." + sufixo + "@sigi.ifpb.edu.br",
+        coordenador = criarUsuario("Coordenador CLAI", "coord.vinc." + sufixo,
                 Role.COORDENADOR, NivelRestricao.SUPER_RESTRICAO, false, true);
-        admin = criarUsuario("Admin Sistema", "admin.vinc." + sufixo + "@sigi.ifpb.edu.br",
+        admin = criarUsuario("Admin Sistema", "admin.vinc." + sufixo,
                 Role.ADMIN, NivelRestricao.SUPER_RESTRICAO, true, true);
-        psicopedagogo = criarUsuario("Psicopedagoga CLAI", "psico.vinc." + sufixo + "@sigi.ifpb.edu.br",
+        psicopedagogo = criarUsuario("Psicopedagoga CLAI", "psico.vinc." + sufixo,
                 Role.CLAI_PSICOPEDAGOGO, NivelRestricao.RESTRICAO_MODERADA, true, true);
-        professor = criarUsuario("Professor Titular", "prof.vinc." + sufixo + "@sigi.ifpb.edu.br",
+        professor = criarUsuario("Professor Titular", "prof.vinc." + sufixo,
                 Role.PROFESSOR, NivelRestricao.ACESSO_FUNCIONAL, false, true);
-        alunoApoiador = criarUsuario("Aluno Apoiador", "apoiador.vinc." + sufixo + "@sigi.ifpb.edu.br",
+        alunoApoiador = criarUsuario("Aluno Apoiador", "apoiador.vinc." + sufixo,
                 Role.ALUNO_APOIADOR, NivelRestricao.ACESSO_FUNCIONAL, false, true);
 
         tokenCoordenador = jwtService.gerarToken(coordenador);
@@ -114,13 +114,13 @@ class VinculoEstudanteControllerTest {
 
     private Usuario criarUsuario(
             String nome,
-            String email,
+            String username,
             Role role,
             NivelRestricao nivel,
             boolean saude,
             boolean ativo
     ) {
-        Usuario u = new Usuario(nome, email, "hash", role, nivel, saude);
+        Usuario u = new Usuario(nome, username, "hash", role, nivel, saude);
         u.setAcessoAtivo(ativo);
         u.setTokenVersion(1);
         return usuarioRepository.saveAndFlush(u);
@@ -222,7 +222,7 @@ class VinculoEstudanteControllerTest {
         // POST com profissional inativo -> 400 Bad Request
         Usuario professorInativo = criarUsuario(
                 "Prof Inativo",
-                "prof.inativo." + UUID.randomUUID().toString().substring(0, 6) + "@sigi.ifpb.edu.br",
+                "prof.inativo." + UUID.randomUUID().toString().substring(0, 6),
                 Role.PROFESSOR, NivelRestricao.ACESSO_FUNCIONAL, false, false
         );
         mockMvc.perform(post("/api/vinculos")

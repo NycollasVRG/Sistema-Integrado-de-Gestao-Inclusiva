@@ -10,7 +10,7 @@ import java.util.UUID;
 public record UsuarioResponseDTO(
         UUID id,
         String nome,
-        String email,
+        String username,
         Role role,
         NivelRestricao nivelRestricao,
         Boolean autorizacaoSaude,
@@ -24,7 +24,7 @@ public record UsuarioResponseDTO(
         return new UsuarioResponseDTO(
                 usuario.getId(),
                 usuario.getNome(),
-                usuario.getEmail(),
+                usuario.getUsername(),
                 usuario.getRole(),
                 usuario.getNivelRestricao(),
                 usuario.getAutorizacaoSaude(),

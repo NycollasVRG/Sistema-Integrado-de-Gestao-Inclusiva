@@ -148,14 +148,14 @@ public class SecurityConfig {
 
         OAuth2TokenValidator<Jwt> defaultValidator = JwtValidators.createDefault();
         OAuth2TokenValidator<Jwt> sessionValidator = jwt -> {
-            String email = jwt.getSubject();
-            if (email == null || email.isBlank()) {
+            String username = jwt.getSubject();
+            if (username == null || username.isBlank()) {
                 return OAuth2TokenValidatorResult.failure(
                         new OAuth2Error("invalid_token", "Token JWT inválido ou expirado.", null)
                 );
             }
 
-            Optional<Usuario> usuarioOpt = usuarioRepository.findByEmail(email);
+            Optional<Usuario> usuarioOpt = usuarioRepository.findByUsername(username);
             if (usuarioOpt.isEmpty()) {
                 return OAuth2TokenValidatorResult.failure(
                         new OAuth2Error("invalid_token", "Usuário associado ao token não encontrado.", null)
@@ -211,7 +211,7 @@ public class SecurityConfig {
 
         authenticationConverter.setJwtGrantedAuthoritiesConverter(jwt -> {
             if (usuarioRepository != null && jwt.getSubject() != null && !jwt.getSubject().isBlank()) {
-                Optional<Usuario> usuarioAtual = usuarioRepository.findByEmail(jwt.getSubject());
+                Optional<Usuario> usuarioAtual = usuarioRepository.findByUsername(jwt.getSubject());
                 if (usuarioAtual.isPresent()) {
                     return new ArrayList<>(usuarioAtual.get().getAuthorities());
                 }

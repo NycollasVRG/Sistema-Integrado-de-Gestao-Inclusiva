@@ -74,7 +74,7 @@ export const HeaderIFPB: React.FC<HeaderIFPBProps> = ({
 
               <div className="text-right leading-tight hidden sm:block max-w-[190px]">
                 <p className="font-semibold text-gray-800 truncate">
-                  {sessao.nome || sessao.email}
+                  {sessao.nome || sessao.username}
                 </p>
                 <p className="text-xs text-ifpb-teal font-medium truncate">
                   {ROTULO_ROLE[sessao.role] ?? sessao.role}

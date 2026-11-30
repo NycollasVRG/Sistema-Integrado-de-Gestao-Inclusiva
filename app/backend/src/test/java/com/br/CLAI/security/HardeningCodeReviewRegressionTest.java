@@ -101,13 +101,13 @@ class HardeningCodeReviewRegressionTest {
 
         String sufixo = UUID.randomUUID().toString().substring(0, 8);
 
-        admin = criarUsuario("Admin Hardening", "admin.hard." + sufixo + "@sigi.ifpb.edu.br",
+        admin = criarUsuario("Admin Hardening", "admin.hard." + sufixo,
                 Role.ADMIN, NivelRestricao.SUPER_RESTRICAO, true);
-        coordenador = criarUsuario("Coord Hardening", "coord.hard." + sufixo + "@sigi.ifpb.edu.br",
+        coordenador = criarUsuario("Coord Hardening", "coord.hard." + sufixo,
                 Role.COORDENADOR, NivelRestricao.SUPER_RESTRICAO, true);
-        psicopedagoga = criarUsuario("Psico Hardening", "psico.hard." + sufixo + "@sigi.ifpb.edu.br",
+        psicopedagoga = criarUsuario("Psico Hardening", "psico.hard." + sufixo,
                 Role.CLAI_PSICOPEDAGOGO, NivelRestricao.RESTRICAO_MODERADA, false);
-        professor = criarUsuario("Prof Hardening", "prof.hard." + sufixo + "@sigi.ifpb.edu.br",
+        professor = criarUsuario("Prof Hardening", "prof.hard." + sufixo,
                 Role.PROFESSOR, NivelRestricao.ACESSO_FUNCIONAL, false);
 
         tokenAdmin = jwtService.gerarToken(admin);
@@ -134,8 +134,8 @@ class HardeningCodeReviewRegressionTest {
         vinculoRepository.saveAndFlush(new VinculoEstudanteProfissional(professor, aluno, null, "Docente vinculado"));
     }
 
-    private Usuario criarUsuario(String nome, String email, Role role, NivelRestricao nivel, boolean saude) {
-        Usuario u = new Usuario(nome, email, passwordEncoder.encode("SenhaForte@2026"), role, nivel, saude);
+    private Usuario criarUsuario(String nome, String username, Role role, NivelRestricao nivel, boolean saude) {
+        Usuario u = new Usuario(nome, username, passwordEncoder.encode("SenhaForte@2026"), role, nivel, saude);
         u.setAcessoAtivo(true);
         u.setTokenVersion(1);
         return usuarioRepository.saveAndFlush(u);
@@ -427,9 +427,9 @@ class HardeningCodeReviewRegressionTest {
                         .header("Authorization", "Bearer " + tokenAdmin))
                 .andExpect(status().isBadRequest());
 
-        // 5. Rate Limiter de Login: após 5 falhas consecutivas para o mesmo IP+email, a 6ª retorna 429 Too Many Requests
-        String emailAlvo = "bruteforce." + UUID.randomUUID() + "@sigi.ifpb.edu.br";
-        String loginInvalido = "{\"email\":\"" + emailAlvo + "\",\"senha\":\"errada123\"}";
+        // 5. Rate Limiter de Login: após 5 falhas consecutivas para o mesmo IP+username, a 6ª retorna 429 Too Many Requests
+        String usernameAlvo = "bruteforce." + UUID.randomUUID();
+        String loginInvalido = "{\"username\":\"" + usernameAlvo + "\",\"senha\":\"errada123\"}";
         for (int i = 0; i < 5; i++) {
             mockMvc.perform(post("/api/auth/login")
                             .contentType(MediaType.APPLICATION_JSON)

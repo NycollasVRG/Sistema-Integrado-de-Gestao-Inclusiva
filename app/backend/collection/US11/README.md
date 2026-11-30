@@ -6,13 +6,13 @@ Este diretório contém as coleções Postman e scripts de teste automatizado pa
 
 ## 👥 Matriz de Usuários e Permissões Granulares (Task #52 - TA11.3 / TA3.2)
 
-| Nome | E-mail | Senha | Role | Nível de Restrição | Autorização Saúde | Laudos Cifrados (TA11.2) | Dados Socioemocionais (TA11.3) | PEI Anexos Sensíveis (TA3.2) |
+| Nome | Username | Senha | Role | Nível de Restrição | Autorização Saúde | Laudos Cifrados (TA11.2) | Dados Socioemocionais (TA11.3) | PEI Anexos Sensíveis (TA3.2) |
 | :--- | :--- | :--- | :--- | :--- | :---: | :---: | :---: | :---: |
-| **Administrador (Saúde)** | `admin@sigi.ifpb.edu.br` | `senha123` | `ADMIN` | `SUPER_RESTRICAO` | Sim (`true`) | ✅ **200 OK** | ✅ **200 OK** (Exibe) | ✅ **200 OK** |
-| **Coordenador Geral** | `coordenador@sigi.ifpb.edu.br` | `senha123` | `COORDENADOR` | `SUPER_RESTRICAO` | Não (`false`) | ❌ **403 Forbidden** | ✅ **200 OK** (Exibe) | ✅ **200 OK** |
-| **Psicopedagoga CLAI** | `psicopedagogo@sigi.ifpb.edu.br` | `senha123` | `CLAI_PSICOPEDAGOGO` | `RESTRICAO_MODERADA` | Sim (`true`) | ❌ **403 Forbidden** | ✅ **200 OK** (Exibe) | ✅ **200 OK** |
-| **Professor Titular** | `professor@sigi.ifpb.edu.br` | `senha123` | `PROFESSOR` | `ACESSO_FUNCIONAL` | Não (`false`) | ❌ **403 Forbidden** | 🛡️ **Omitido no JSON** / **403 na Rota Direta** | ❌ **403 Forbidden** |
-| **Aluno Apoiador** | `aluno.apoiador@sigi.ifpb.edu.br` | `senha123` | `ALUNO_APOIADOR` | `ACESSO_FUNCIONAL` | Não (`false`) | ❌ **403 Forbidden** | 🛡️ **Omitido no JSON** / **403 na Rota Direta** | ❌ **403 Forbidden** |
+| **Administrador (Saúde)** | `administrador.do.sistema.admin` | `senha123` | `ADMIN` | `SUPER_RESTRICAO` | Sim (`true`) | ✅ **200 OK** | ✅ **200 OK** (Exibe) | ✅ **200 OK** |
+| **Coordenador Geral** | `coordenador.geral.clai.coordenador` | `senha123` | `COORDENADOR` | `SUPER_RESTRICAO` | Não (`false`) | ❌ **403 Forbidden** | ✅ **200 OK** (Exibe) | ✅ **200 OK** |
+| **Psicopedagoga CLAI** | `psicopedagoga.medica.especialista.clai_psicopedagogo` | `senha123` | `CLAI_PSICOPEDAGOGO` | `RESTRICAO_MODERADA` | Sim (`true`) | ❌ **403 Forbidden** | ✅ **200 OK** (Exibe) | ✅ **200 OK** |
+| **Professor Titular** | `professor.titular.professor` | `senha123` | `PROFESSOR` | `ACESSO_FUNCIONAL` | Não (`false`) | ❌ **403 Forbidden** | 🛡️ **Omitido no JSON** / **403 na Rota Direta** | ❌ **403 Forbidden** |
+| **Aluno Apoiador** | `aluno.apoiador.teste.aluno_apoiador` | `senha123` | `ALUNO_APOIADOR` | `ACESSO_FUNCIONAL` | Não (`false`) | ❌ **403 Forbidden** | 🛡️ **Omitido no JSON** / **403 na Rota Direta** | ❌ **403 Forbidden** |
 
 ---
 

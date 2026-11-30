@@ -3,11 +3,11 @@ import { apiFetch } from './apiClient';
 import { lerSessao, salvarSessao } from './authSessao';
 
 /** POST /api/auth/login: autentica e persiste a sessão (JWT + dados de RBAC). */
-export async function autenticar(email: string, senha: string): Promise<SessaoUsuario> {
+export async function autenticar(username: string, senha: string): Promise<SessaoUsuario> {
   const res = await apiFetch('/api/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ email: email.trim(), senha }),
+    body: JSON.stringify({ username: username.trim().toLowerCase(), senha }),
   });
   const dados = (await res.json()) as (Partial<SessaoUsuario> & { id?: string }) | null;
   if (!dados || typeof dados.token !== 'string' || !dados.token.trim()) {
@@ -31,7 +31,7 @@ export async function autenticar(email: string, senha: string): Promise<SessaoUs
     tipoToken: dados.tipoToken ?? 'Bearer',
     userId,
     nome: dados.nome ?? '',
-    email: dados.email ?? email.trim(),
+    username: dados.username ?? username.trim().toLowerCase(),
     role,
     nivelRestricao: dados.nivelRestricao ?? 'ACESSO_FUNCIONAL',
     autorizacaoSaude: dados.autorizacaoSaude === true,
@@ -55,7 +55,7 @@ export async function revalidarSessao(): Promise<SessaoUsuario | null> {
     ...atual,
     userId: me.id ?? atual.userId,
     nome: me.nome ?? atual.nome,
-    email: me.email ?? atual.email,
+    username: me.username ?? atual.username,
     role: me.role ?? atual.role,
     nivelRestricao: me.nivelRestricao ?? atual.nivelRestricao,
     autorizacaoSaude: me.autorizacaoSaude ?? atual.autorizacaoSaude,
