@@ -25,6 +25,7 @@ export const SidebarMenu: React.FC<SidebarMenuProps> = ({ abertoMobile, onFechar
     podeVerDashboard,
     podeAdaptarDua,
     podeGerirCargos,
+    podeGerirUsuarios,
     podeGerirVinculos,
   } = useAuth();
   const location = useLocation();
@@ -46,6 +47,7 @@ export const SidebarMenu: React.FC<SidebarMenuProps> = ({ abertoMobile, onFechar
     podeVerDashboard,
     podeAdaptarDua,
     podeGerirCargos,
+    podeGerirUsuarios,
     podeGerirVinculos,
   });
 

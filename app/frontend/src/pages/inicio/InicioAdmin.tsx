@@ -10,10 +10,10 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { ROTULO_ROLE, type Role } from '../../types/auth';
-import type { UsuarioAdminDTO } from '../../types/adminUsuarios';
+import type { UsuarioDTO } from '../../types/usuario';
 import type { AuditLogDTO } from '../../types/dossie';
 import type { AlertaPedagogicoDTO } from '../../types/alertaDashboard';
-import { AdminUsuariosService } from '../../services/adminUsuariosService';
+import { UsuarioService } from '../../services/usuarioService';
 import { AuditoriaService } from '../../services/auditoriaService';
 import { DashboardAlertaService } from '../../services/dashboardAlertaService';
 import { GestaoEstudantesService } from '../../services/gestaoEstudantesService';
@@ -22,7 +22,7 @@ import { BannerBoasVindasCargo } from '../../components/inicio/BannerBoasVindasC
 import { CardResumoKpi } from '../../components/inicio/CardResumoKpi';
 
 interface EstadoAdmin {
-  usuarios: UsuarioAdminDTO[];
+  usuarios: UsuarioDTO[];
   usuariosCarregados: boolean;
   totalEstudantes: number | null;
   alertasAtivos: AlertaPedagogicoDTO[];
@@ -59,7 +59,7 @@ export const InicioAdmin: React.FC = () => {
     const { signal } = controlador;
 
     Promise.allSettled([
-      AdminUsuariosService.listarUsuarios(signal),
+      UsuarioService.listar(undefined, signal),
       GestaoEstudantesService.listar(
         { termo: '', curso: '', turma: '', tag: '', ativo: true, page: 0, size: 5 },
         signal,
@@ -154,7 +154,7 @@ export const InicioAdmin: React.FC = () => {
           }
           icone={UserCheck}
           carregando={carregando}
-          to="/admin/usuarios"
+          to="/usuarios"
         />
         <CardResumoKpi
           titulo="Estudantes Ativos"

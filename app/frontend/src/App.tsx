@@ -64,7 +64,7 @@ import { Login } from './pages/Login';
 import { RotaProtegida } from './components/RotaProtegida';
 import { ModalAcessoNegadoLGPD } from './components/ModalAcessoNegadoLGPD';
 import { useAuth } from './contexts/AuthContext';
-import { PainelAdminUsuarios } from './pages/PainelAdminUsuarios';
+import { PainelUsuarios } from './pages/PainelUsuarios';
 import { PainelAdminAuditoria } from './pages/PainelAdminAuditoria';
 import { PainelCargos } from './pages/PainelCargos';
 import { PainelVinculosEstudantes } from './pages/PainelVinculosEstudantes';
@@ -1295,6 +1295,8 @@ const AppConteudo: React.FC = () => {
       ? SUBTITULO_INICIO_POR_ROLE.ALUNO_APOIADOR
       : location.pathname === '/admin/auditoria'
       ? 'Trilha de Auditoria'
+      : location.pathname.startsWith('/usuarios')
+      ? 'Gestão de Usuários'
       : location.pathname.startsWith('/cargos')
       ? 'Gestão de Cargos'
       : location.pathname.startsWith('/vinculos')
@@ -1376,9 +1378,10 @@ const AppConteudo: React.FC = () => {
         />
 
         <Route
-          path="/admin/usuarios"
-          element={<PainelAdminUsuarios onNotificar={adicionarToast} />}
+          path="/usuarios"
+          element={<PainelUsuarios onNotificar={adicionarToast} />}
         />
+        <Route path="/admin/usuarios" element={<Navigate to="/usuarios" replace />} />
         <Route
           path="/cargos"
           element={<PainelCargos onNotificar={adicionarToast} />}
@@ -1388,7 +1391,7 @@ const AppConteudo: React.FC = () => {
           element={<PainelVinculosEstudantes onNotificar={adicionarToast} />}
         />
         <Route path="/admin/auditoria" element={<PainelAdminAuditoria />} />
-        <Route path="/admin" element={<Navigate to="/admin/usuarios" replace />} />
+        <Route path="/admin" element={<Navigate to="/usuarios" replace />} />
         <Route
           path="/estudantes"
           element={<AreaGestaoEstudantes onAbrirProntuario={abrirProntuarioDaListagem} />}
