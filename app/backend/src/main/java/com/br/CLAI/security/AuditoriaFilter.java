@@ -159,7 +159,7 @@ public class AuditoriaFilter extends OncePerRequestFilter {
         if (endpoint.startsWith("/api/indicadores")) {
             return "INDICADOR_REUTILIZAVEL";
         }
-        if (endpoint.startsWith("/api/admin/usuarios")) {
+        if (endpoint.startsWith("/api/admin/usuarios") || endpoint.startsWith("/api/usuarios")) {
             return "USUARIO";
         }
         if (endpoint.startsWith("/api/cargos")) {
