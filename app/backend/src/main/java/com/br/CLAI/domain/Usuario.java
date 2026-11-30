@@ -47,6 +47,9 @@ public class Usuario extends BaseEntity implements UserDetails {
     @Column(name = "token_version", nullable = false)
     private Integer tokenVersion = 1;
 
+    @Column(name = "sistema", nullable = false)
+    private Boolean sistema = Boolean.FALSE;
+
     public Usuario() {
     }
 
@@ -59,6 +62,7 @@ public class Usuario extends BaseEntity implements UserDetails {
         this.autorizacaoSaude = autorizacaoSaude != null ? autorizacaoSaude : false;
         this.acessoAtivo = true;
         this.tokenVersion = 1;
+        this.sistema = Boolean.FALSE;
     }
 
     @Override
@@ -168,6 +172,14 @@ public class Usuario extends BaseEntity implements UserDetails {
 
     public void setTokenVersion(Integer tokenVersion) {
         this.tokenVersion = tokenVersion;
+    }
+
+    public Boolean getSistema() {
+        return sistema;
+    }
+
+    public void setSistema(Boolean sistema) {
+        this.sistema = sistema;
     }
 
     public void incrementarTokenVersion() {

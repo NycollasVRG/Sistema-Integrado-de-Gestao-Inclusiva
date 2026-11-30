@@ -12,7 +12,7 @@
 -- =============================================================================
 
 INSERT INTO sigi.usuario (
-    id, nome, email, senha, role, nivel_restricao, autorizacao_saude, acesso_ativo, token_version, deleted, criado_em, atualizado_em
+    id, nome, email, senha, role, nivel_restricao, autorizacao_saude, acesso_ativo, token_version, sistema, deleted, criado_em, atualizado_em
 ) VALUES
     (
         'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
@@ -24,6 +24,7 @@ INSERT INTO sigi.usuario (
         TRUE,
         TRUE,
         1,
+        TRUE,
         FALSE,
         CURRENT_TIMESTAMP,
         CURRENT_TIMESTAMP
@@ -38,6 +39,7 @@ INSERT INTO sigi.usuario (
         FALSE,
         TRUE,
         1,
+        TRUE,
         FALSE,
         CURRENT_TIMESTAMP,
         CURRENT_TIMESTAMP
@@ -52,6 +54,7 @@ INSERT INTO sigi.usuario (
         FALSE,
         TRUE,
         1,
+        TRUE,
         FALSE,
         CURRENT_TIMESTAMP,
         CURRENT_TIMESTAMP
@@ -66,6 +69,7 @@ INSERT INTO sigi.usuario (
         TRUE,
         TRUE,
         1,
+        TRUE,
         FALSE,
         CURRENT_TIMESTAMP,
         CURRENT_TIMESTAMP
@@ -80,8 +84,22 @@ INSERT INTO sigi.usuario (
         FALSE,
         TRUE,
         1,
+        TRUE,
         FALSE,
         CURRENT_TIMESTAMP,
         CURRENT_TIMESTAMP
     )
 ON CONFLICT DO NOTHING;
+
+-- Bancos já semeados antes da V18 permanecem idempotentes: marca os usuários base
+-- como estruturais mesmo quando o INSERT anterior foi ignorado pelo ON CONFLICT.
+UPDATE sigi.usuario
+SET sistema = TRUE
+WHERE deleted = FALSE
+  AND LOWER(email) IN (
+      'admin@sigi.ifpb.edu.br',
+      'aluno.apoiador@sigi.ifpb.edu.br',
+      'coordenador@sigi.ifpb.edu.br',
+      'psicopedagogo@sigi.ifpb.edu.br',
+      'professor@sigi.ifpb.edu.br'
+  );
