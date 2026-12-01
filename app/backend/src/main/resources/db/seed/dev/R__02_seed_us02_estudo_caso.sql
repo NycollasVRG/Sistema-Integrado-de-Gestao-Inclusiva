@@ -8,11 +8,22 @@
 -- =============================================================================
 
 -- 1. Alunos de Teste Base (compartilhados entre US 02, US 03, US 09, US 11 e US 12)
-INSERT INTO sigi.aluno (id, nome, matricula, curso, turma, status, ativo, deleted, criado_em, atualizado_em)
+INSERT INTO sigi.aluno (id, nome, matricula, cpf, curso, turma, status, ativo, deleted, criado_em, atualizado_em)
 VALUES
-    ('11111111-1111-1111-1111-111111111111', 'Aluno Teste Fluxo Completo', 'MAT-TEST-001', 'Tecnologia em Sistemas para Internet', 'P4', 'ATIVO', TRUE, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-    ('22222222-2222-2222-2222-222222222222', 'Aluno Teste Conflito Ativo', 'MAT-TEST-002', 'Engenharia Elétrica', 'P2', 'ATIVO', TRUE, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    ('11111111-1111-1111-1111-111111111111', 'Aluno Teste Fluxo Completo', 'MAT-TEST-001', '55588811194', 'Tecnologia em Sistemas para Internet', 'P4', 'ATIVO', TRUE, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    ('22222222-2222-2222-2222-222222222222', 'Aluno Teste Conflito Ativo', 'MAT-TEST-002', '66699922203', 'Engenharia Elétrica', 'P2', 'ATIVO', TRUE, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 ON CONFLICT DO NOTHING;
+
+UPDATE sigi.aluno AS a
+SET cpf = COALESCE(a.cpf, v.cpf),
+    atualizado_em = CURRENT_TIMESTAMP
+FROM (VALUES
+    ('11111111-1111-1111-1111-111111111111'::uuid, '55588811194'),
+    ('22222222-2222-2222-2222-222222222222'::uuid, '66699922203')
+) AS v(id, cpf)
+WHERE a.id = v.id
+  AND a.deleted = FALSE
+  AND a.cpf IS NULL;
 
 -- 2. Indicadores Reutilizáveis de Teste (Tags de Deficiências / Necessidades Específicas)
 INSERT INTO sigi.indicador_reutilizavel (id, nome, descricao, deleted, criado_em, atualizado_em)
