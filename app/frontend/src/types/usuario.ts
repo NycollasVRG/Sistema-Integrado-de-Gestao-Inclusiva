@@ -4,6 +4,7 @@ export interface UsuarioDTO {
   id: string;
   nome: string;
   username: string;
+  cpf: string | null;
   role: Role;
   nivelRestricao: NivelRestricao;
   autorizacaoSaude: boolean;
@@ -16,6 +17,7 @@ export interface UsuarioDTO {
 
 export interface UsuarioRequestDTO {
   nome: string;
+  cpf: string;
   senha: string;
   role: Role;
   nivelRestricao: NivelRestricao;
@@ -25,6 +27,7 @@ export interface UsuarioRequestDTO {
 
 export interface UsuarioUpdateDTO {
   nome: string;
+  cpf: string;
   senha?: string | null;
   role: Role;
   nivelRestricao: NivelRestricao;

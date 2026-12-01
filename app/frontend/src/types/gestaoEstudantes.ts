@@ -9,6 +9,7 @@ export interface EstudanteResumo {
   id: string;
   nomeCompleto: string;
   matricula: string;
+  cpf?: string | null;
   curso: string;
   turma: string;
   fotoUrl?: string | null;
@@ -20,6 +21,7 @@ export interface EstudanteResumo {
 export interface DadosEstudanteFormulario {
   nomeCompleto: string;
   matricula: string;
+  cpf: string;
   curso: string;
   turma: string;
   fotoUrl: string;

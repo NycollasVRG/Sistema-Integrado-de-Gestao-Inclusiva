@@ -20,6 +20,7 @@ import type {
   EstudanteResumo,
   TagDificuldadeDTO,
 } from '../types/gestaoEstudantes';
+import { formatarCpf, limparCpf, validarCpf } from '../utils/cpf';
 
 export interface FormularioEstudanteProps {
   onNotificar?: (tipo: 'sucesso' | 'erro' | 'alerta', titulo: string, mensagem: string) => void;
@@ -45,6 +46,7 @@ function obterEstadoInicial(
   return {
     nomeCompleto: estudante?.nomeCompleto ?? '',
     matricula: estudante?.matricula ?? '',
+    cpf: formatarCpf(estudante?.cpf),
     curso: estudante?.curso ?? '',
     turma: estudante?.turma ?? '',
     fotoUrl: estudante?.fotoUrl ?? '',
@@ -106,6 +108,7 @@ function ConteudoFormularioEstudante({
   const isDirty =
     dados.nomeCompleto !== estadoInicial.nomeCompleto ||
     dados.matricula !== estadoInicial.matricula ||
+    limparCpf(dados.cpf) !== limparCpf(estadoInicial.cpf) ||
     dados.curso !== estadoInicial.curso ||
     dados.turma !== estadoInicial.turma ||
     dados.fotoUrl !== estadoInicial.fotoUrl ||
@@ -119,10 +122,11 @@ function ConteudoFormularioEstudante({
     urlPreviewComErro !== fotoUrlLimpa;
 
   function alterarCampo(
-    campo: 'nomeCompleto' | 'matricula' | 'curso' | 'turma' | 'fotoUrl',
+    campo: 'nomeCompleto' | 'matricula' | 'cpf' | 'curso' | 'turma' | 'fotoUrl',
     valor: string,
   ) {
-    setDados((anterior) => ({ ...anterior, [campo]: valor }));
+    const valorTratado = campo === 'cpf' ? formatarCpf(valor) : valor;
+    setDados((anterior) => ({ ...anterior, [campo]: valorTratado }));
     if (erro) setErro('');
   }
 
@@ -151,13 +155,18 @@ function ConteudoFormularioEstudante({
       ...dados,
       nomeCompleto: dados.nomeCompleto.trim(),
       matricula: dados.matricula.trim(),
+      cpf: limparCpf(dados.cpf),
       curso: dados.curso.trim(),
       turma: dados.turma.trim(),
       fotoUrl: dados.fotoUrl.trim(),
     };
 
-    if (!campos.nomeCompleto || !campos.matricula || !campos.curso || !campos.turma) {
-      setErro('Preencha nome completo, matrícula, curso e turma.');
+    if (!campos.nomeCompleto || !campos.matricula || !campos.cpf || !campos.curso || !campos.turma) {
+      setErro('Preencha nome completo, matrícula, CPF, curso e turma.');
+      return;
+    }
+    if (!validarCpf(campos.cpf)) {
+      setErro('Informe um CPF válido (11 dígitos com dígitos verificadores corretos).');
       return;
     }
     if (campos.fotoUrl && !REGEX_URL_FOTO_SEGURA.test(campos.fotoUrl)) {
@@ -194,7 +203,10 @@ function ConteudoFormularioEstudante({
       navigate('/estudantes', { state: { mensagemSucesso } });
     } catch (falha: unknown) {
       if (falha instanceof ErroApiAlunos && falha.status === 409) {
-        setErro('Já existe um estudante cadastrado com essa matrícula. Informe outra matrícula.');
+        setErro(
+          falha.message ||
+            'Já existe um estudante cadastrado com a matrícula ou CPF informados.',
+        );
       } else {
         setErro(falha instanceof Error ? falha.message : 'Erro inesperado ao salvar estudante.');
       }
@@ -270,7 +282,7 @@ function ConteudoFormularioEstudante({
             Dados Cadastrais e Acadêmicos
           </h3>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <label className="block text-sm font-medium text-gray-700 md:col-span-2">
               Nome completo <span className="text-ifpb-red">*</span>
               <input
@@ -292,6 +304,20 @@ function ConteudoFormularioEstudante({
                 onChange={(e) => alterarCampo('matricula', e.target.value)}
                 className="block mt-1 w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-ifpb-teal/30 focus:border-ifpb-teal"
                 placeholder="Ex.: 20260001"
+              />
+            </label>
+
+            <label className="block text-sm font-medium text-gray-700">
+              CPF <span className="text-ifpb-red">*</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={dados.cpf}
+                required
+                maxLength={14}
+                onChange={(e) => alterarCampo('cpf', e.target.value)}
+                className="block mt-1 w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-ifpb-teal/30 focus:border-ifpb-teal"
+                placeholder="000.000.000-00"
               />
             </label>
           </div>

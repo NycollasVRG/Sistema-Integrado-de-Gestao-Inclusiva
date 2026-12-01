@@ -59,6 +59,10 @@ function normalizarEstudante(valor: unknown): EstudanteResumo {
     id: registro.id,
     nomeCompleto: String(registro.nomeCompleto ?? registro.nome ?? ''),
     matricula: String(registro.matricula ?? ''),
+    cpf:
+      typeof registro.cpf === 'string' && registro.cpf.trim()
+        ? registro.cpf.trim()
+        : null,
     curso: String(registro.curso ?? ''),
     turma: String(registro.turma ?? ''),
     fotoUrl:
