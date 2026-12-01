@@ -335,7 +335,7 @@ export function AdaptacaoDua({ onNotificar }: AdaptacaoDuaProps) {
               </div>
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
-                  Tags de dificuldade aplicáveis (pré-selecionadas a partir do cadastro do estudante)
+                  Tags de deficiência aplicáveis (pré-selecionadas a partir do cadastro do estudante)
                 </p>
                 {(() => {
                   const tagsDoAluno = selecionado.tagsDificuldade
@@ -350,7 +350,7 @@ export function AdaptacaoDua({ onNotificar }: AdaptacaoDuaProps) {
                     );
                   }
                   return (
-                    <div className="flex flex-wrap gap-2 mt-2" role="group" aria-label="Selecionar tags de dificuldade">
+                    <div className="flex flex-wrap gap-2 mt-2" role="group" aria-label="Selecionar tags de deficiência">
                       {opcoesTags.map((nomeTag) => {
                         const ativa = tagsSelecionadas.includes(nomeTag);
                         return (
