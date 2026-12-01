@@ -27,6 +27,9 @@ public class Usuario extends BaseEntity implements UserDetails {
     @Column(name = "username", nullable = false, unique = true)
     private String username;
 
+    @Column(name = "cpf", length = 11)
+    private String cpf;
+
     @Column(name = "senha", nullable = false)
     private String senha;
 
@@ -120,6 +123,14 @@ public class Usuario extends BaseEntity implements UserDetails {
 
     public void setUsername(String username) {
         this.username = username;
+    }
+
+    public String getCpf() {
+        return cpf;
+    }
+
+    public void setCpf(String cpf) {
+        this.cpf = cpf;
     }
 
     public String getSenha() {
