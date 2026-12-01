@@ -4,6 +4,7 @@ import com.br.CLAI.domain.IndicadorReutilizavel;
 import com.br.CLAI.domain.enums.StatusAluno;
 import com.br.CLAI.dto.request.AlunoRequestDTO;
 import com.br.CLAI.dto.response.AlunoResponseDTO;
+import com.br.CLAI.exception.ConflitoException;
 import com.br.CLAI.repository.IndicadorReutilizavelRepository;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
@@ -54,6 +55,7 @@ class AlunoFotoUrlIntegrationTest {
         AlunoRequestDTO criacao = new AlunoRequestDTO(
                 "Lucas Almeida",
                 "2026-FOTO-001",
+                "529.982.247-25",
                 "Análise e Desenvolvimento de Sistemas",
                 "P3",
                 StatusAluno.ATIVO,
@@ -63,14 +65,17 @@ class AlunoFotoUrlIntegrationTest {
 
         AlunoResponseDTO criado = alunoService.criar(criacao, usuarioId);
         assertEquals(urlInicial, criado.fotoUrl());
+        assertEquals("52998224725", criado.cpf());
 
         AlunoResponseDTO buscado = alunoService.buscarPorId(criado.id());
         assertEquals(urlInicial, buscado.fotoUrl());
+        assertEquals("52998224725", buscado.cpf());
 
         String urlAtualizada = "https://cdn.ifpb.edu.br/fotos/aluno-2026001-v2.png";
         AlunoRequestDTO atualizacao = new AlunoRequestDTO(
                 "Lucas Almeida",
                 "2026-FOTO-001",
+                "52998224725",
                 "Análise e Desenvolvimento de Sistemas",
                 "P4",
                 StatusAluno.ATIVO,
@@ -84,6 +89,7 @@ class AlunoFotoUrlIntegrationTest {
         AlunoRequestDTO limpeza = new AlunoRequestDTO(
                 "Lucas Almeida",
                 "2026-FOTO-001",
+                "52998224725",
                 "Análise e Desenvolvimento de Sistemas",
                 "P4",
                 StatusAluno.ATIVO,
@@ -101,6 +107,7 @@ class AlunoFotoUrlIntegrationTest {
         AlunoRequestDTO invalido = new AlunoRequestDTO(
                 "Estudante XSS",
                 "2026-XSS-001",
+                "11144477735",
                 "Informática",
                 "2026.1",
                 StatusAluno.ATIVO,
@@ -116,6 +123,7 @@ class AlunoFotoUrlIntegrationTest {
             AlunoRequestDTO dto = new AlunoRequestDTO(
                     "Estudante Válido",
                     "2026-OK-001",
+                    "11144477735",
                     "Informática",
                     "2026.1",
                     StatusAluno.ATIVO,
@@ -124,5 +132,46 @@ class AlunoFotoUrlIntegrationTest {
             );
             assertTrue(validator.validate(dto).isEmpty(), "Esperava URL válida: " + urlValida);
         }
+    }
+
+    @Test
+    @DisplayName("Deve rejeitar CPF inválido na validação e impedir cadastro de CPF duplicado em Aluno")
+    void deveValidarCpfEImpedirDuplicidadeEmAluno() {
+        AlunoRequestDTO cpfInvalido = new AlunoRequestDTO(
+                "Estudante CPF Inválido",
+                "2026-CPF-INV",
+                "111.111.111-11",
+                "Informática",
+                "2026.1",
+                StatusAluno.ATIVO,
+                List.of(tagId),
+                null
+        );
+        Set<ConstraintViolation<AlunoRequestDTO>> violacoes = validator.validate(cpfInvalido);
+        assertTrue(violacoes.stream().anyMatch(v -> "cpf".equals(v.getPropertyPath().toString())));
+
+        AlunoRequestDTO primeiro = new AlunoRequestDTO(
+                "Estudante Um",
+                "2026-CPF-001",
+                "222.555.888-46",
+                "Informática",
+                "2026.1",
+                StatusAluno.ATIVO,
+                List.of(tagId),
+                null
+        );
+        alunoService.criar(primeiro, usuarioId);
+
+        AlunoRequestDTO duplicado = new AlunoRequestDTO(
+                "Estudante Dois",
+                "2026-CPF-002",
+                "22255588846",
+                "Informática",
+                "2026.1",
+                StatusAluno.ATIVO,
+                List.of(tagId),
+                null
+        );
+        assertThrows(ConflitoException.class, () -> alunoService.criar(duplicado, usuarioId));
     }
 }

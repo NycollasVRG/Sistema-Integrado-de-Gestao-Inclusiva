@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { BadgeStatusEstudante } from '../components/BadgeStatusEstudante';
 import { ModalIndicarEstudante } from '../components/ModalIndicarEstudante';
 import { ModalInativarEstudante } from '../components/ModalInativarEstudante';
+import { formatarCpf } from '../utils/cpf';
 import { GestaoEstudantesService } from '../services/gestaoEstudantesService';
 import type { EstudanteResumo, PaginaEstudantes, TagDificuldadeDTO } from '../types/gestaoEstudantes';
 import type { IndicacaoResponseDTO } from '../types/indicacao';
@@ -195,7 +196,7 @@ export function GestaoEstudantes({ onAbrirProntuario }: Props) {
       <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-5 space-y-4">
         <div>
           <div className="flex items-center justify-between gap-2 mb-1">
-            <label htmlFor="busca-estudante" className="block text-sm font-medium text-gray-700">Nome ou matrícula</label>
+            <label htmlFor="busca-estudante" className="block text-sm font-medium text-gray-700">Nome, matrícula ou CPF</label>
             {possuiFiltrosAtivos && (
               <button
                 type="button"
@@ -211,7 +212,7 @@ export function GestaoEstudantes({ onAbrirProntuario }: Props) {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
             <input id="busca-estudante" value={busca} onChange={(e) => setBusca(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') aplicarFiltrosImediatamente(); }}
-              placeholder="Digite o nome ou a matrícula..."
+              placeholder="Digite o nome, matrícula ou CPF (somente números)..."
               className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-ifpb-teal/30 focus:border-ifpb-teal" />
           </div>
         </div>
@@ -272,7 +273,14 @@ export function GestaoEstudantes({ onAbrirProntuario }: Props) {
               )}
               {dados.content.map((estudante) => (
                 <tr key={estudante.id} className="hover:bg-gray-50">
-                  <td className="px-4 py-3 font-mono text-xs">{estudante.matricula}</td>
+                  <td className="px-4 py-3 font-mono text-xs">
+                    <div>{estudante.matricula}</div>
+                    {estudante.cpf && (
+                      <div className="text-[11px] text-gray-400 mt-0.5">
+                        CPF {formatarCpf(estudante.cpf)}
+                      </div>
+                    )}
+                  </td>
                   <td className="px-4 py-3 font-medium text-gray-900 max-w-xs truncate" title={estudante.nomeCompleto}>
                     <button
                       type="button"

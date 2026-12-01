@@ -21,6 +21,20 @@ import { ConfirmModal } from './ConfirmModal';
 
 const VALOR_NOVO_PLANO = '__NOVO_PLANO__';
 const REGEX_EMAIL_SIMPLES = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const OPCOES_GRAU_PARENTESCO = [
+  'Mãe',
+  'Pai',
+  'Avó',
+  'Avô',
+  'Irmã',
+  'Irmão',
+  'Tia',
+  'Tio',
+  'Tutor / Responsável Legal',
+  'Cônjuge / Companheiro(a)',
+  'Próprio Estudante',
+] as const;
+const OPCAO_OUTRO_PARENTESCO = 'Outro';
 
 type CampoPlanoAcao = keyof DadosFormularioPlanoAcao;
 
@@ -140,6 +154,12 @@ export const FormularioPlanoAcao: React.FC<FormularioPlanoAcaoProps> = ({
   const [valores, setValores] = useState<DadosFormularioPlanoAcao>(() =>
     paraFormulario(planoExistente)
   );
+  const [usandoOutroParentesco, setUsandoOutroParentesco] = useState<boolean>(() => {
+    const salvo = planoExistente?.grauParentescoResponsavel?.trim() ?? '';
+    return Boolean(
+      salvo && !(OPCOES_GRAU_PARENTESCO as readonly string[]).includes(salvo)
+    );
+  });
   const [erros, setErros] = useState<Partial<Record<CampoPlanoAcao, string>>>({});
   const [erroFormulario, setErroFormulario] = useState<string | null>(null);
   const [tentouSalvar, setTentouSalvar] = useState<boolean>(false);
@@ -522,16 +542,63 @@ export const FormularioPlanoAcao: React.FC<FormularioPlanoAcaoProps> = ({
               <label htmlFor="plano-grauParentesco" className="text-xs font-bold text-ifpb-dark uppercase">
                 Grau de parentesco
               </label>
-              <input
+              <select
                 id="plano-grauParentesco"
-                type="text"
-                maxLength={100}
-                value={valores.grauParentescoResponsavel}
+                value={
+                  usandoOutroParentesco
+                    ? OPCAO_OUTRO_PARENTESCO
+                    : (OPCOES_GRAU_PARENTESCO as readonly string[]).includes(
+                          valores.grauParentescoResponsavel
+                        )
+                      ? valores.grauParentescoResponsavel
+                      : valores.grauParentescoResponsavel
+                        ? OPCAO_OUTRO_PARENTESCO
+                        : ''
+                }
                 disabled={isLoading}
-                onChange={(e) => atualizarCampo('grauParentescoResponsavel', e.target.value)}
-                placeholder="Ex.: Mãe, Pai, Avó, Tutor..."
-                className={classeCampo('grauParentescoResponsavel')}
-              />
+                onChange={(e) => {
+                  const escolha = e.target.value;
+                  if (escolha === OPCAO_OUTRO_PARENTESCO) {
+                    setUsandoOutroParentesco(true);
+                    if (
+                      (OPCOES_GRAU_PARENTESCO as readonly string[]).includes(
+                        valores.grauParentescoResponsavel
+                      )
+                    ) {
+                      atualizarCampo('grauParentescoResponsavel', '');
+                    }
+                  } else {
+                    setUsandoOutroParentesco(false);
+                    atualizarCampo('grauParentescoResponsavel', escolha);
+                  }
+                }}
+                className={`${classeCampo('grauParentescoResponsavel')} bg-white`}
+              >
+                <option value="">Selecione...</option>
+                {OPCOES_GRAU_PARENTESCO.map((opcao) => (
+                  <option key={opcao} value={opcao}>
+                    {opcao}
+                  </option>
+                ))}
+                <option value={OPCAO_OUTRO_PARENTESCO}>Outro (especificar)</option>
+              </select>
+              {(usandoOutroParentesco ||
+                (Boolean(valores.grauParentescoResponsavel) &&
+                  !(OPCOES_GRAU_PARENTESCO as readonly string[]).includes(
+                    valores.grauParentescoResponsavel
+                  ))) && (
+                <input
+                  id="plano-grauParentesco-outro"
+                  type="text"
+                  maxLength={100}
+                  value={valores.grauParentescoResponsavel}
+                  disabled={isLoading}
+                  onChange={(e) => atualizarCampo('grauParentescoResponsavel', e.target.value)}
+                  placeholder="Especifique o grau de parentesco (ex.: Padrasto, Madrinha...)"
+                  aria-label="Especificar outro grau de parentesco"
+                  className={`${classeCampo('grauParentescoResponsavel')} mt-2`}
+                />
+              )}
             </div>
             <div className="space-y-1">
               <label htmlFor="plano-telefoneResponsavel" className="text-xs font-bold text-ifpb-dark uppercase">

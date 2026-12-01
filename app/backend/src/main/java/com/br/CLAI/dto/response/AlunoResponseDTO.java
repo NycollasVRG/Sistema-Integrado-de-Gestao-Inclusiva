@@ -10,6 +10,7 @@ public record AlunoResponseDTO(
         UUID id,
         String nomeCompleto,
         String matricula,
+        String cpf,
         String curso,
         String turma,
         String fotoUrl,
@@ -33,6 +34,6 @@ public record AlunoResponseDTO(
             LocalDateTime criadoEm,
             LocalDateTime atualizadoEm
     ) {
-        this(id, nomeCompleto, matricula, curso, turma, null, status, ativo, tagsDificuldade, tagsDificuldadeIds, criadoEm, atualizadoEm);
+        this(id, nomeCompleto, matricula, null, curso, turma, null, status, ativo, tagsDificuldade, tagsDificuldadeIds, criadoEm, atualizadoEm);
     }
 }

@@ -24,6 +24,10 @@ public interface UsuarioRepository extends JpaRepository<Usuario, UUID> {
 
     boolean existsByUsernameIgnoreCaseAndIdNot(String username, UUID id);
 
+    boolean existsByCpf(String cpf);
+
+    boolean existsByCpfAndIdNot(String cpf, UUID id);
+
     List<Usuario> findAllByOrderBySistemaDescNomeAsc();
 
     List<Usuario> findAllByAcessoAtivoTrueOrderBySistemaDescNomeAsc();

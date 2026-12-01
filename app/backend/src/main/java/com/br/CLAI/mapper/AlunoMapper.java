@@ -25,6 +25,7 @@ public class AlunoMapper {
                 aluno.getId(),
                 aluno.getNomeCompleto(),
                 aluno.getMatricula(),
+                aluno.getCpf(),
                 aluno.getCurso(),
                 aluno.getTurma(),
                 aluno.getFotoUrl(),

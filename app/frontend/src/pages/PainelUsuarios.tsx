@@ -27,6 +27,7 @@ import type { UsuarioDTO, UsuarioRequestDTO, UsuarioUpdateDTO } from '../types/u
 import { CardAcessoRestrito } from '../components/CardAcessoRestrito';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { useModalBehavior } from '../hooks/useModalBehavior';
+import { formatarCpf, limparCpf, validarCpf } from '../utils/cpf';
 
 interface PainelUsuariosProps {
   onNotificar?: (tipo: 'sucesso' | 'erro' | 'alerta', titulo: string, mensagem: string) => void;
@@ -88,6 +89,7 @@ const ModalFormularioUsuario: React.FC<ModalFormularioUsuarioProps> = ({
   const ehSistema = Boolean(usuarioEmEdicao?.sistema);
 
   const [nome, setNome] = useState(usuarioEmEdicao?.nome ?? '');
+  const [cpf, setCpf] = useState(formatarCpf(usuarioEmEdicao?.cpf));
   const [senha, setSenha] = useState('');
   const [role, setRole] = useState<Role>(usuarioEmEdicao?.role ?? 'PROFESSOR');
   const usernameExibido = editando
@@ -127,10 +129,19 @@ const ModalFormularioUsuario: React.FC<ModalFormularioUsuarioProps> = ({
     setErroLocal(null);
 
     const nomeLimpo = nome.trim();
+    const cpfDigitos = limparCpf(cpf);
     const senhaLimpa = senha.trim();
 
     if (nomeLimpo.length < 2) {
       setErroLocal('Informe um nome com pelo menos 2 caracteres.');
+      return;
+    }
+    if (!cpfDigitos) {
+      setErroLocal('O CPF do usuário é obrigatório.');
+      return;
+    }
+    if (!validarCpf(cpfDigitos)) {
+      setErroLocal('Informe um CPF válido (11 dígitos com dígitos verificadores corretos).');
       return;
     }
     if (!editando && senhaLimpa.length < 8) {
@@ -156,6 +167,7 @@ const ModalFormularioUsuario: React.FC<ModalFormularioUsuarioProps> = ({
 
     const dadosBase = {
       nome: nomeLimpo,
+      cpf: cpfDigitos,
       role,
       nivelRestricao,
       autorizacaoSaude: podeManterAutorizacaoSaude ? autorizacaoSaude : false,
@@ -231,20 +243,39 @@ const ModalFormularioUsuario: React.FC<ModalFormularioUsuarioProps> = ({
             </div>
           )}
 
-          <div>
-            <label htmlFor="usuario-nome" className="block text-xs font-semibold text-gray-700 mb-1">
-              Nome Completo <span className="text-red-500">*</span>
-            </label>
-            <input
-              id="usuario-nome"
-              type="text"
-              value={nome}
-              onChange={(e) => setNome(e.target.value)}
-              maxLength={100}
-              required
-              placeholder="Ex.: Maria Aparecida da Silva"
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-ifpb-teal focus:border-ifpb-teal"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="usuario-nome" className="block text-xs font-semibold text-gray-700 mb-1">
+                Nome Completo <span className="text-red-500">*</span>
+              </label>
+              <input
+                id="usuario-nome"
+                type="text"
+                value={nome}
+                onChange={(e) => setNome(e.target.value)}
+                maxLength={100}
+                required
+                placeholder="Ex.: Maria Aparecida da Silva"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-ifpb-teal focus:border-ifpb-teal"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="usuario-cpf" className="block text-xs font-semibold text-gray-700 mb-1">
+                CPF <span className="text-red-500">*</span>
+              </label>
+              <input
+                id="usuario-cpf"
+                type="text"
+                inputMode="numeric"
+                value={cpf}
+                onChange={(e) => setCpf(formatarCpf(e.target.value))}
+                maxLength={14}
+                required
+                placeholder="000.000.000-00"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-ifpb-teal focus:border-ifpb-teal"
+              />
+            </div>
           </div>
 
           <div>
@@ -478,11 +509,13 @@ export const PainelUsuarios: React.FC<PainelUsuariosProps> = ({ onNotificar }) =
 
   const usuariosFiltrados = useMemo(() => {
     const termo = busca.trim().toLowerCase();
+    const termoCpf = limparCpf(termo);
     return usuarios.filter((u) => {
       const atendeBusca =
         !termo ||
         u.nome.toLowerCase().includes(termo) ||
-        u.username.toLowerCase().includes(termo);
+        u.username.toLowerCase().includes(termo) ||
+        (Boolean(termoCpf) && Boolean(u.cpf) && limparCpf(u.cpf).includes(termoCpf));
 
       const atendePerfil = filtroPerfil === 'TODOS' || u.role === filtroPerfil;
 
@@ -706,7 +739,7 @@ export const PainelUsuarios: React.FC<PainelUsuariosProps> = ({ onNotificar }) =
             type="text"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
-            placeholder="Buscar por nome ou username..."
+            placeholder="Buscar por nome, username ou CPF..."
             className="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-ifpb-teal focus:border-ifpb-teal"
           />
         </div>
@@ -799,7 +832,14 @@ export const PainelUsuarios: React.FC<PainelUsuariosProps> = ({ onNotificar }) =
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-gray-500">{usuario.username}</p>
+                        <p className="text-xs text-gray-500">
+                          {usuario.username}
+                          {usuario.cpf && (
+                            <span className="ml-2 font-mono text-[11px] text-gray-400">
+                              • CPF {formatarCpf(usuario.cpf)}
+                            </span>
+                          )}
+                        </p>
                       </div>
                     </td>
 

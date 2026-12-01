@@ -9,7 +9,7 @@
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4.19-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-14+-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
-[![Status](https://img.shields.io/badge/Status-Em_Desenvolvimento-orange?style=for-the-badge)](#)
+[![Status](https://img.shields.io/badge/Status-versão1.0.0-orange?style=for-the-badge)](#)
 
 ---
 
@@ -177,13 +177,13 @@ http://localhost:8080
 #### 2.4. Credenciais de Acesso Pré-Cadastradas (Seed US 11)
 Para testar os fluxos com diferentes perfis e validações da matriz de permissões RBAC:
 
-| E-mail | Senha Padrão | Perfil (`Role`) | Nível de Restrição | Permissões Especiais |
+| Username | Senha Padrão | Perfil (`Role`) | Nível de Restrição | Permissões Especiais |
 | :--- | :--- | :--- | :--- | :--- |
-| `admin@sigi.ifpb.edu.br` | `senha123` | `ADMIN` | `SUPER_RESTRICAO` | Acesso irrestrito, laudos clínicos e gestão de acessos |
-| `coordenador@sigi.ifpb.edu.br` | `senha123` | `COORDENADOR` | `SUPER_RESTRICAO` | Visão completa de prontuários e estudos |
-| `psicopedagogo@sigi.ifpb.edu.br` | `senha123` | `CLAI_PSICOPEDAGOGO` | `RESTRICAO_MODERADA` | Dados socioemocionais, PEI e autorização de saúde |
-| `professor@sigi.ifpb.edu.br` | `senha123` | `PROFESSOR` | `ACESSO_FUNCIONAL` | Adaptações curriculares e PEA (dados médicos omitidos via LGPD) |
-| `aluno.apoiador@sigi.ifpb.edu.br` | `senha123` | `ALUNO_APOIADOR` | `ACESSO_FUNCIONAL` | Acompanhamento funcional básico |
+| `administrador.do.sistema.admin` | `senha123` | `ADMIN` | `SUPER_RESTRICAO` | Acesso irrestrito, laudos clínicos e gestão de acessos |
+| `coordenador.geral.clai.coordenador` | `senha123` | `COORDENADOR` | `SUPER_RESTRICAO` | Visão completa de prontuários e estudos |
+| `psicopedagoga.medica.especialista.clai_psicopedagogo` | `senha123` | `CLAI_PSICOPEDAGOGO` | `RESTRICAO_MODERADA` | Dados socioemocionais, PEI e autorização de saúde |
+| `professor.titular.professor` | `senha123` | `PROFESSOR` | `ACESSO_FUNCIONAL` | Adaptações curriculares e PEA (dados médicos omitidos via LGPD) |
+| `aluno.apoiador.teste.aluno_apoiador` | `senha123` | `ALUNO_APOIADOR` | `ACESSO_FUNCIONAL` | Acompanhamento funcional básico |
 
 ---
 
@@ -222,7 +222,7 @@ Acesse a aplicação no navegador em:
 ```
 http://localhost:5173
 ```
-Faça login com qualquer uma das credenciais da tabela da seção 2.4 (ex.: `admin@sigi.ifpb.edu.br` / `senha123`).
+Faça login com qualquer uma das credenciais da tabela da seção 2.4 (ex.: `administrador.do.sistema.admin` / `senha123`).
 
 ---
 
