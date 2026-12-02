@@ -91,12 +91,20 @@ docker compose up -d --build
 ```
 
 #### 🔒 Ambiente de Produção (`prd`)
-Utiliza `SPRING_PROFILES_ACTIVE=prd`, fail-fast estrito de segredos, isolamento total das portas de banco/API na rede interna e executa via Flyway apenas as migrations estruturais (`classpath:db/migration`), sem dados de teste:
+Utiliza `SPRING_PROFILES_ACTIVE=prd`, fail-fast estrito de segredos, isolamento total das portas de banco/API na rede interna, desativação do Swagger/OpenAPI, rotação de logs, limites de memória, bootstrap seguro do administrador inicial e apenas as migrations estruturais (`classpath:db/migration`), sem dados de teste:
 
-```bash
-# Certifique-se de preencher as variáveis obrigatórias no .env antes de executar:
-docker compose -f docker-compose.prd.yml up -d --build
+```powershell
+# 1. Copie o modelo dedicado de produção e preencha segredos fortes, CORS e admin bootstrap:
+Copy-Item .env.prd.example .env.prd
+
+# 2. Suba com o arquivo de ambiente dedicado de produção:
+docker compose --env-file .env.prd -f docker-compose.prd.yml up -d --build
 ```
+
+> [!IMPORTANT]
+> - **Primeiro acesso (`ADMIN`):** em `prd` não existem seeds de usuários. Defina `BOOTSTRAP_ADMIN_USERNAME` (>= 6 caracteres, evitando `admin`/`root`) e `BOOTSTRAP_ADMIN_PASSWORD` (>= 12 caracteres com maiúsculas, minúsculas, números e símbolos) no `.env.prd`.
+> - **HTTPS e Proxy Reverso:** o container `frontend` escuta em HTTP (`80`). Em produção real, publique-o atrás de um proxy reverso com TLS (Nginx/Traefik/Caddy/ALB) e informe o domínio exato em `CORS_ALLOWED_ORIGINS` (ex.: `https://sigi.seu-dominio.edu.br`).
+> - **Backup crítico:** faça backup periódico dos volumes `sigi_postgres_prd_data` e `sigi_attachments_prd_data` **junto com a `AES_KEY`** — sem a `AES_KEY`, os anexos criptografados não podem ser decifrados.
 
 O Docker realizará:
 1. O download das imagens base (`postgres`, `eclipse-temurin`, `node`, `nginx`).
