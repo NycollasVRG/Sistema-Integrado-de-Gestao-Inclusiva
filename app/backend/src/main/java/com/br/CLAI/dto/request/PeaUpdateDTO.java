@@ -1,5 +1,7 @@
 package com.br.CLAI.dto.request;
 
+import com.br.CLAI.validation.DataAnoValido;
+import com.br.CLAI.validation.PeriodoLetivoValido;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -15,6 +17,7 @@ public record PeaUpdateDTO(
         String componenteCurricular,
 
         @Size(max = 30, message = "O semestre/ano deve ter no máximo 30 caracteres")
+        @PeriodoLetivoValido(message = "Informe o semestre/ano no formato AAAA.1 ou AAAA.2 (ex.: 2026.1)")
         String semestreAno,
 
         @Size(max = 255, message = "O nome do docente deve ter no máximo 255 caracteres")
@@ -40,6 +43,7 @@ public record PeaUpdateDTO(
         @Size(max = 255, message = "A assinatura do docente deve ter no máximo 255 caracteres")
         String assinaturaDocente,
 
+        @DataAnoValido(message = "A data de assinatura deve possuir um ano válido de 4 dígitos (entre 1900 e 2100)")
         LocalDate dataAssinatura
 ) {
     public PeaUpdateDTO(

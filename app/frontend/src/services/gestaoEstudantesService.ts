@@ -9,11 +9,13 @@ import type {
 
 export class ErroApiAlunos extends Error {
   readonly status: number;
+  readonly errors?: Record<string, string>;
 
-  constructor(status: number, mensagem: string) {
+  constructor(status: number, mensagem: string, errors?: Record<string, string>) {
     super(mensagem);
     this.name = 'ErroApiAlunos';
     this.status = status;
+    this.errors = errors;
   }
 }
 
@@ -98,7 +100,7 @@ async function requisitar<T>(
       throw err;
     }
     if (isProblem(err)) {
-      throw new ErroApiAlunos(err.status, err.detail || err.title || 'Falha na requisição.');
+      throw new ErroApiAlunos(err.status, err.detail || err.title || 'Falha na requisição.', err.errors);
     }
     if (err instanceof ErroApiAlunos) throw err;
     const msg = err instanceof Error ? err.message : 'Não foi possível concluir a operação.';

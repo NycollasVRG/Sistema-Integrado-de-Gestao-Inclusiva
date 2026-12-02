@@ -1,5 +1,6 @@
 package com.br.CLAI.dto.request;
 
+import com.br.CLAI.validation.DataAnoValido;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
@@ -14,6 +15,7 @@ public record AtaCompromissoRequestDTO(
         UUID responsavelId,
 
         @NotNull(message = "O prazo do compromisso é obrigatório")
+        @DataAnoValido(message = "O prazo do compromisso deve possuir um ano válido de 4 dígitos (entre 1900 e 2100)")
         LocalDate prazo
 ) {
 }

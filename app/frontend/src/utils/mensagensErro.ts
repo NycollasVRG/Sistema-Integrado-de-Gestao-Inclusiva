@@ -149,3 +149,24 @@ export function sanitizarMensagemTexto(
 ): string {
   return sanitizarDetalhe(mensagem ?? undefined, fallback);
 }
+
+/**
+ * Monta um resumo claro e específico indicando exatamente quais campos possuem erro.
+ * Quando há apenas 1 erro, exibe diretamente a mensagem daquele campo.
+ */
+export function resumirErrosCampos(
+  erros: Record<string, string | undefined>,
+  rotulos?: Record<string, string>,
+): string {
+  const entradas = Object.entries(erros).filter(
+    (entry): entry is [string, string] => Boolean(entry[1] && entry[1].trim()),
+  );
+  if (entradas.length === 0) {
+    return 'Verifique os campos destacados abaixo.';
+  }
+  if (entradas.length === 1) {
+    return entradas[0][1];
+  }
+  const nomes = entradas.map(([chave]) => rotulos?.[chave] ?? chave);
+  return `Corrija os campos destacados (${entradas.length}): ${nomes.join(', ')}.`;
+}

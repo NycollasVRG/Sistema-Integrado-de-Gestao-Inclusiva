@@ -26,7 +26,10 @@ import {
   type TipoRelatorio,
 } from '../types/rai';
 import { imprimirAnexoVRai } from '../utils/impressaoAnexosClai';
-import { dataLocalISO } from '../utils/data';
+import { dataLocalISO, validarDataCampo } from '../utils/data';
+import { formatarPeriodoLetivo, validarPeriodoLetivo } from '../utils/periodoLetivo';
+import { resumirErrosCampos } from '../utils/mensagensErro';
+import { CampoDataBr } from './CampoDataBr';
 import { ConfirmModal } from './ConfirmModal';
 
 const VALOR_NOVO_RAI = '__NOVO_RAI__';
@@ -156,9 +159,26 @@ export const FormularioRai: React.FC<FormularioRaiProps> = ({
   const assinaturaInicial = raiExistente?.assinaturaDocente ?? raiExistente?.docente ?? docentePadrao;
   const [assinaturaDocente, setAssinaturaDocente] = useState<string>(assinaturaInicial);
 
+  const [errosCampos, setErrosCampos] = useState<Record<string, string>>({});
   const [erroFormulario, setErroFormulario] = useState<string | null>(null);
   const [confirmarExclusao, setConfirmarExclusao] = useState<boolean>(false);
   const [acaoPendente, setAcaoPendente] = useState<(() => void) | null>(null);
+
+  const limparErroCampo = (campo: string) => {
+    setErrosCampos((prev) => {
+      if (!prev[campo]) return prev;
+      const next = { ...prev };
+      delete next[campo];
+      return next;
+    });
+  };
+
+  const classeCampo = (campo: string, extra = '') =>
+    `w-full px-3 py-2.5 border rounded-lg text-sm focus:outline-none focus:ring-2 transition-colors ${
+      errosCampos[campo]
+        ? 'border-ifpb-red focus:ring-red-200 bg-red-50/30'
+        : 'border-gray-300 focus:border-ifpb-teal focus:ring-ifpb-tealLight'
+    } ${extra}`.trim();
 
   const habilidadesIniciais: RaiHabilidadeDTO[] =
     raiExistente?.habilidadesDesenvolvidas && raiExistente.habilidadesDesenvolvidas.length > 0
@@ -263,16 +283,50 @@ export const FormularioRai: React.FC<FormularioRaiProps> = ({
 
   const handleSalvar = async () => {
     setErroFormulario(null);
-    if (!periodoLetivo.trim() || !componenteCurricular.trim() || !docente.trim() || !parecer.trim()) {
+    const novosErros: Record<string, string> = {};
+
+    const erroPeriodo = validarPeriodoLetivo(periodoLetivo, {
+      obrigatorio: true,
+      rotulo: 'Período letivo',
+    });
+    if (erroPeriodo) novosErros.periodoLetivo = erroPeriodo;
+
+    if (!componenteCurricular.trim()) {
+      novosErros.componenteCurricular = 'O componente curricular é obrigatório.';
+    }
+    if (!docente.trim()) {
+      novosErros.docente = 'O nome do(a) docente é obrigatório.';
+    }
+    if (!parecer.trim()) {
+      novosErros.parecer = 'O parecer pedagógico é obrigatório.';
+    }
+    const erroData = validarDataCampo(dataRelatorio, {
+      obrigatoria: false,
+      rotulo: 'Data do relatório',
+    });
+    if (erroData) novosErros.dataRelatorio = erroData;
+
+    setErrosCampos(novosErros);
+    if (Object.keys(novosErros).length > 0) {
       setErroFormulario(
-        'Preencha Período letivo, Componente Curricular, Docente e Parecer para salvar o Anexo V.'
+        resumirErrosCampos(novosErros, {
+          periodoLetivo: 'Período letivo',
+          componenteCurricular: 'Componente curricular',
+          docente: 'Docente',
+          parecer: 'Parecer pedagógico',
+          dataRelatorio: 'Data do relatório',
+        }),
       );
       return;
     }
+
     try {
       await onSalvar(montarPayload());
     } catch (err: unknown) {
       const prob = err as Partial<ProblemDetailRFC9457>;
+      if (prob?.errors && typeof prob.errors === 'object') {
+        setErrosCampos(prob.errors);
+      }
       setErroFormulario(prob?.detail || prob?.title || 'Falha ao salvar o Relatório (Anexo V).');
     }
   };
@@ -472,13 +526,24 @@ export const FormularioRai: React.FC<FormularioRaiProps> = ({
               <input
                 id="rai-periodoLetivo"
                 type="text"
-                maxLength={30}
+                inputMode="numeric"
+                maxLength={6}
                 value={periodoLetivo}
                 disabled={isLoading}
-                onChange={(e) => setPeriodoLetivo(e.target.value)}
+                onChange={(e) => {
+                  setPeriodoLetivo(formatarPeriodoLetivo(e.target.value));
+                  limparErroCampo('periodoLetivo');
+                }}
                 placeholder="Ex.: 2026.1"
-                className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm"
+                aria-invalid={!!errosCampos.periodoLetivo}
+                className={classeCampo('periodoLetivo', 'bg-white')}
               />
+              {errosCampos.periodoLetivo && (
+                <p className="text-xs text-ifpb-red font-semibold flex items-center">
+                  <AlertTriangle className="w-3.5 h-3.5 mr-1 shrink-0" />
+                  {errosCampos.periodoLetivo}
+                </p>
+              )}
             </div>
             <div className="space-y-1">
               <label htmlFor="rai-componente" className="text-xs font-bold text-ifpb-dark uppercase">
@@ -490,10 +555,20 @@ export const FormularioRai: React.FC<FormularioRaiProps> = ({
                 maxLength={200}
                 value={componenteCurricular}
                 disabled={isLoading}
-                onChange={(e) => setComponenteCurricular(e.target.value)}
+                onChange={(e) => {
+                  setComponenteCurricular(e.target.value);
+                  limparErroCampo('componenteCurricular');
+                }}
                 placeholder="Ex.: Algoritmos e Programação"
-                className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm"
+                aria-invalid={!!errosCampos.componenteCurricular}
+                className={classeCampo('componenteCurricular', 'bg-white')}
               />
+              {errosCampos.componenteCurricular && (
+                <p className="text-xs text-ifpb-red font-semibold flex items-center">
+                  <AlertTriangle className="w-3.5 h-3.5 mr-1 shrink-0" />
+                  {errosCampos.componenteCurricular}
+                </p>
+              )}
             </div>
             <div className="space-y-1">
               <label htmlFor="rai-docente" className="text-xs font-bold text-ifpb-dark uppercase">
@@ -505,10 +580,20 @@ export const FormularioRai: React.FC<FormularioRaiProps> = ({
                 maxLength={255}
                 value={docente}
                 disabled={isLoading}
-                onChange={(e) => setDocente(e.target.value)}
+                onChange={(e) => {
+                  setDocente(e.target.value);
+                  limparErroCampo('docente');
+                }}
                 placeholder="Nome completo do(a) docente"
-                className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm"
+                aria-invalid={!!errosCampos.docente}
+                className={classeCampo('docente', 'bg-white')}
               />
+              {errosCampos.docente && (
+                <p className="text-xs text-ifpb-red font-semibold flex items-center">
+                  <AlertTriangle className="w-3.5 h-3.5 mr-1 shrink-0" />
+                  {errosCampos.docente}
+                </p>
+              )}
             </div>
           </div>
 
@@ -766,10 +851,20 @@ export const FormularioRai: React.FC<FormularioRaiProps> = ({
             rows={6}
             value={parecer}
             disabled={isLoading}
-            onChange={(e) => setParecer(e.target.value)}
-            className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm"
+            onChange={(e) => {
+              setParecer(e.target.value);
+              limparErroCampo('parecer');
+            }}
+            aria-invalid={!!errosCampos.parecer}
+            className={classeCampo('parecer')}
             placeholder="Elabore o parecer pedagógico completo do período..."
           />
+          {errosCampos.parecer && (
+            <p className="text-xs text-ifpb-red font-semibold flex items-center">
+              <AlertTriangle className="w-3.5 h-3.5 mr-1 shrink-0" />
+              {errosCampos.parecer}
+            </p>
+          )}
         </section>
 
         {/* Data e Assinatura do Docente */}
@@ -780,14 +875,23 @@ export const FormularioRai: React.FC<FormularioRaiProps> = ({
               <label htmlFor="rai-data" className="text-xs font-bold text-ifpb-dark uppercase">
                 Data
               </label>
-              <input
+              <CampoDataBr
                 id="rai-data"
-                type="date"
                 value={dataRelatorio}
                 disabled={isLoading}
-                onChange={(e) => setDataRelatorio(e.target.value)}
-                className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm bg-white"
+                aria-invalid={!!errosCampos.dataRelatorio}
+                onChange={(valor) => {
+                  setDataRelatorio(valor);
+                  limparErroCampo('dataRelatorio');
+                }}
+                className={classeCampo('dataRelatorio', 'bg-white')}
               />
+              {errosCampos.dataRelatorio && (
+                <p className="text-xs text-ifpb-red font-semibold flex items-center">
+                  <AlertTriangle className="w-3.5 h-3.5 mr-1 shrink-0" />
+                  {errosCampos.dataRelatorio}
+                </p>
+              )}
             </div>
             <div className="space-y-1 md:col-span-2">
               <label htmlFor="rai-assinatura" className="text-xs font-bold text-ifpb-dark uppercase">

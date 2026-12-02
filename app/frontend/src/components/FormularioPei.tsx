@@ -23,6 +23,8 @@ import { isProblem } from '../services/apiClient';
 import { PeiService } from '../services/peiService';
 import { ROTULO_ROLE, type Role } from '../types/auth';
 import { imprimirAnexoIIIPei } from '../utils/impressaoAnexosClai';
+import { formatarPeriodoLetivo, validarPeriodoLetivo } from '../utils/periodoLetivo';
+import type { ProblemDetailRFC9457 } from '../types/estudoDeCaso';
 import { ConfirmModal } from './ConfirmModal';
 
 const CARGOS_ANEXOS_PEI: Role[] = [
@@ -114,6 +116,7 @@ export const FormularioPei: React.FC<FormularioPeiProps> = ({
   ]);
 
   const [erros, setErros] = useState<Record<string, string>>({});
+  const [erroFormulario, setErroFormulario] = useState<string | null>(null);
   const [tentouSalvar, setTentouSalvar] = useState<boolean>(false);
   const [acaoPendente, setAcaoPendente] = useState<(() => void) | null>(null);
 
@@ -192,22 +195,35 @@ export const FormularioPei: React.FC<FormularioPeiProps> = ({
   const validarCampos = (valores: DadosFormularioPei): Record<string, string> => {
     const novosErros: Record<string, string> = {};
     (Object.keys(mensagensObrigatorias) as CampoObrigatorioPei[]).forEach((campo) => {
+      if (campo === 'semestreAno') return;
       if (!valores[campo].trim()) {
         novosErros[campo] = mensagensObrigatorias[campo];
       }
     });
-    if (valores.semestreAno.trim().length > 30) {
-      novosErros.semestreAno = 'O Semestre/Ano deve ter no máximo 30 caracteres.';
+    const erroSemestre = validarPeriodoLetivo(valores.semestreAno, {
+      obrigatorio: true,
+      rotulo: 'Semestre/Ano',
+    });
+    if (erroSemestre) {
+      novosErros.semestreAno = erroSemestre;
     }
     return novosErros;
   };
 
   const atualizarCampo = (campo: CampoObrigatorioPei, valor: string, setter: (v: string) => void) => {
-    setter(valor);
+    const valorTratado = campo === 'semestreAno' ? formatarPeriodoLetivo(valor) : valor;
+    setter(valorTratado);
     if (tentouSalvar) {
       setErros((prev) => {
         const next = { ...prev };
-        if (!valor.trim()) {
+        if (campo === 'semestreAno') {
+          const erroSemestre = validarPeriodoLetivo(valorTratado, {
+            obrigatorio: true,
+            rotulo: 'Semestre/Ano',
+          });
+          if (erroSemestre) next.semestreAno = erroSemestre;
+          else delete next.semestreAno;
+        } else if (!valorTratado.trim()) {
           next[campo] = mensagensObrigatorias[campo];
         } else {
           delete next[campo];
@@ -235,12 +251,21 @@ export const FormularioPei: React.FC<FormularioPeiProps> = ({
 
   const handleSalvar = async () => {
     setTentouSalvar(true);
+    setErroFormulario(null);
     const valores = montarValoresAtuais();
     const novosErros = validarCampos(valores);
     setErros(novosErros);
     if (Object.keys(novosErros).length > 0) return;
 
-    await onSalvar(valores);
+    try {
+      await onSalvar(valores);
+    } catch (err: unknown) {
+      const prob = err as Partial<ProblemDetailRFC9457>;
+      if (prob?.errors && typeof prob.errors === 'object') {
+        setErros(prob.errors);
+      }
+      setErroFormulario(prob?.detail || prob?.title || 'Não foi possível salvar o PEI.');
+    }
   };
 
   const classeInput = (erro?: string) =>
@@ -347,17 +372,21 @@ export const FormularioPei: React.FC<FormularioPeiProps> = ({
       </div>
 
       <form onSubmit={(e) => e.preventDefault()} className="p-6 sm:p-8 space-y-8">
-        {tentouSalvar && listaErros.length > 0 && (
+        {tentouSalvar && (listaErros.length > 0 || erroFormulario) && (
           <div className="bg-red-50 border-l-4 border-ifpb-red p-4 rounded-r-lg space-y-1" role="alert">
             <div className="flex items-center text-sm font-bold text-red-800">
-              <AlertTriangle className="w-5 h-5 text-ifpb-red mr-2" />
-              Campos obrigatórios do Anexo III não preenchidos
+              <AlertTriangle className="w-5 h-5 text-ifpb-red mr-2 shrink-0" />
+              {listaErros.length > 0
+                ? 'Corrija os campos destacados do Anexo III'
+                : erroFormulario}
             </div>
-            <ul className="list-disc list-inside text-xs text-red-700 space-y-0.5 pt-1">
-              {listaErros.map((msg, idx) => (
-                <li key={idx}>{msg}</li>
-              ))}
-            </ul>
+            {listaErros.length > 0 && (
+              <ul className="list-disc list-inside text-xs text-red-700 space-y-0.5 pt-1">
+                {listaErros.map((msg, idx) => (
+                  <li key={idx}>{msg}</li>
+                ))}
+              </ul>
+            )}
           </div>
         )}
 
@@ -386,7 +415,8 @@ export const FormularioPei: React.FC<FormularioPeiProps> = ({
               <input
                 id="pei-semestre-ano"
                 type="text"
-                maxLength={30}
+                inputMode="numeric"
+                maxLength={6}
                 value={semestreAno}
                 disabled={isLoading}
                 onChange={(e) => atualizarCampo('semestreAno', e.target.value, setSemestreAno)}

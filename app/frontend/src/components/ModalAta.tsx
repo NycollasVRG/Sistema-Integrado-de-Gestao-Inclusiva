@@ -12,8 +12,11 @@ import {
   Users,
 } from 'lucide-react';
 import { ModalBase } from './ModalBase';
+import { CampoDataBr, CampoDataHoraBr } from './CampoDataBr';
 import { AtaService } from '../services/ataService';
 import { isProblem } from '../services/apiClient';
+import { dataBrParaIso, dataHoraBrParaIso, validarDataCampo, validarDataHoraCampo } from '../utils/data';
+import { resumirErrosCampos } from '../utils/mensagensErro';
 import { useAuth } from '../contexts/AuthContext';
 import type { AlunoModalData } from '../types/prontuarioAcoes';
 import type {
@@ -133,7 +136,17 @@ const ModalAtaConteudo: React.FC<ModalAtaProps> = ({
   const [participantes, setParticipantes] = useState<ParticipanteLinha[]>([]);
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [errosCampos, setErrosCampos] = useState<Record<string, string>>({});
   const [operacao, setOperacao] = useState<Operacao>(null);
+
+  const limparErroCampo = (campo: string) => {
+    setErrosCampos((prev) => {
+      if (!prev[campo]) return prev;
+      const next = { ...prev };
+      delete next[campo];
+      return next;
+    });
+  };
 
   // Assinaturas congelam o hash do conteúdo; alterar os campos originais invalida a coleta.
   const assinaturasColetadas = (ataAtual?.assinaturas.length ?? 0) > 0;
@@ -170,36 +183,68 @@ const ModalAtaConteudo: React.FC<ModalAtaProps> = ({
     );
   };
 
-  const validarCampos = (): string | null => {
-    if (!tipoReuniao) return 'Selecione o tipo de reunião.';
-    if (!dataReuniao) return 'Informe a data e a hora da reunião.';
-    if (!pauta.trim()) return 'A pauta da reunião é obrigatória.';
-    if (localReuniao.length > 255) return 'O local da reunião deve ter no máximo 255 caracteres.';
-    for (const item of compromissos) {
-      if (!item.descricao.trim()) return 'Descreva todos os compromissos adicionados.';
-      if (!item.responsavelId) return 'Selecione o responsável de cada compromisso.';
-      if (!item.prazo) return 'Informe o prazo de todos os compromissos.';
+  const validarCampos = (): Record<string, string> => {
+    const erros: Record<string, string> = {};
+    if (!tipoReuniao) erros.tipoReuniao = 'Selecione o tipo de reunião.';
+
+    const erroDataHora = validarDataHoraCampo(dataReuniao, {
+      obrigatoria: true,
+      rotulo: 'Data e hora da reunião',
+    });
+    if (erroDataHora) erros.dataReuniao = erroDataHora;
+
+    if (!pauta.trim()) erros.pauta = 'A pauta da reunião é obrigatória.';
+    if (localReuniao.length > 255) {
+      erros.localReuniao = 'O local da reunião deve ter no máximo 255 caracteres.';
     }
-    return null;
+
+    compromissos.forEach((item, idx) => {
+      if (!item.descricao.trim()) {
+        erros[`compromissos[${idx}].descricao`] = `Descreva o compromisso ${idx + 1}.`;
+      }
+      if (!item.responsavelId) {
+        erros[`compromissos[${idx}].responsavelId`] = `Selecione o responsável do compromisso ${idx + 1}.`;
+      }
+      const erroPrazo = validarDataCampo(item.prazo, {
+        obrigatoria: true,
+        rotulo: `Prazo do compromisso ${idx + 1}`,
+      });
+      if (erroPrazo) {
+        erros[`compromissos[${idx}].prazo`] = erroPrazo;
+      }
+    });
+
+    return erros;
   };
 
-  const dadosAta = (): AtaReuniaoUpdateDTO => ({
-    tipoReuniao,
-    dataReuniao: dataReuniao.length === 16 ? `${dataReuniao}:00` : dataReuniao,
-    localReuniao: localReuniao.trim() || null,
-    pauta: pauta.trim(),
-    deliberacoes: deliberacoes.trim() || null,
-    compromissos: compromissos.map((c) => ({
-      descricao: c.descricao.trim(),
-      responsavelId: c.responsavelId,
-      prazo: c.prazo,
-    })),
-  });
+  const dadosAta = (): AtaReuniaoUpdateDTO => {
+    const dataReuniaoIso = dataHoraBrParaIso(dataReuniao) ?? dataReuniao;
+    return {
+      tipoReuniao,
+      dataReuniao: dataReuniaoIso.length === 16 ? `${dataReuniaoIso}:00` : dataReuniaoIso,
+      localReuniao: localReuniao.trim() || null,
+      pauta: pauta.trim(),
+      deliberacoes: deliberacoes.trim() || null,
+      compromissos: compromissos.map((c) => ({
+        descricao: c.descricao.trim(),
+        responsavelId: c.responsavelId,
+        prazo: dataBrParaIso(c.prazo) ?? c.prazo,
+      })),
+    };
+  };
 
   const salvarRascunho = async () => {
-    const invalido = validarCampos();
-    if (invalido) {
-      setErro(invalido);
+    const novosErros = validarCampos();
+    setErrosCampos(novosErros);
+    if (Object.keys(novosErros).length > 0) {
+      setErro(
+        resumirErrosCampos(novosErros, {
+          tipoReuniao: 'Tipo de reunião',
+          dataReuniao: 'Data e hora da reunião',
+          localReuniao: 'Local da reunião',
+          pauta: 'Pauta',
+        }),
+      );
       return;
     }
     setErro(null);
@@ -212,6 +257,9 @@ const ModalAtaConteudo: React.FC<ModalAtaProps> = ({
       setAtaAtual(salva);
       await onSuccess(salva, ataAtual ? 'ATUALIZADO' : 'CRIADO');
     } catch (e: unknown) {
+      if (isProblem(e) && e.errors && typeof e.errors === 'object') {
+        setErrosCampos(e.errors);
+      }
       setErro(mensagemErro(e, 'Não foi possível salvar o rascunho da ata.'));
     } finally {
       setOperacao(null);
@@ -389,13 +437,22 @@ const ModalAtaConteudo: React.FC<ModalAtaProps> = ({
               </select>
             </label>
             <label className="space-y-1">
-              <span className="block text-xs font-bold uppercase text-ifpb-dark">Data e hora da reunião</span>
-              <input
-                type="datetime-local"
+              <span className="block text-xs font-bold uppercase text-ifpb-dark">Data e hora da reunião <span className="text-ifpb-red">*</span></span>
+              <CampoDataHoraBr
                 value={dataReuniao}
-                onChange={(e) => setDataReuniao(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white"
+                disabled={!podeEditarCampos || ocupado}
+                onChange={(valor) => {
+                  setDataReuniao(valor);
+                  limparErroCampo('dataReuniao');
+                }}
+                aria-invalid={!!errosCampos.dataReuniao}
+                className={`w-full rounded-lg border px-3 py-2 text-sm bg-white ${
+                  errosCampos.dataReuniao ? 'border-ifpb-red bg-red-50/30' : 'border-gray-300'
+                }`}
               />
+              {errosCampos.dataReuniao && (
+                <p className="text-xs text-ifpb-red font-semibold">{errosCampos.dataReuniao}</p>
+              )}
             </label>
           </div>
 
@@ -405,21 +462,38 @@ const ModalAtaConteudo: React.FC<ModalAtaProps> = ({
               type="text"
               maxLength={255}
               value={localReuniao}
-              onChange={(e) => setLocalReuniao(e.target.value)}
+              onChange={(e) => {
+                setLocalReuniao(e.target.value);
+                limparErroCampo('localReuniao');
+              }}
               placeholder="Ex.: Sala de coordenação do CLAI"
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              className={`w-full rounded-lg border px-3 py-2 text-sm ${
+                errosCampos.localReuniao ? 'border-ifpb-red bg-red-50/30' : 'border-gray-300'
+              }`}
             />
+            {errosCampos.localReuniao && (
+              <p className="text-xs text-ifpb-red font-semibold">{errosCampos.localReuniao}</p>
+            )}
           </label>
 
           <label className="block space-y-1">
             <span className="block text-xs font-bold uppercase text-ifpb-dark">Pauta <span className="text-ifpb-red">*</span></span>
             <textarea
               value={pauta}
-              onChange={(e) => setPauta(e.target.value)}
+              onChange={(e) => {
+                setPauta(e.target.value);
+                limparErroCampo('pauta');
+              }}
               rows={3}
               placeholder="Temas tratados na reunião"
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm resize-y"
+              aria-invalid={!!errosCampos.pauta}
+              className={`w-full rounded-lg border px-3 py-2 text-sm resize-y ${
+                errosCampos.pauta ? 'border-ifpb-red bg-red-50/30' : 'border-gray-300'
+              }`}
             />
+            {errosCampos.pauta && (
+              <p className="text-xs text-ifpb-red font-semibold">{errosCampos.pauta}</p>
+            )}
           </label>
 
           <label className="block space-y-1">
@@ -458,44 +532,67 @@ const ModalAtaConteudo: React.FC<ModalAtaProps> = ({
             )}
 
             {compromissos.map((item, indice) => (
-              <div key={item.chave} className="grid grid-cols-1 sm:grid-cols-[1fr_150px_130px_auto] gap-2 items-end rounded-md bg-gray-50 p-2">
-                <label className="space-y-1">
-                  <span className="block text-[10px] font-bold uppercase text-gray-600">Compromisso {indice + 1}</span>
-                  <input
-                    type="text"
-                    value={item.descricao}
-                    onChange={(e) => atualizarCompromisso(item.chave, 'descricao', e.target.value)}
-                    placeholder="O que foi acordado"
-                    className="w-full rounded border border-gray-300 px-2 py-1.5 text-xs"
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="block text-[10px] font-bold uppercase text-gray-600">Responsável</span>
-                  <input
-                    type="text"
-                    value={item.responsavelNome}
-                    readOnly
-                    title={item.responsavelId}
-                    className="w-full rounded border border-gray-200 bg-gray-100 px-2 py-1.5 text-xs text-gray-600"
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="block text-[10px] font-bold uppercase text-gray-600">Prazo</span>
-                  <input
-                    type="date"
-                    value={item.prazo}
-                    onChange={(e) => atualizarCompromisso(item.chave, 'prazo', e.target.value)}
-                    className="w-full rounded border border-gray-300 px-2 py-1.5 text-xs"
-                  />
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setCompromissos((prev) => prev.filter((c) => c.chave !== item.chave))}
-                  aria-label={`Remover compromisso ${indice + 1}`}
-                  className="p-1.5 rounded text-red-600 hover:bg-red-50 cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+              <div key={item.chave} className="rounded-md bg-gray-50 p-2 space-y-1">
+                <div className="grid grid-cols-1 sm:grid-cols-[1fr_150px_160px_auto] gap-2 items-end">
+                  <label className="space-y-1">
+                    <span className="block text-[10px] font-bold uppercase text-gray-600">Compromisso {indice + 1}</span>
+                    <input
+                      type="text"
+                      value={item.descricao}
+                      onChange={(e) => {
+                        atualizarCompromisso(item.chave, 'descricao', e.target.value);
+                        limparErroCampo(`compromissos[${indice}].descricao`);
+                      }}
+                      placeholder="O que foi acordado"
+                      className={`w-full rounded border px-2 py-1.5 text-xs ${
+                        errosCampos[`compromissos[${indice}].descricao`]
+                          ? 'border-ifpb-red bg-red-50/30'
+                          : 'border-gray-300'
+                      }`}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="block text-[10px] font-bold uppercase text-gray-600">Responsável</span>
+                    <input
+                      type="text"
+                      value={item.responsavelNome}
+                      readOnly
+                      title={item.responsavelId}
+                      className="w-full rounded border border-gray-200 bg-gray-100 px-2 py-1.5 text-xs text-gray-600"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="block text-[10px] font-bold uppercase text-gray-600">Prazo</span>
+                    <CampoDataBr
+                      value={item.prazo}
+                      disabled={!podeEditarCampos || ocupado}
+                      onChange={(valor) => {
+                        atualizarCompromisso(item.chave, 'prazo', valor);
+                        limparErroCampo(`compromissos[${indice}].prazo`);
+                      }}
+                      className={`w-full rounded border px-2 py-1.5 text-xs bg-white ${
+                        errosCampos[`compromissos[${indice}].prazo`]
+                          ? 'border-ifpb-red bg-red-50/30'
+                          : 'border-gray-300'
+                      }`}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setCompromissos((prev) => prev.filter((c) => c.chave !== item.chave))}
+                    aria-label={`Remover compromisso ${indice + 1}`}
+                    className="p-1.5 rounded text-red-600 hover:bg-red-50 cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+                {(errosCampos[`compromissos[${indice}].descricao`] ||
+                  errosCampos[`compromissos[${indice}].prazo`]) && (
+                  <p className="text-[11px] text-ifpb-red font-semibold">
+                    {errosCampos[`compromissos[${indice}].descricao`] ||
+                      errosCampos[`compromissos[${indice}].prazo`]}
+                  </p>
+                )}
               </div>
             ))}
           </div>

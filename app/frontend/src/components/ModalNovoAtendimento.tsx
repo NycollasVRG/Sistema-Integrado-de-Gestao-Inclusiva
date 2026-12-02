@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  Calendar,
   CheckCircle2,
   RotateCcw,
   Save,
@@ -11,6 +10,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { ModalBase } from './ModalBase';
+import { CampoDataBr } from './CampoDataBr';
 import { ConfirmModal } from './ConfirmModal';
 import { ModalAlunoHeader } from './ModalAlunoHeader';
 import { ProntuarioService } from '../services/prontuarioService';
@@ -27,7 +27,7 @@ import type {
   NovoAtendimentoResponseDTO,
   TipoAtendimento,
 } from '../types/prontuarioAcoes';
-import { dataLocalISO } from '../utils/data';
+import { dataBrParaIso, dataLocalISO, validarDataCampo } from '../utils/data';
 import { OPCOES_TIPO_ATENDIMENTO } from '../utils/atendimento';
 
 export interface ModalNovoAtendimentoProps {
@@ -94,6 +94,7 @@ const ConteudoModalNovoAtendimento: React.FC<ModalNovoAtendimentoProps> = ({
   const [descricao, setDescricao] = useState<string>(inicial.descricao);
   const [encaminhamentos, setEncaminhamentos] = useState<string>(inicial.encaminhamentos);
 
+  const [erroData, setErroData] = useState<string | null>(null);
   const [erroDescricao, setErroDescricao] = useState<string | null>(null);
   const [erroProfissional, setErroProfissional] = useState<string | null>(null);
   const [erroEnvio, setErroEnvio] = useState<string | null>(null);
@@ -195,6 +196,17 @@ const ConteudoModalNovoAtendimento: React.FC<ModalNovoAtendimentoProps> = ({
 
     let possuiErro = false;
 
+    const erroDataValidacao = validarDataCampo(dataAtendimento, {
+      obrigatoria: true,
+      rotulo: 'Data do atendimento',
+    });
+    if (erroDataValidacao) {
+      setErroData(erroDataValidacao);
+      possuiErro = true;
+    } else {
+      setErroData(null);
+    }
+
     if (!profissionalResponsavel.trim()) {
       setErroProfissional('Informe o profissional ou setor responsável pelo atendimento.');
       possuiErro = true;
@@ -220,7 +232,7 @@ const ConteudoModalNovoAtendimento: React.FC<ModalNovoAtendimentoProps> = ({
       const criado = await ProntuarioService.criarAtendimento({
         alunoId: aluno.id,
         tipoAtendimento,
-        dataAtendimento,
+        dataAtendimento: dataBrParaIso(dataAtendimento) ?? dataAtendimento,
         profissionalResponsavel: profissionalResponsavel.trim(),
         descricao: descricao.trim(),
         encaminhamentos: encaminhamentos.trim() || undefined,
@@ -357,17 +369,27 @@ const ConteudoModalNovoAtendimento: React.FC<ModalNovoAtendimentoProps> = ({
             >
               Data do Atendimento <span className="text-ifpb-red">*</span>
             </label>
-            <div className="relative">
-              <input
-                id="atendimento-data"
-                type="date"
-                value={dataAtendimento}
-                onChange={(e) => setDataAtendimento(e.target.value)}
-                disabled={isSubmitting}
-                className="w-full pl-3 pr-8 py-2 rounded-lg text-xs border border-gray-300 bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-ifpb-teal/30 focus:border-ifpb-teal [&::-webkit-calendar-picker-indicator]:opacity-0 cursor-pointer"
-              />
-              <Calendar className="w-3.5 h-3.5 text-gray-400 absolute right-3 top-2.5 pointer-events-none" />
-            </div>
+            <CampoDataBr
+              id="atendimento-data"
+              value={dataAtendimento}
+              onChange={(valor) => {
+                setDataAtendimento(valor);
+                setErroData(null);
+              }}
+              disabled={isSubmitting}
+              aria-invalid={!!erroData}
+              className={`w-full px-3 py-2 rounded-lg text-xs border bg-white text-gray-800 focus:outline-none focus:ring-2 ${
+                erroData
+                  ? 'border-ifpb-red focus:ring-red-200'
+                  : 'border-gray-300 focus:ring-ifpb-teal/30 focus:border-ifpb-teal'
+              }`}
+            />
+            {erroData && (
+              <p className="mt-1 text-xs text-ifpb-red flex items-center">
+                <AlertTriangle className="w-3.5 h-3.5 mr-1 shrink-0" />
+                {erroData}
+              </p>
+            )}
           </div>
         </div>
 
