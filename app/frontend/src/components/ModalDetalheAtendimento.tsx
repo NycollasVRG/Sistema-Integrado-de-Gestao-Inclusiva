@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Lock, Pencil, Stethoscope, Timer, X } from 'lucide-react';
 import { ModalBase } from './ModalBase';
+import { CampoDataBr } from './CampoDataBr';
 import { useAuth } from '../contexts/AuthContext';
 import { useAgora } from '../hooks/useAgora';
 import { ProntuarioService } from '../services/prontuarioService';
 import { isAbortError, toProblem } from '../services/apiClient';
+import { dataBrParaIso, validarDataCampo } from '../utils/data';
 import type { NovoAtendimentoResponseDTO, TipoAtendimento } from '../types/prontuarioAcoes';
 import {
   MENSAGEM_BLOQUEIO,
@@ -135,16 +137,20 @@ export const ModalDetalheAtendimento: React.FC<ModalDetalheAtendimentoProps> = (
     e.preventDefault();
     if (!atendimento || !form || !edicaoLiberada) return;
 
+    const erroData = validarDataCampo(form.dataAtendimento, {
+      obrigatoria: true,
+      rotulo: 'Data do atendimento',
+    });
+    if (erroData) {
+      setErroForm(erroData);
+      return;
+    }
     if (!form.profissionalResponsavel.trim()) {
       setErroForm('Informe o profissional ou setor responsável pelo atendimento.');
       return;
     }
     if (!form.descricao.trim()) {
       setErroForm('O relato/descrição do atendimento é obrigatório.');
-      return;
-    }
-    if (!form.dataAtendimento) {
-      setErroForm('Informe a data do atendimento.');
       return;
     }
 
@@ -154,7 +160,7 @@ export const ModalDetalheAtendimento: React.FC<ModalDetalheAtendimentoProps> = (
     try {
       const atualizado = await ProntuarioService.atualizarAtendimento(atendimento.id, {
         tipoAtendimento: form.tipoAtendimento,
-        dataAtendimento: form.dataAtendimento,
+        dataAtendimento: dataBrParaIso(form.dataAtendimento) ?? form.dataAtendimento,
         profissionalResponsavel: form.profissionalResponsavel,
         descricao: form.descricao,
         encaminhamentos: form.encaminhamentos,
@@ -336,11 +342,10 @@ export const ModalDetalheAtendimento: React.FC<ModalDetalheAtendimentoProps> = (
                   <label htmlFor="editar-data" className="block text-xs font-bold text-ifpb-dark mb-1">
                     Data do Atendimento
                   </label>
-                  <input
+                  <CampoDataBr
                     id="editar-data"
-                    type="date"
                     value={form.dataAtendimento}
-                    onChange={(e) => mudar('dataAtendimento', e.target.value)}
+                    onChange={(valor) => mudar('dataAtendimento', valor)}
                     disabled={salvando}
                     className={CLASSE_CAMPO}
                   />

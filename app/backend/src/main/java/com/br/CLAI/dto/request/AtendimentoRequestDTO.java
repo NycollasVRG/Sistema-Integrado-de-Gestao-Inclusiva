@@ -1,6 +1,7 @@
 package com.br.CLAI.dto.request;
 
 import com.br.CLAI.domain.enums.TipoAtendimento;
+import com.br.CLAI.validation.DataAnoValido;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -16,6 +17,7 @@ public record AtendimentoRequestDTO(
         TipoAtendimento tipoAtendimento,
 
         @NotNull(message = "A data do atendimento é obrigatória")
+        @DataAnoValido(message = "A data do atendimento deve possuir um ano válido de 4 dígitos (entre 1900 e 2100)")
         LocalDate dataAtendimento,
 
         @NotBlank(message = "O profissional ou setor responsável é obrigatório")

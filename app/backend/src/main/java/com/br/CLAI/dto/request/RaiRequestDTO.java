@@ -1,5 +1,7 @@
 package com.br.CLAI.dto.request;
 
+import com.br.CLAI.validation.DataAnoValido;
+import com.br.CLAI.validation.PeriodoLetivoValido;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -35,6 +37,7 @@ public class RaiRequestDTO {
 
     // Cabeçalho Anexo V
     @Size(max = 30, message = "O período letivo deve ter no máximo 30 caracteres.")
+    @PeriodoLetivoValido(message = "Informe o período letivo no formato AAAA.1 ou AAAA.2 (ex.: 2026.1).")
     private String periodoLetivo;
 
     @Size(max = 200, message = "O componente curricular deve ter no máximo 200 caracteres.")
@@ -69,6 +72,7 @@ public class RaiRequestDTO {
     private List<@Valid RaiHabilidadeDTO> habilidadesDesenvolvidas;
 
     // Rodapé
+    @DataAnoValido(message = "A data do relatório deve possuir um ano válido de 4 dígitos (entre 1900 e 2100).")
     private LocalDate dataRelatorio;
     @Size(max = 255)
     private String assinaturaDocente;

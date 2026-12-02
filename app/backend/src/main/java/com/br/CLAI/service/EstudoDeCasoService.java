@@ -97,6 +97,12 @@ public class EstudoDeCasoService {
         List<IndicadorReutilizavel> indicadores = buscarEValidarIndicadores(dto.indicadoresIds());
         List<EstudoDeCaso> estudosExistentes = repository.findByAlunoId(dto.alunoId());
 
+        if (StatusEstudoCaso.RASCUNHO.equals(dto.status()) && possuiRascunhoAberto(estudosExistentes)) {
+            throw new RegraDeNegocioException(
+                    "Já existe um Estudo de Caso em rascunho para este estudante. Continue a edição ou descarte o rascunho atual antes de iniciar outro."
+            );
+        }
+
         EstudoDeCaso entidade = mapper.toEntity(dto, aluno, indicadores);
         if (StatusEstudoCaso.RASCUNHO.equals(dto.status())) {
             aplicarVersionamento(entidade, estudosExistentes);
@@ -114,6 +120,7 @@ public class EstudoDeCasoService {
      * Inicia um Estudo de Caso em {@link StatusEstudoCaso#RASCUNHO} a partir da aprovação de uma indicação
      * de demanda espontânea (US 10 / TA10.3), preservando eventual estudo ATIVO pré-existente até que o
      * novo estudo seja efetivamente concluído/ativado pela equipe CLAI.
+     * Caso já exista um rascunho aberto para o estudante, reaproveita-o para evitar duplicidade.
      */
     @Transactional
     public EstudoDeCaso iniciarRascunhoPorIndicacao(Aluno aluno, String diagnosticoInicial, UUID usuarioId) {
@@ -123,6 +130,17 @@ public class EstudoDeCasoService {
         }
 
         List<EstudoDeCaso> estudosExistentes = repository.findByAlunoId(aluno.getId());
+        EstudoDeCaso rascunhoExistente = encontrarRascunhoAberto(estudosExistentes);
+        if (rascunhoExistente != null) {
+            if ((rascunhoExistente.getDiagnosticoInicial() == null || rascunhoExistente.getDiagnosticoInicial().isBlank())
+                    && diagnosticoInicial != null && !diagnosticoInicial.isBlank()) {
+                rascunhoExistente.setDiagnosticoInicial(diagnosticoInicial);
+                rascunhoExistente.setAtualizadoPor(usuarioId);
+                return repository.save(rascunhoExistente);
+            }
+            return rascunhoExistente;
+        }
+
         EstudoDeCaso rascunho = new EstudoDeCaso(aluno, StatusEstudoCaso.RASCUNHO, diagnosticoInicial);
         aplicarVersionamento(rascunho, estudosExistentes);
         rascunho.setCriadoPor(usuarioId);
@@ -287,6 +305,12 @@ public class EstudoDeCasoService {
                 ? repository.findByAlunoId(estudoBase.getAluno().getId())
                 : List.of(estudoBase);
 
+        if (possuiRascunhoAberto(estudosExistentes)) {
+            throw new RegraDeNegocioException(
+                    "Já existe uma versão em rascunho aberta para este estudante. Conclua ou descarte o rascunho atual antes de reabrir outra versão."
+            );
+        }
+
         EstudoDeCaso novaVersao = new EstudoDeCaso();
         novaVersao.setAluno(estudoBase.getAluno());
         novaVersao.setStatus(StatusEstudoCaso.RASCUNHO);
@@ -351,6 +375,23 @@ public class EstudoDeCasoService {
         repository.save(estudo);
 
         repository.delete(estudo);
+        repository.flush();
+    }
+
+    private boolean possuiRascunhoAberto(List<EstudoDeCaso> estudos) {
+        return encontrarRascunhoAberto(estudos) != null;
+    }
+
+    private EstudoDeCaso encontrarRascunhoAberto(List<EstudoDeCaso> estudos) {
+        if (estudos == null || estudos.isEmpty()) {
+            return null;
+        }
+        return estudos.stream()
+                .filter(e -> StatusEstudoCaso.RASCUNHO.equals(e.getStatus()))
+                .max(Comparator
+                        .comparing((EstudoDeCaso e) -> e.getVersao() != null ? e.getVersao() : 0)
+                        .thenComparing(EstudoDeCaso::getAtualizadoEm, Comparator.nullsLast(Comparator.naturalOrder())))
+                .orElse(null);
     }
 
     private String resolverNomeUsuario(UUID usuarioId) {

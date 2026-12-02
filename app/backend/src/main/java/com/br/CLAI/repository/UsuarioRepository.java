@@ -1,6 +1,7 @@
 package com.br.CLAI.repository;
 
 import com.br.CLAI.domain.Usuario;
+import com.br.CLAI.domain.enums.Role;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -23,6 +24,12 @@ public interface UsuarioRepository extends JpaRepository<Usuario, UUID> {
     boolean existsByUsernameIgnoreCase(String username);
 
     boolean existsByUsernameIgnoreCaseAndIdNot(String username, UUID id);
+
+    boolean existsByCpf(String cpf);
+
+    boolean existsByCpfAndIdNot(String cpf, UUID id);
+
+    boolean existsByRole(Role role);
 
     List<Usuario> findAllByOrderBySistemaDescNomeAsc();
 

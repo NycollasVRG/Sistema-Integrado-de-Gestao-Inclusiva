@@ -15,6 +15,7 @@ import com.br.CLAI.repository.AcompanhamentoRepository;
 import com.br.CLAI.repository.AlunoRepository;
 import com.br.CLAI.repository.IndicadorReutilizavelRepository;
 import com.br.CLAI.util.BuscaTextualUtils;
+import com.br.CLAI.util.CpfUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -34,6 +35,7 @@ import java.util.UUID;
 public class AlunoService {
 
     private static final String MSG_MATRICULA_DUPLICADA = "Já existe um aluno cadastrado com a matrícula informada.";
+    private static final String MSG_CPF_DUPLICADO = "Já existe um aluno cadastrado com o CPF informado.";
 
     private final AlunoRepository alunoRepository;
     private final IndicadorReutilizavelRepository tagRepository;
@@ -73,9 +75,13 @@ public class AlunoService {
         if (alunoRepository.existsByMatricula(matricula)) {
             throw new ConflitoException(MSG_MATRICULA_DUPLICADA);
         }
+        String cpf = CpfUtils.normalizar(dto.cpf());
+        if (cpf != null && alunoRepository.existsByCpf(cpf)) {
+            throw new ConflitoException(MSG_CPF_DUPLICADO);
+        }
 
         Aluno aluno = new Aluno();
-        aplicarDados(aluno, dto, matricula);
+        aplicarDados(aluno, dto, matricula, cpf);
         aluno.setCriadoPor(usuarioId);
         aluno.setAtualizadoPor(usuarioId);
 
@@ -166,8 +172,12 @@ public class AlunoService {
         if (alunoRepository.existsByMatriculaAndIdNot(matricula, id)) {
             throw new ConflitoException(MSG_MATRICULA_DUPLICADA);
         }
+        String cpf = CpfUtils.normalizar(dto.cpf());
+        if (cpf != null && alunoRepository.existsByCpfAndIdNot(cpf, id)) {
+            throw new ConflitoException(MSG_CPF_DUPLICADO);
+        }
 
-        aplicarDados(aluno, dto, matricula);
+        aplicarDados(aluno, dto, matricula, cpf);
         aluno.setAtualizadoPor(usuarioId);
         aluno.setAtualizadoEm(LocalDateTime.now());
 
@@ -195,9 +205,10 @@ public class AlunoService {
                 .orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado com o ID fornecido."));
     }
 
-    private void aplicarDados(Aluno aluno, AlunoRequestDTO dto, String matricula) {
+    private void aplicarDados(Aluno aluno, AlunoRequestDTO dto, String matricula, String cpf) {
         aluno.setNomeCompleto(dto.nomeCompleto().trim());
         aluno.setMatricula(matricula);
+        aluno.setCpf(cpf);
         aluno.setCurso(dto.curso().trim());
         aluno.setTurma(dto.turma().trim());
         aluno.setFotoUrl(normalizarFotoUrl(dto.fotoUrl()));
@@ -229,6 +240,9 @@ public class AlunoService {
             return alunoRepository.saveAndFlush(aluno);
         } catch (DataIntegrityViolationException e) {
             String msg = e.getMostSpecificCause() != null ? e.getMostSpecificCause().getMessage() : e.getMessage();
+            if (msg != null && msg.toLowerCase(Locale.ROOT).contains("cpf")) {
+                throw new ConflitoException(MSG_CPF_DUPLICADO);
+            }
             if (msg == null || msg.toLowerCase(Locale.ROOT).contains("matricula") || msg.toLowerCase(Locale.ROOT).contains("unique")) {
                 throw new ConflitoException(MSG_MATRICULA_DUPLICADA);
             }

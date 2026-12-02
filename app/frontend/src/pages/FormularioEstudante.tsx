@@ -20,6 +20,18 @@ import type {
   EstudanteResumo,
   TagDificuldadeDTO,
 } from '../types/gestaoEstudantes';
+import { formatarCpf, limparCpf, validarCpf } from '../utils/cpf';
+import { resumirErrosCampos } from '../utils/mensagensErro';
+
+const ROTULOS_ESTUDANTE: Record<string, string> = {
+  nomeCompleto: 'Nome completo',
+  matricula: 'Matrícula',
+  cpf: 'CPF',
+  curso: 'Curso',
+  turma: 'Turma',
+  fotoUrl: 'URL da foto',
+  tagsDificuldadeIds: 'Tags de deficiência',
+};
 
 export interface FormularioEstudanteProps {
   onNotificar?: (tipo: 'sucesso' | 'erro' | 'alerta', titulo: string, mensagem: string) => void;
@@ -45,6 +57,7 @@ function obterEstadoInicial(
   return {
     nomeCompleto: estudante?.nomeCompleto ?? '',
     matricula: estudante?.matricula ?? '',
+    cpf: formatarCpf(estudante?.cpf),
     curso: estudante?.curso ?? '',
     turma: estudante?.turma ?? '',
     fotoUrl: estudante?.fotoUrl ?? '',
@@ -88,8 +101,25 @@ function ConteudoFormularioEstudante({
   const [dados, setDados] = useState<DadosEstudanteFormulario>(estadoInicial);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
+  const [errosCampos, setErrosCampos] = useState<Record<string, string>>({});
   const [confirmarSaida, setConfirmarSaida] = useState(false);
   const [urlPreviewComErro, setUrlPreviewComErro] = useState<string | null>(null);
+
+  const limparErroCampo = (campo: string) => {
+    setErrosCampos((anterior) => {
+      if (!anterior[campo]) return anterior;
+      const proximo = { ...anterior };
+      delete proximo[campo];
+      return proximo;
+    });
+  };
+
+  const classeInput = (campo: string, extra = '') =>
+    `block mt-1 w-full border rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 ${
+      errosCampos[campo]
+        ? 'border-ifpb-red focus:ring-red-200 bg-red-50/30'
+        : 'border-gray-300 focus:ring-ifpb-teal/30 focus:border-ifpb-teal'
+    } ${extra}`.trim();
 
   const ehEdicao = estudante !== null;
   const tagsValidas = useMemo(
@@ -106,6 +136,7 @@ function ConteudoFormularioEstudante({
   const isDirty =
     dados.nomeCompleto !== estadoInicial.nomeCompleto ||
     dados.matricula !== estadoInicial.matricula ||
+    limparCpf(dados.cpf) !== limparCpf(estadoInicial.cpf) ||
     dados.curso !== estadoInicial.curso ||
     dados.turma !== estadoInicial.turma ||
     dados.fotoUrl !== estadoInicial.fotoUrl ||
@@ -119,10 +150,12 @@ function ConteudoFormularioEstudante({
     urlPreviewComErro !== fotoUrlLimpa;
 
   function alterarCampo(
-    campo: 'nomeCompleto' | 'matricula' | 'curso' | 'turma' | 'fotoUrl',
+    campo: 'nomeCompleto' | 'matricula' | 'cpf' | 'curso' | 'turma' | 'fotoUrl',
     valor: string,
   ) {
-    setDados((anterior) => ({ ...anterior, [campo]: valor }));
+    const valorTratado = campo === 'cpf' ? formatarCpf(valor) : valor;
+    setDados((anterior) => ({ ...anterior, [campo]: valorTratado }));
+    limparErroCampo(campo);
     if (erro) setErro('');
   }
 
@@ -133,6 +166,7 @@ function ConteudoFormularioEstudante({
         ? Array.from(new Set([...anterior.tagsDificuldadeIds, id]))
         : anterior.tagsDificuldadeIds.filter((atual) => atual !== id),
     }));
+    limparErroCampo('tagsDificuldadeIds');
     if (erro) setErro('');
   }
 
@@ -151,21 +185,42 @@ function ConteudoFormularioEstudante({
       ...dados,
       nomeCompleto: dados.nomeCompleto.trim(),
       matricula: dados.matricula.trim(),
+      cpf: limparCpf(dados.cpf),
       curso: dados.curso.trim(),
       turma: dados.turma.trim(),
       fotoUrl: dados.fotoUrl.trim(),
     };
 
-    if (!campos.nomeCompleto || !campos.matricula || !campos.curso || !campos.turma) {
-      setErro('Preencha nome completo, matrícula, curso e turma.');
-      return;
+    const novosErros: Record<string, string> = {};
+    if (!campos.nomeCompleto) {
+      novosErros.nomeCompleto = 'O nome completo do estudante é obrigatório.';
+    } else if (campos.nomeCompleto.length < 2) {
+      novosErros.nomeCompleto = 'O nome completo deve ter pelo menos 2 caracteres.';
+    }
+    if (!campos.matricula) {
+      novosErros.matricula = 'A matrícula do estudante é obrigatória.';
+    }
+    if (!campos.cpf) {
+      novosErros.cpf = 'O CPF do estudante é obrigatório.';
+    } else if (!validarCpf(campos.cpf)) {
+      novosErros.cpf = 'CPF inválido. Informe 11 dígitos com dígitos verificadores corretos.';
+    }
+    if (!campos.curso) {
+      novosErros.curso = 'O curso é obrigatório.';
+    }
+    if (!campos.turma) {
+      novosErros.turma = 'A turma é obrigatória.';
     }
     if (campos.fotoUrl && !REGEX_URL_FOTO_SEGURA.test(campos.fotoUrl)) {
-      setErro('A URL da foto deve começar com http://, https:// ou /.');
-      return;
+      novosErros.fotoUrl = 'A URL da foto deve começar com http://, https:// ou /.';
     }
     if (campos.tagsDificuldadeIds.length === 0) {
-      setErro('Selecione pelo menos uma tag de deficiência para salvar o estudante.');
+      novosErros.tagsDificuldadeIds = 'Selecione pelo menos uma tag de deficiência para salvar o estudante.';
+    }
+
+    if (Object.keys(novosErros).length > 0) {
+      setErrosCampos(novosErros);
+      setErro(resumirErrosCampos(novosErros, ROTULOS_ESTUDANTE));
       return;
     }
     if (tagsSemId) {
@@ -177,6 +232,7 @@ function ConteudoFormularioEstudante({
 
     setSalvando(true);
     setErro('');
+    setErrosCampos({});
     try {
       const salvo = estudante
         ? await GestaoEstudantesService.atualizar(estudante.id, campos)
@@ -193,8 +249,18 @@ function ConteudoFormularioEstudante({
       );
       navigate('/estudantes', { state: { mensagemSucesso } });
     } catch (falha: unknown) {
-      if (falha instanceof ErroApiAlunos && falha.status === 409) {
-        setErro('Já existe um estudante cadastrado com essa matrícula. Informe outra matrícula.');
+      if (falha instanceof ErroApiAlunos) {
+        if (falha.errors) {
+          setErrosCampos(falha.errors);
+        }
+        if (falha.status === 409) {
+          setErro(
+            falha.message ||
+              'Já existe um estudante cadastrado com a matrícula ou CPF informados.',
+          );
+        } else {
+          setErro(falha.message || 'Erro inesperado ao salvar estudante.');
+        }
       } else {
         setErro(falha instanceof Error ? falha.message : 'Erro inesperado ao salvar estudante.');
       }
@@ -270,17 +336,21 @@ function ConteudoFormularioEstudante({
             Dados Cadastrais e Acadêmicos
           </h3>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <label className="block text-sm font-medium text-gray-700 md:col-span-2">
               Nome completo <span className="text-ifpb-red">*</span>
               <input
                 value={dados.nomeCompleto}
                 required
                 maxLength={255}
+                aria-invalid={!!errosCampos.nomeCompleto}
                 onChange={(e) => alterarCampo('nomeCompleto', e.target.value)}
-                className="block mt-1 w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ifpb-teal/30 focus:border-ifpb-teal"
+                className={classeInput('nomeCompleto')}
                 placeholder="Nome completo do estudante"
               />
+              {errosCampos.nomeCompleto && (
+                <span className="block mt-1 text-xs font-semibold text-ifpb-red">{errosCampos.nomeCompleto}</span>
+              )}
             </label>
 
             <label className="block text-sm font-medium text-gray-700">
@@ -289,10 +359,32 @@ function ConteudoFormularioEstudante({
                 value={dados.matricula}
                 required
                 maxLength={50}
+                aria-invalid={!!errosCampos.matricula}
                 onChange={(e) => alterarCampo('matricula', e.target.value)}
-                className="block mt-1 w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-ifpb-teal/30 focus:border-ifpb-teal"
+                className={classeInput('matricula', 'font-mono')}
                 placeholder="Ex.: 20260001"
               />
+              {errosCampos.matricula && (
+                <span className="block mt-1 text-xs font-semibold text-ifpb-red">{errosCampos.matricula}</span>
+              )}
+            </label>
+
+            <label className="block text-sm font-medium text-gray-700">
+              CPF <span className="text-ifpb-red">*</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={dados.cpf}
+                required
+                maxLength={14}
+                aria-invalid={!!errosCampos.cpf}
+                onChange={(e) => alterarCampo('cpf', e.target.value)}
+                className={classeInput('cpf', 'font-mono')}
+                placeholder="000.000.000-00"
+              />
+              {errosCampos.cpf && (
+                <span className="block mt-1 text-xs font-semibold text-ifpb-red">{errosCampos.cpf}</span>
+              )}
             </label>
           </div>
 
@@ -303,10 +395,14 @@ function ConteudoFormularioEstudante({
                 value={dados.curso}
                 required
                 maxLength={100}
+                aria-invalid={!!errosCampos.curso}
                 onChange={(e) => alterarCampo('curso', e.target.value)}
-                className="block mt-1 w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ifpb-teal/30 focus:border-ifpb-teal"
+                className={classeInput('curso')}
                 placeholder="Ex.: Informática"
               />
+              {errosCampos.curso && (
+                <span className="block mt-1 text-xs font-semibold text-ifpb-red">{errosCampos.curso}</span>
+              )}
             </label>
 
             <label className="block text-sm font-medium text-gray-700">
@@ -315,10 +411,14 @@ function ConteudoFormularioEstudante({
                 value={dados.turma}
                 required
                 maxLength={50}
+                aria-invalid={!!errosCampos.turma}
                 onChange={(e) => alterarCampo('turma', e.target.value)}
-                className="block mt-1 w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ifpb-teal/30 focus:border-ifpb-teal"
+                className={classeInput('turma')}
                 placeholder="Ex.: 2026.1"
               />
+              {errosCampos.turma && (
+                <span className="block mt-1 text-xs font-semibold text-ifpb-red">{errosCampos.turma}</span>
+              )}
             </label>
 
             {ehEdicao && (
@@ -371,10 +471,14 @@ function ConteudoFormularioEstudante({
                 type="url"
                 value={dados.fotoUrl}
                 maxLength={1000}
+                aria-invalid={!!errosCampos.fotoUrl}
                 onChange={(e) => alterarCampo('fotoUrl', e.target.value)}
-                className="block mt-1 w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ifpb-teal/30 focus:border-ifpb-teal"
+                className={classeInput('fotoUrl')}
                 placeholder="https://exemplo.ifpb.edu.br/fotos/estudante.jpg"
               />
+              {errosCampos.fotoUrl && (
+                <span className="block mt-1 text-xs font-semibold text-ifpb-red">{errosCampos.fotoUrl}</span>
+              )}
               {fotoUrlLimpa && urlPreviewComErro === fotoUrlLimpa && (
                 <span className="block mt-1 text-xs text-amber-700">
                   Não foi possível pré-visualizar esta imagem; no prontuário será exibido o ícone padrão caso ela falhe.
@@ -384,13 +488,20 @@ function ConteudoFormularioEstudante({
           </div>
         </section>
 
-        <fieldset className="border border-gray-200 rounded-xl p-4 sm:p-5 space-y-3">
+        <fieldset
+          className={`border rounded-xl p-4 sm:p-5 space-y-3 ${
+            errosCampos.tagsDificuldadeIds ? 'border-ifpb-red bg-red-50/20' : 'border-gray-200'
+          }`}
+        >
           <legend className="text-sm font-bold text-ifpb-dark px-1.5 inline-flex items-center gap-1.5">
             <Tag className="w-4 h-4 text-ifpb-teal" />
             <span>
               Tags de deficiência (seleção múltipla) <span className="text-ifpb-red">*</span>
             </span>
           </legend>
+          {errosCampos.tagsDificuldadeIds && (
+            <p className="text-xs font-semibold text-ifpb-red">{errosCampos.tagsDificuldadeIds}</p>
+          )}
 
           {tagsValidas.length === 0 ? (
             <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">

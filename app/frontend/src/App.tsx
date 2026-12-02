@@ -178,7 +178,7 @@ const CardErroEstudante: React.FC<{
 const AppConteudo: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { autenticado, podeGerirAtas } = useAuth();
+  const { autenticado, podeGerirAtas, podeAcessarDadosSensiveis } = useAuth();
 
   const matchProntuario = useMatch('/estudantes/:id/prontuario');
   const matchEstudo = useMatch('/estudantes/:id/estudo-de-caso');
@@ -258,6 +258,10 @@ const AppConteudo: React.FC = () => {
   const [modalAtivo, setModalAtivo] = useState<ProntuarioModalTipo>(null);
 
   const estudoAtual = estudosDoAluno[0] ?? null;
+  const estudosPorId = useMemo(
+    () => Object.fromEntries(estudosDoAluno.map((estudo) => [estudo.id, estudo])),
+    [estudosDoAluno]
+  );
   const atasPorId = useMemo(
     () => Object.fromEntries(atasDoAluno.map((ata) => [ata.id, ata])),
     [atasDoAluno]
@@ -606,7 +610,9 @@ const AppConteudo: React.FC = () => {
     ultimoAlunoCarregadoRef.current = routeAlunoId;
 
     const carregarRecursosDaRota = async () => {
-      setEstudoEmFocoId(null);
+      if (mudouAluno || subRotaAluno !== 'estudo') {
+        setEstudoEmFocoId(null);
+      }
       setIniciandoNovaVersao(false);
 
       if (mudouAluno) {
@@ -736,6 +742,7 @@ const AppConteudo: React.FC = () => {
     } catch (err: unknown) {
       const prob = err as Partial<ProblemDetailRFC9457>;
       adicionarToast('erro', prob?.title || 'Falha ao Salvar PEI', prob?.detail || 'Não foi possível salvar o PEI.');
+      throw err;
     } finally {
       setIsLoading(false);
     }
@@ -963,17 +970,19 @@ const AppConteudo: React.FC = () => {
     }
   };
 
-  // Ação: Descartar Rascunho (DELETE)
-  const handleExcluirRascunho = async () => {
-    if (!estudoEmFoco || !alunoSelecionado) return;
+  // Ação: Descartar Rascunho de Estudo de Caso (DELETE)
+  const handleExcluirRascunhoPorId = async (estudoId: string, voltarAoProntuario = false) => {
+    if (!alunoSelecionado) return;
 
     setIsLoading(true);
     try {
-      await EstudoDeCasoService.excluir(estudoEmFoco.id);
-      setEstudoEmFocoId(null);
+      await EstudoDeCasoService.excluir(estudoId);
+      setEstudoEmFocoId((prev) => (prev === estudoId ? null : prev));
       await sincronizarEstudos(alunoSelecionado.id);
       await carregarTimeline(alunoSelecionado.id);
-      irParaProntuario(alunoSelecionado.id);
+      if (voltarAoProntuario) {
+        irParaProntuario(alunoSelecionado.id);
+      }
       adicionarToast(
         'sucesso',
         'Rascunho Descartado',
@@ -986,6 +995,44 @@ const AppConteudo: React.FC = () => {
         prob?.title || 'Falha ao Excluir',
         prob?.detail || 'Não foi possível excluir o rascunho.'
       );
+      throw err;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleExcluirRascunho = async () => {
+    if (!estudoEmFoco) return;
+    await handleExcluirRascunhoPorId(estudoEmFoco.id, true);
+  };
+
+  // Ação: Descartar Rascunho de Ata de Reunião (DELETE)
+  const handleExcluirAtaRascunho = async (ataId: string) => {
+    if (!alunoSelecionado) return;
+
+    setIsLoading(true);
+    try {
+      await AtaService.excluirRascunho(ataId);
+      setAtasDoAluno((prev) => prev.filter((item) => item.id !== ataId));
+      setAtaEmEdicao((prev) => (prev?.id === ataId ? null : prev));
+      setAtaAberta((prev) => (prev?.id === ataId ? null : prev));
+      await Promise.all([
+        carregarTimeline(alunoSelecionado.id),
+        carregarAtas(alunoSelecionado.id),
+      ]);
+      adicionarToast(
+        'sucesso',
+        'Rascunho de Ata Descartado',
+        'O rascunho da ata de reunião foi removido com sucesso.'
+      );
+    } catch (err: unknown) {
+      const prob = err as Partial<ProblemDetailRFC9457>;
+      adicionarToast(
+        'erro',
+        prob?.title || 'Falha ao Descartar Ata',
+        prob?.detail || 'Não foi possível descartar o rascunho da ata.'
+      );
+      throw err;
     } finally {
       setIsLoading(false);
     }
@@ -1565,6 +1612,7 @@ const AppConteudo: React.FC = () => {
                         setAtaAberta({ id: ata.id, modo: 'DETALHE' });
                       }}
                       onEmitirTermo={(ata) => setAtaAberta({ id: ata.id, modo: 'TERMO' })}
+                      onDescartarRascunho={podeGerirAtas ? handleExcluirAtaRascunho : undefined}
                     />
 
                     <div className="mb-6">
@@ -1572,6 +1620,23 @@ const AppConteudo: React.FC = () => {
                         events={timeline}
                         loading={loadingTimeline}
                         error={errorTimeline}
+                        estudos={estudosPorId}
+                        onAbrirEstudo={(estudoId) => {
+                          setEstudoEmFocoId(estudoId);
+                          setIniciandoNovaVersao(false);
+                          navigate(`/estudantes/${alunoSelecionado.id}/estudo-de-caso`);
+                        }}
+                        onDescartarEstudoRascunho={
+                          podeAcessarDadosSensiveis
+                            ? (estudoId) => handleExcluirRascunhoPorId(estudoId, false)
+                            : undefined
+                        }
+                        onAbrirPei={() => navigate(`/estudantes/${alunoSelecionado.id}/pei`)}
+                        onAbrirPea={(peaId) => {
+                          const encontrado = peasDoAluno.find((item) => item.id === peaId) ?? null;
+                          setPeaAtual(encontrado);
+                          navigate(`/estudantes/${alunoSelecionado.id}/pea`);
+                        }}
                         atendimentos={atendimentosPorId}
                         atas={atasPorId}
                         onVisualizarAta={(ataId) => setAtaAberta({ id: ataId, modo: 'DETALHE' })}
@@ -1583,6 +1648,7 @@ const AppConteudo: React.FC = () => {
                               }
                             : undefined
                         }
+                        onDescartarAtaRascunho={podeGerirAtas ? handleExcluirAtaRascunho : undefined}
                         onEmitirTermoAta={
                           podeGerirAtas
                             ? (ata) => setAtaAberta({ id: ata.id, modo: 'TERMO' })
@@ -1602,6 +1668,14 @@ const AppConteudo: React.FC = () => {
                     <TelaAluno
                       alunoSelecionado={alunoSelecionado}
                       estudoAtual={estudoAtual}
+                      estudoConcluidoExiste={estudoConcluidoParaPlanoAcao}
+                      erroEstudo={erroEstudo}
+                      onRecarregarEstudo={() => void carregarEstudosDoAluno(alunoSelecionado.id)}
+                      onDescartarRascunho={
+                        podeAcessarDadosSensiveis && estudoAtual?.status === 'RASCUNHO'
+                          ? () => handleExcluirRascunhoPorId(estudoAtual.id, false)
+                          : undefined
+                      }
                       indicadores={indicadores}
                       onAbrirFormularioEstudo={() => navigate(`/estudantes/${alunoSelecionado.id}/estudo-de-caso`)}
                       onCriarPlanoAcao={handleCriarPlanoAcao}
@@ -1895,6 +1969,11 @@ const AppConteudo: React.FC = () => {
         aluno={alunoEmFoco}
         indicadoresDisponiveis={indicadores}
         estudoExistente={estudoAtual}
+        onExcluirRascunho={
+          podeAcessarDadosSensiveis
+            ? (estudoId) => handleExcluirRascunhoPorId(estudoId, false)
+            : undefined
+        }
         onSuccess={async (estudo, modo) => {
           if (alunoSelecionado) {
             await sincronizarEstudos(alunoSelecionado.id, estudo);
@@ -1922,6 +2001,7 @@ const AppConteudo: React.FC = () => {
         }}
         aluno={alunoEmFoco}
         ataExistente={ataEmEdicao}
+        onExcluirRascunho={podeGerirAtas ? handleExcluirAtaRascunho : undefined}
         onSuccess={async (ata: AtaReuniaoResponseDTO, acao: AcaoAta) => {
           setAtasDoAluno((prev) =>
             prev.some((item) => item.id === ata.id)

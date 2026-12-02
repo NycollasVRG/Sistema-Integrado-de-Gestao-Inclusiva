@@ -319,6 +319,147 @@ class HardeningCodeReviewRegressionTest {
     }
 
     @Test
+    @DisplayName("Regra 2b: Rascunho de Estudo de Caso é único por aluno, some da listagem/timeline/prontuário ao descartar e permite novo rascunho")
+    void rascunhoEstudoDeCasoUnicoDescartaCompletamenteEPermiteNovo() throws Exception {
+        // 1. Cria rascunho v1
+        MvcResult rascunhoRes = mockMvc.perform(post("/api/estudos-de-caso")
+                        .header("Authorization", "Bearer " + tokenPsicopedagoga)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "alunoId": "%s",
+                                  "status": "RASCUNHO",
+                                  "diagnosticoInicial": "Rascunho inicial para teste de descarte"
+                                }
+                                """.formatted(aluno.getId())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("RASCUNHO"))
+                .andReturn();
+        String rascunhoId = extrairId(rascunhoRes.getResponse().getContentAsString());
+
+        // 2. Tentativa de abrir um segundo rascunho simultâneo deve ser bloqueada (400 Bad Request)
+        mockMvc.perform(post("/api/estudos-de-caso")
+                        .header("Authorization", "Bearer " + tokenPsicopedagoga)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "alunoId": "%s",
+                                  "status": "RASCUNHO",
+                                  "diagnosticoInicial": "Segundo rascunho indevido"
+                                }
+                                """.formatted(aluno.getId())))
+                .andExpect(status().isBadRequest());
+
+        // 3. Descartar o rascunho (DELETE -> 204) deve removê-lo da listagem, da timeline e do prontuário
+        mockMvc.perform(delete("/api/estudos-de-caso/{id}", rascunhoId)
+                        .header("Authorization", "Bearer " + tokenPsicopedagoga))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/estudos-de-caso/aluno/{alunoId}", aluno.getId())
+                        .header("Authorization", "Bearer " + tokenPsicopedagoga))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+
+        mockMvc.perform(get("/api/alunos/{alunoId}/timeline", aluno.getId())
+                        .header("Authorization", "Bearer " + tokenPsicopedagoga))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.tipo == 'ESTUDO_DE_CASO')]", hasSize(0)));
+
+        mockMvc.perform(get("/api/alunos/{alunoId}/prontuario", aluno.getId())
+                        .header("Authorization", "Bearer " + tokenPsicopedagoga))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estudoDeCasoId").doesNotExist());
+
+        // 4. Após descartar, é possível iniciar um novo rascunho normalmente
+        mockMvc.perform(post("/api/estudos-de-caso")
+                        .header("Authorization", "Bearer " + tokenPsicopedagoga)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "alunoId": "%s",
+                                  "status": "RASCUNHO",
+                                  "diagnosticoInicial": "Novo rascunho após descarte"
+                                }
+                                """.formatted(aluno.getId())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("RASCUNHO"));
+    }
+
+    @Test
+    @DisplayName("Fluxo Ata de Reunião: rascunho pode ser descartado (204) e some da listagem/timeline; ata finalizada rejeita exclusão (409)")
+    void ataEmRascunhoPodeSerDescartadaEFinalizadaRejeitaExclusao() throws Exception {
+        MvcResult ataRascunhoRes = mockMvc.perform(post("/api/atas")
+                        .header("Authorization", "Bearer " + tokenPsicopedagoga)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "alunoId": "%s",
+                                  "tipoReuniao": "PEDAGOGICA",
+                                  "dataReuniao": "2026-11-26T10:00:00",
+                                  "pauta": "Rascunho temporário de ata"
+                                }
+                                """.formatted(aluno.getId())))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String ataRascunhoId = extrairId(ataRascunhoRes.getResponse().getContentAsString());
+
+        // Descartar rascunho de ata -> 204 e desaparece da listagem e da timeline
+        mockMvc.perform(delete("/api/atas/{id}", ataRascunhoId)
+                        .header("Authorization", "Bearer " + tokenPsicopedagoga))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/atas/aluno/{alunoId}", aluno.getId())
+                        .header("Authorization", "Bearer " + tokenPsicopedagoga))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+
+        mockMvc.perform(get("/api/alunos/{alunoId}/timeline", aluno.getId())
+                        .header("Authorization", "Bearer " + tokenPsicopedagoga))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.tipo == 'ATA')]", hasSize(0)));
+
+        // Criar, assinar e finalizar outra ata -> tentativa de DELETE deve retornar 409 Conflict
+        MvcResult ataFinalRes = mockMvc.perform(post("/api/atas")
+                        .header("Authorization", "Bearer " + tokenPsicopedagoga)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "alunoId": "%s",
+                                  "tipoReuniao": "PEDAGOGICA",
+                                  "dataReuniao": "2026-11-26T15:00:00",
+                                  "pauta": "Ata oficial finalizada"
+                                }
+                                """.formatted(aluno.getId())))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String ataFinalId = extrairId(ataFinalRes.getResponse().getContentAsString());
+
+        mockMvc.perform(post("/api/atas/{id}/assinaturas", ataFinalId)
+                        .header("Authorization", "Bearer " + tokenCoordenador)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "assinaturas": [
+                                    {
+                                      "nomeParticipante": "%s",
+                                      "papelParticipante": "Coordenador CLAI",
+                                      "usuarioId": "%s"
+                                    }
+                                  ]
+                                }
+                                """.formatted(coordenador.getNome(), coordenador.getId())))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/atas/{id}/finalizar", ataFinalId)
+                        .header("Authorization", "Bearer " + tokenCoordenador))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/atas/{id}", ataFinalId)
+                        .header("Authorization", "Bearer " + tokenCoordenador))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
     @DisplayName("Fluxo Ata de Reunião: editar ata após assinatura invalida hash antigo e permite re-assinar e finalizar sem deadlock")
     void editarAtaAposAssinaturaPermiteReassinarEFinalizarSemDeadlock() throws Exception {
         MvcResult ataResult = mockMvc.perform(post("/api/atas")

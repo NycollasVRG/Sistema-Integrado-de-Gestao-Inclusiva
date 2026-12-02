@@ -11,6 +11,7 @@ import com.br.CLAI.exception.NaoEncontradoException;
 import com.br.CLAI.exception.RegraDeNegocioException;
 import com.br.CLAI.repository.UsuarioRepository;
 import com.br.CLAI.security.RbacGuard;
+import com.br.CLAI.util.CpfUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -64,6 +65,11 @@ public class UsuarioService {
     public UsuarioResponseDTO criar(UsuarioRequestDTO dto) {
         Usuario gestor = gestorAutenticado();
         String username = gerarUsernameUnico(dto.nome(), dto.role());
+        String cpfNormalizado = CpfUtils.normalizar(dto.cpf());
+
+        if (cpfNormalizado != null && usuarioRepository.existsByCpf(cpfNormalizado)) {
+            throw new ConflitoException("Já existe um usuário cadastrado com o CPF informado.");
+        }
 
         validarPerfisPermitidos(gestor, null, dto.role(), dto.nivelRestricao(), dto.autorizacaoSaude());
 
@@ -75,6 +81,7 @@ public class UsuarioService {
                 dto.nivelRestricao(),
                 Boolean.TRUE.equals(dto.autorizacaoSaude())
         );
+        usuario.setCpf(cpfNormalizado);
         usuario.setAcessoAtivo(dto.acessoAtivo() != null ? dto.acessoAtivo() : Boolean.TRUE);
         usuario.setSistema(Boolean.FALSE);
 
@@ -87,6 +94,11 @@ public class UsuarioService {
         Usuario gestor = gestorAutenticado();
         validarGestorPodeGerenciar(gestor, usuario);
 
+        String cpfNormalizado = CpfUtils.normalizar(dto.cpf());
+        if (cpfNormalizado != null && usuarioRepository.existsByCpfAndIdNot(cpfNormalizado, id)) {
+            throw new ConflitoException("Já existe um usuário cadastrado com o CPF informado.");
+        }
+
         validarPerfisPermitidos(gestor, usuario, dto.role(), dto.nivelRestricao(), dto.autorizacaoSaude());
 
         boolean permissoesAlteradas = usuario.getRole() != dto.role()
@@ -95,6 +107,7 @@ public class UsuarioService {
                         && Boolean.TRUE.equals(dto.autorizacaoSaude());
 
         usuario.setNome(dto.nome().trim());
+        usuario.setCpf(cpfNormalizado);
         usuario.setRole(dto.role());
         usuario.setNivelRestricao(dto.nivelRestricao());
         usuario.setAutorizacaoSaude(Boolean.TRUE.equals(dto.autorizacaoSaude()));
@@ -244,7 +257,12 @@ public class UsuarioService {
     }
 
     private boolean correspondeBusca(Usuario usuario, String termo) {
+        String digitosTermo = CpfUtils.normalizar(termo);
+        boolean correspondeCpf = digitosTermo != null
+                && usuario.getCpf() != null
+                && usuario.getCpf().contains(digitosTermo);
         return (usuario.getNome() != null && usuario.getNome().toLowerCase(Locale.ROOT).contains(termo))
-                || (usuario.getUsername() != null && usuario.getUsername().toLowerCase(Locale.ROOT).contains(termo));
+                || (usuario.getUsername() != null && usuario.getUsername().toLowerCase(Locale.ROOT).contains(termo))
+                || correspondeCpf;
     }
 }

@@ -1,3 +1,9 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   # ============================================================================
   # Serviço 1: Banco de Dados Relacional (PostgreSQL 16) - PRODUÇÃO
@@ -6,6 +12,10 @@ services:
     image: postgres:16-alpine
     container_name: sigi-db-prd
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${DB_MEM_LIMIT:-512m}
+    logging: *default-logging
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB environment variable is required}
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER environment variable is required}
@@ -33,6 +43,10 @@ services:
       dockerfile: Dockerfile
     container_name: sigi-backend-prd
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${BACKEND_MEM_LIMIT:-1024m}
+    logging: *default-logging
     depends_on:
       db:
         condition: service_healthy
@@ -48,14 +62,24 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:?POSTGRES_USER environment variable is required}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD environment variable is required}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET environment variable is required}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-28800000}
+      LOGIN_MAX_FAILED_ATTEMPTS: ${LOGIN_MAX_FAILED_ATTEMPTS:-5}
+      LOGIN_WINDOW_SECONDS: ${LOGIN_WINDOW_SECONDS:-60}
       AES_KEY: ${AES_KEY:?AES_KEY environment variable is required}
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?CORS_ALLOWED_ORIGINS environment variable is required}
+      BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:?BOOTSTRAP_ADMIN_USERNAME environment variable is required}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:?BOOTSTRAP_ADMIN_PASSWORD environment variable is required}
+      BOOTSTRAP_ADMIN_NOME: ${BOOTSTRAP_ADMIN_NOME:-Administrador do Sistema}
+      BOOTSTRAP_ADMIN_CPF: ${BOOTSTRAP_ADMIN_CPF:-}
       ATTACHMENTS_STORAGE_PATH: ${ATTACHMENTS_STORAGE_PATH:-/app/storage/anexos}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
       IA_BASE_URL: ${IA_BASE_URL:-https://generativelanguage.googleapis.com}
       IA_CONNECT_TIMEOUT_MS: ${IA_CONNECT_TIMEOUT_MS:-5000}
       IA_READ_TIMEOUT_MS: ${IA_READ_TIMEOUT_MS:-30000}
+      ATAS_LEMBRETE_ANTECEDENCIA_DIAS: ${ATAS_LEMBRETE_ANTECEDENCIA_DIAS:-3}
+      ATAS_LEMBRETE_CRON: ${ATAS_LEMBRETE_CRON:-0 0 8 * * *}
+      ATAS_LEMBRETE_ZONE: ${ATAS_LEMBRETE_ZONE:-America/Fortaleza}
     # Porta 8080 mantida interna; o tráfego externo é canalizado pelo proxy reverso do frontend (Nginx)
     volumes:
       # Volume dedicado para anexos criptografados de produção
@@ -81,6 +105,10 @@ services:
         VITE_USE_LOCAL_FALLBACK: "false"
     container_name: sigi-frontend-prd
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${FRONTEND_MEM_LIMIT:-256m}
+    logging: *default-logging
     depends_on:
       backend:
         condition: service_healthy
@@ -105,5 +133,5 @@ volumes:
 
 networks:
   sigi-network:
-    name: sigi-network
+    name: sigi-network-prd
     driver: bridge

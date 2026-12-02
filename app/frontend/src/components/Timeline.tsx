@@ -3,7 +3,9 @@ import { Calendar, ClipboardList, FileBarChart, FileSpreadsheet, FileText, Scrol
 import type { TimelineEventDTO, TimelineEventType } from "../types/timeline";
 import type { NovoAtendimentoResponseDTO } from "../types/prontuarioAcoes";
 import type { AtaReuniaoResponseDTO } from "../types/ata";
+import type { EstudoDeCasoResponseDTO } from "../types/estudoDeCaso";
 import { TimelineItem } from "./TimelineItem";
+import { ConfirmModal } from "./ConfirmModal";
 import { ModalDetalheAtendimento } from "./ModalDetalheAtendimento";
 import { ModalDetalheRai } from "./ModalDetalheRai";
 import { useAuth } from "../contexts/AuthContext";
@@ -14,6 +16,12 @@ interface TimelineProps {
   events: TimelineEventDTO[];
   loading?: boolean;
   error?: string | null;
+  /** Estudos de caso do aluno indexados por id. */
+  estudos?: Record<string, EstudoDeCasoResponseDTO>;
+  onAbrirEstudo?: (estudoId: string) => void;
+  onDescartarEstudoRascunho?: (estudoId: string) => Promise<void>;
+  onAbrirPei?: () => void;
+  onAbrirPea?: (peaId: string) => void;
   /** Atendimentos do aluno indexados por id (o id do evento ATENDIMENTO é o id do atendimento). */
   atendimentos?: Record<string, NovoAtendimentoResponseDTO>;
   /** Chamado após uma edição bem-sucedida, para o pai atualizar seu cache/exibir aviso. */
@@ -24,6 +32,8 @@ interface TimelineProps {
   onVisualizarAta?: (ataId: string) => void;
   /** Continua um rascunho de ata (somente usuários com permissão). */
   onEditarAta?: (ata: AtaReuniaoResponseDTO) => void;
+  /** Descarta um rascunho de ata (somente usuários com permissão). */
+  onDescartarAtaRascunho?: (ataId: string) => Promise<void>;
   /** Atalho para o formulário de Termo Aditivo de uma ata finalizada. */
   onEmitirTermoAta?: (ata: AtaReuniaoResponseDTO) => void;
 }
@@ -55,14 +65,25 @@ export function Timeline({
   events,
   loading = false,
   error = null,
+  estudos = {},
+  onAbrirEstudo,
+  onDescartarEstudoRascunho,
+  onAbrirPei,
+  onAbrirPea,
   atendimentos = {},
   onAtendimentoAtualizado,
   atas = {},
   onVisualizarAta,
   onEditarAta,
+  onDescartarAtaRascunho,
   onEmitirTermoAta,
 }: TimelineProps) {
   const { sessao } = useAuth();
+  const [rascunhoParaDescartar, setRascunhoParaDescartar] = useState<{
+    tipo: "ESTUDO" | "ATA";
+    id: string;
+  } | null>(null);
+  const [descartandoRascunho, setDescartandoRascunho] = useState(false);
   const maiorLimiteEdicao = useMemo(() => {
     const userId = sessao?.userId ?? null;
     if (!userId) return null;
@@ -152,6 +173,15 @@ export function Timeline({
               </div>
               <TimelineItem
                 event={event}
+                estudo={estudos[event.id]}
+                onAbrirEstudo={onAbrirEstudo}
+                onDescartarEstudo={
+                  onDescartarEstudoRascunho
+                    ? (id) => setRascunhoParaDescartar({ tipo: "ESTUDO", id })
+                    : undefined
+                }
+                onAbrirPei={onAbrirPei}
+                onAbrirPea={onAbrirPea}
                 atendimento={atendimentos[event.id]}
                 userId={sessao?.userId ?? null}
                 agora={agora}
@@ -160,6 +190,11 @@ export function Timeline({
                 ata={atas[event.id]}
                 onVisualizarAta={onVisualizarAta}
                 onEditarAta={onEditarAta}
+                onDescartarAta={
+                  onDescartarAtaRascunho
+                    ? (id) => setRascunhoParaDescartar({ tipo: "ATA", id })
+                    : undefined
+                }
                 onEmitirTermoAta={onEmitirTermoAta}
               />
             </li>
@@ -183,6 +218,39 @@ export function Timeline({
           key={relatorioAbertoId}
           relatorioId={relatorioAbertoId}
           onClose={() => setRelatorioAbertoId(null)}
+        />
+      )}
+
+      {rascunhoParaDescartar && (
+        <ConfirmModal
+          titulo={
+            rascunhoParaDescartar.tipo === "ESTUDO"
+              ? "Descartar Rascunho de Estudo de Caso?"
+              : "Descartar Rascunho de Ata?"
+          }
+          mensagem={
+            rascunhoParaDescartar.tipo === "ESTUDO"
+              ? "Tem certeza de que deseja descartar este rascunho de Estudo de Caso? Esta ação não pode ser desfeita."
+              : "Tem certeza de que deseja descartar este rascunho de Ata de Reunião? Esta ação não pode ser desfeita."
+          }
+          textoConfirmar="Descartar Rascunho"
+          textoCancelar="Cancelar"
+          variante="perigo"
+          isLoading={descartandoRascunho}
+          onConfirmar={async () => {
+            setDescartandoRascunho(true);
+            try {
+              if (rascunhoParaDescartar.tipo === "ESTUDO") {
+                await onDescartarEstudoRascunho?.(rascunhoParaDescartar.id);
+              } else {
+                await onDescartarAtaRascunho?.(rascunhoParaDescartar.id);
+              }
+              setRascunhoParaDescartar(null);
+            } finally {
+              setDescartandoRascunho(false);
+            }
+          }}
+          onCancelar={() => setRascunhoParaDescartar(null)}
         />
       )}
     </div>

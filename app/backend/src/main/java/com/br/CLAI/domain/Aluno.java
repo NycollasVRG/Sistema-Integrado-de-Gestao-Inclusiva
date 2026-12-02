@@ -18,6 +18,9 @@ public class Aluno extends BaseEntity {
     @Column(name = "matricula", nullable = false, unique = true, length = 50)
     private String matricula;
 
+    @Column(name = "cpf", length = 11)
+    private String cpf;
+
     @Column(name = "curso", length = 100)
     private String curso;
 
@@ -70,6 +73,14 @@ public class Aluno extends BaseEntity {
 
     public void setMatricula(String matricula) {
         this.matricula = matricula;
+    }
+
+    public String getCpf() {
+        return cpf;
+    }
+
+    public void setCpf(String cpf) {
+        this.cpf = cpf;
     }
 
     public String getCurso() {

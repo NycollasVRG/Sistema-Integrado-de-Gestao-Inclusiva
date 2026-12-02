@@ -1,6 +1,7 @@
 package com.br.CLAI.dto.request;
 
 import com.br.CLAI.domain.enums.TipoReuniao;
+import com.br.CLAI.validation.DataAnoValido;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -14,6 +15,7 @@ public record AtaReuniaoUpdateDTO(
         TipoReuniao tipoReuniao,
 
         @NotNull(message = "A data e hora da reunião são obrigatórias")
+        @DataAnoValido(message = "A data e hora da reunião devem possuir um ano válido de 4 dígitos (entre 1900 e 2100)")
         LocalDateTime dataReuniao,
 
         @Size(max = 255, message = "O local da reunião deve ter no máximo 255 caracteres")

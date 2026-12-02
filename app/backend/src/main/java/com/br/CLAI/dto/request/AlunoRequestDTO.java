@@ -1,6 +1,7 @@
 package com.br.CLAI.dto.request;
 
 import com.br.CLAI.domain.enums.StatusAluno;
+import com.br.CLAI.validation.CpfValido;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -20,6 +21,10 @@ public record AlunoRequestDTO(
         @NotBlank(message = "A matrícula é obrigatória")
         @Size(max = 50, message = "A matrícula deve ter no máximo 50 caracteres")
         String matricula,
+
+        @NotBlank(message = "O CPF do aluno é obrigatório")
+        @CpfValido(message = "Informe um CPF válido")
+        String cpf,
 
         @NotBlank(message = "O curso é obrigatório")
         @Size(max = 100, message = "O curso deve ter no máximo 100 caracteres")
@@ -45,11 +50,12 @@ public record AlunoRequestDTO(
     public AlunoRequestDTO(
             String nomeCompleto,
             String matricula,
+            String cpf,
             String curso,
             String turma,
             StatusAluno status,
             List<UUID> tagsDificuldadeIds
     ) {
-        this(nomeCompleto, matricula, curso, turma, status, tagsDificuldadeIds, null);
+        this(nomeCompleto, matricula, cpf, curso, turma, status, tagsDificuldadeIds, null);
     }
 }

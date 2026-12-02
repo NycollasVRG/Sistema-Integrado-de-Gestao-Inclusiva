@@ -26,6 +26,10 @@ public interface AlunoRepository extends JpaRepository<Aluno, UUID> {
 
     boolean existsByMatriculaAndIdNot(String matricula, UUID id);
 
+    boolean existsByCpf(String cpf);
+
+    boolean existsByCpfAndIdNot(String cpf, UUID id);
+
     /**
      * Listagem paginada com filtros combinados (AND) e busca incremental em todos os filtros textuais.
      * Filtro vazio ("") = ignorado. O service envia os parâmetros em minúsculo, sem acentos,
@@ -39,7 +43,8 @@ public interface AlunoRepository extends JpaRepository<Aluno, UUID> {
                                     'aaaaaeeeeiiiiooooouuuucnyyaaaaaeeeeiiiiooooouuuucnyy')) LIKE CONCAT('%', :termo, '%') ESCAPE '!'
                                OR LOWER(FUNCTION('translate', a.matricula,
                                     'ÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑÝŸáàâãäéèêëíìîïóòôõöúùûüçñýÿ',
-                                    'aaaaaeeeeiiiiooooouuuucnyyaaaaaeeeeiiiiooooouuuucnyy')) LIKE CONCAT('%', :termo, '%') ESCAPE '!')
+                                    'aaaaaeeeeiiiiooooouuuucnyyaaaaaeeeeiiiiooooouuuucnyy')) LIKE CONCAT('%', :termo, '%') ESCAPE '!'
+                               OR (a.cpf IS NOT NULL AND a.cpf LIKE CONCAT('%', :termo, '%') ESCAPE '!'))
               AND (:curso = '' OR LOWER(FUNCTION('translate', a.curso,
                                     'ÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑÝŸáàâãäéèêëíìîïóòôõöúùûüçñýÿ',
                                     'aaaaaeeeeiiiiooooouuuucnyyaaaaaeeeeiiiiooooouuuucnyy')) LIKE CONCAT('%', :curso, '%') ESCAPE '!')
@@ -74,7 +79,8 @@ public interface AlunoRepository extends JpaRepository<Aluno, UUID> {
                                     'aaaaaeeeeiiiiooooouuuucnyyaaaaaeeeeiiiiooooouuuucnyy')) LIKE CONCAT('%', :termo, '%') ESCAPE '!'
                                OR LOWER(FUNCTION('translate', a.matricula,
                                     'ÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑÝŸáàâãäéèêëíìîïóòôõöúùûüçñýÿ',
-                                    'aaaaaeeeeiiiiooooouuuucnyyaaaaaeeeeiiiiooooouuuucnyy')) LIKE CONCAT('%', :termo, '%') ESCAPE '!')
+                                    'aaaaaeeeeiiiiooooouuuucnyyaaaaaeeeeiiiiooooouuuucnyy')) LIKE CONCAT('%', :termo, '%') ESCAPE '!'
+                               OR (a.cpf IS NOT NULL AND a.cpf LIKE CONCAT('%', :termo, '%') ESCAPE '!'))
               AND (:curso = '' OR LOWER(FUNCTION('translate', a.curso,
                                     'ÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑÝŸáàâãäéèêëíìîïóòôõöúùûüçñýÿ',
                                     'aaaaaeeeeiiiiooooouuuucnyyaaaaaeeeeiiiiooooouuuucnyy')) LIKE CONCAT('%', :curso, '%') ESCAPE '!')

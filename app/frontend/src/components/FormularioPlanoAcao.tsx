@@ -16,11 +16,54 @@ import { useAuth } from '../contexts/AuthContext';
 import type { Aluno, ProblemDetailRFC9457 } from '../types/estudoDeCaso';
 import type { DadosFormularioPlanoAcao, PlanoAcaoResponseDTO } from '../types/planoAcao';
 import { imprimirAnexoIIPlanoAcao } from '../utils/impressaoAnexosClai';
-import { dataLocalISO } from '../utils/data';
+import { dataLocalISO, validarDataCampo } from '../utils/data';
+import {
+  compararPeriodoLetivo,
+  formatarPeriodoLetivo,
+  validarPeriodoLetivo,
+} from '../utils/periodoLetivo';
+import { formatarTelefoneBr, validarTelefoneBr } from '../utils/telefone';
+import { resumirErrosCampos } from '../utils/mensagensErro';
+import { CampoDataBr } from './CampoDataBr';
 import { ConfirmModal } from './ConfirmModal';
 
 const VALOR_NOVO_PLANO = '__NOVO_PLANO__';
 const REGEX_EMAIL_SIMPLES = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ROTULOS_PLANO_ACAO: Partial<Record<CampoPlanoAcao, string>> = {
+  periodoLetivo: 'Período letivo',
+  periodoIngresso: 'Período de ingresso',
+  dataNascimento: 'Data de nascimento',
+  telefoneEstudante: 'Telefone do estudante',
+  emailEstudante: 'E-mail do estudante',
+  nomeResponsavel: 'Nome do responsável',
+  grauParentescoResponsavel: 'Grau de parentesco',
+  telefoneResponsavel: 'Telefone do responsável',
+  emailResponsavel: 'E-mail do responsável',
+  comorbidadeDetalhes: 'Detalhes da comorbidade',
+  medicacaoDetalhes: 'Detalhes da medicação',
+  servicosApoioDetalhes: 'Serviços de apoio',
+  documentosComprobatoriosDetalhes: 'Documentos comprobatórios',
+  identificacaoNecessidadesEspecificas: 'Identificação das necessidades específicas',
+  relatoPercursoEducacional: 'Relato do percurso educacional',
+  demandasIdentificadas: 'Principais demandas identificadas',
+  propostasIntervencao: 'Propostas iniciais de intervenção',
+  assinaturaCoordenadorClai: 'Assinatura do coordenador',
+  dataAssinatura: 'Data de assinatura',
+};
+const OPCOES_GRAU_PARENTESCO = [
+  'Mãe',
+  'Pai',
+  'Avó',
+  'Avô',
+  'Irmã',
+  'Irmão',
+  'Tia',
+  'Tio',
+  'Tutor / Responsável Legal',
+  'Cônjuge / Companheiro(a)',
+  'Próprio Estudante',
+] as const;
+const OPCAO_OUTRO_PARENTESCO = 'Outro';
 
 type CampoPlanoAcao = keyof DadosFormularioPlanoAcao;
 
@@ -29,11 +72,11 @@ function paraFormulario(plano: PlanoAcaoResponseDTO | null): DadosFormularioPlan
     periodoLetivo: plano?.periodoLetivo ?? '',
     periodoIngresso: plano?.periodoIngresso ?? '',
     dataNascimento: plano?.dataNascimento ?? '',
-    telefoneEstudante: plano?.telefoneEstudante ?? '',
+    telefoneEstudante: plano?.telefoneEstudante ? formatarTelefoneBr(plano.telefoneEstudante) : '',
     emailEstudante: plano?.emailEstudante ?? '',
     nomeResponsavel: plano?.nomeResponsavel ?? '',
     grauParentescoResponsavel: plano?.grauParentescoResponsavel ?? '',
-    telefoneResponsavel: plano?.telefoneResponsavel ?? '',
+    telefoneResponsavel: plano?.telefoneResponsavel ? formatarTelefoneBr(plano.telefoneResponsavel) : '',
     emailResponsavel: plano?.emailResponsavel ?? '',
     possuiComorbidade: plano?.possuiComorbidade ?? null,
     comorbidadeDetalhes: plano?.comorbidadeDetalhes ?? '',
@@ -57,9 +100,62 @@ function validar(
   validarClinico: boolean
 ): Partial<Record<CampoPlanoAcao, string>> {
   const erros: Partial<Record<CampoPlanoAcao, string>> = {};
-  if (!valores.periodoLetivo.trim()) {
-    erros.periodoLetivo = 'Período letivo é obrigatório (ex.: 2026.1).';
+
+  const erroPeriodoLetivo = validarPeriodoLetivo(valores.periodoLetivo, {
+    obrigatorio: true,
+    rotulo: 'Período letivo',
+  });
+  if (erroPeriodoLetivo) {
+    erros.periodoLetivo = erroPeriodoLetivo;
   }
+
+  const erroPeriodoIngresso = validarPeriodoLetivo(valores.periodoIngresso, {
+    obrigatorio: false,
+    rotulo: 'Período de ingresso',
+  });
+  if (erroPeriodoIngresso) {
+    erros.periodoIngresso = erroPeriodoIngresso;
+  } else if (
+    !erroPeriodoLetivo &&
+    valores.periodoIngresso.trim() &&
+    compararPeriodoLetivo(valores.periodoIngresso, valores.periodoLetivo) > 0
+  ) {
+    erros.periodoIngresso = 'O período de ingresso não pode ser posterior ao período letivo.';
+  }
+
+  const erroDataNascimento = validarDataCampo(valores.dataNascimento, {
+    obrigatoria: false,
+    permitirFutura: false,
+    rotulo: 'Data de nascimento',
+  });
+  if (erroDataNascimento) {
+    erros.dataNascimento = erroDataNascimento;
+  }
+
+  const erroTelefoneEstudante = validarTelefoneBr(valores.telefoneEstudante, {
+    obrigatorio: false,
+    rotulo: 'Telefone do estudante',
+  });
+  if (erroTelefoneEstudante) {
+    erros.telefoneEstudante = erroTelefoneEstudante;
+  }
+
+  const erroTelefoneResponsavel = validarTelefoneBr(valores.telefoneResponsavel, {
+    obrigatorio: false,
+    rotulo: 'Telefone do responsável',
+  });
+  if (erroTelefoneResponsavel) {
+    erros.telefoneResponsavel = erroTelefoneResponsavel;
+  }
+
+  const erroDataAssinatura = validarDataCampo(valores.dataAssinatura, {
+    obrigatoria: false,
+    rotulo: 'Data de assinatura',
+  });
+  if (erroDataAssinatura) {
+    erros.dataAssinatura = erroDataAssinatura;
+  }
+
   if (!valores.identificacaoNecessidadesEspecificas.trim()) {
     erros.identificacaoNecessidadesEspecificas =
       'A Identificação das Necessidades Específicas (Considerações) é obrigatória.';
@@ -73,9 +169,6 @@ function validar(
   }
   if (!valores.propostasIntervencao.trim()) {
     erros.propostasIntervencao = 'A Descrição das Propostas Iniciais de Intervenção é obrigatória.';
-  }
-  if (valores.dataNascimento && valores.dataNascimento > dataLocalISO()) {
-    erros.dataNascimento = 'A data de nascimento não pode ser uma data futura.';
   }
   if (valores.emailEstudante.trim() && !REGEX_EMAIL_SIMPLES.test(valores.emailEstudante.trim())) {
     erros.emailEstudante = 'Informe um endereço de e-mail válido para o estudante.';
@@ -140,6 +233,12 @@ export const FormularioPlanoAcao: React.FC<FormularioPlanoAcaoProps> = ({
   const [valores, setValores] = useState<DadosFormularioPlanoAcao>(() =>
     paraFormulario(planoExistente)
   );
+  const [usandoOutroParentesco, setUsandoOutroParentesco] = useState<boolean>(() => {
+    const salvo = planoExistente?.grauParentescoResponsavel?.trim() ?? '';
+    return Boolean(
+      salvo && !(OPCOES_GRAU_PARENTESCO as readonly string[]).includes(salvo)
+    );
+  });
   const [erros, setErros] = useState<Partial<Record<CampoPlanoAcao, string>>>({});
   const [erroFormulario, setErroFormulario] = useState<string | null>(null);
   const [tentouSalvar, setTentouSalvar] = useState<boolean>(false);
@@ -176,7 +275,7 @@ export const FormularioPlanoAcao: React.FC<FormularioPlanoAcaoProps> = ({
     const novosErros = validar(valores, podeAcessarDadosSensiveis);
     setErros(novosErros);
     if (Object.keys(novosErros).length > 0) {
-      setErroFormulario('Preencha os campos obrigatórios do Anexo II destacados abaixo.');
+      setErroFormulario(resumirErrosCampos(novosErros, ROTULOS_PLANO_ACAO));
       return;
     }
 
@@ -407,11 +506,13 @@ export const FormularioPlanoAcao: React.FC<FormularioPlanoAcaoProps> = ({
               <input
                 id="plano-periodoLetivo"
                 type="text"
-                maxLength={30}
+                inputMode="numeric"
+                maxLength={6}
                 value={valores.periodoLetivo}
                 disabled={isLoading}
-                onChange={(e) => atualizarCampo('periodoLetivo', e.target.value)}
+                onChange={(e) => atualizarCampo('periodoLetivo', formatarPeriodoLetivo(e.target.value))}
                 placeholder="Ex.: 2026.1"
+                aria-invalid={!!erros.periodoLetivo}
                 className={classeCampo('periodoLetivo')}
               />
               {erros.periodoLetivo && (
@@ -429,25 +530,34 @@ export const FormularioPlanoAcao: React.FC<FormularioPlanoAcaoProps> = ({
               <input
                 id="plano-periodoIngresso"
                 type="text"
-                maxLength={30}
+                inputMode="numeric"
+                maxLength={6}
                 value={valores.periodoIngresso}
                 disabled={isLoading}
-                onChange={(e) => atualizarCampo('periodoIngresso', e.target.value)}
+                onChange={(e) => atualizarCampo('periodoIngresso', formatarPeriodoLetivo(e.target.value))}
                 placeholder="Ex.: 2025.1"
+                aria-invalid={!!erros.periodoIngresso}
                 className={classeCampo('periodoIngresso')}
               />
+              {erros.periodoIngresso && (
+                <p className="text-xs text-ifpb-red font-semibold flex items-center">
+                  <AlertTriangle className="w-3.5 h-3.5 mr-1 shrink-0" />
+                  {erros.periodoIngresso}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1">
               <label htmlFor="plano-dataNascimento" className="text-xs font-bold text-ifpb-dark uppercase">
                 Data de nascimento
               </label>
-              <input
+              <CampoDataBr
                 id="plano-dataNascimento"
-                type="date"
                 value={valores.dataNascimento}
                 disabled={isLoading}
-                onChange={(e) => atualizarCampo('dataNascimento', e.target.value)}
+                maxIso={dataLocalISO()}
+                onChange={(valor) => atualizarCampo('dataNascimento', valor)}
+                aria-invalid={!!erros.dataNascimento}
                 className={classeCampo('dataNascimento')}
               />
               {erros.dataNascimento && (
@@ -465,13 +575,21 @@ export const FormularioPlanoAcao: React.FC<FormularioPlanoAcaoProps> = ({
               <input
                 id="plano-telefoneEstudante"
                 type="tel"
-                maxLength={30}
+                inputMode="numeric"
+                maxLength={15}
                 value={valores.telefoneEstudante}
                 disabled={isLoading}
-                onChange={(e) => atualizarCampo('telefoneEstudante', e.target.value)}
+                onChange={(e) => atualizarCampo('telefoneEstudante', formatarTelefoneBr(e.target.value))}
                 placeholder="(83) 99999-0000"
+                aria-invalid={!!erros.telefoneEstudante}
                 className={classeCampo('telefoneEstudante')}
               />
+              {erros.telefoneEstudante && (
+                <p className="text-xs text-ifpb-red font-semibold flex items-center">
+                  <AlertTriangle className="w-3.5 h-3.5 mr-1 shrink-0" />
+                  {erros.telefoneEstudante}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1 md:col-span-2">
@@ -522,16 +640,63 @@ export const FormularioPlanoAcao: React.FC<FormularioPlanoAcaoProps> = ({
               <label htmlFor="plano-grauParentesco" className="text-xs font-bold text-ifpb-dark uppercase">
                 Grau de parentesco
               </label>
-              <input
+              <select
                 id="plano-grauParentesco"
-                type="text"
-                maxLength={100}
-                value={valores.grauParentescoResponsavel}
+                value={
+                  usandoOutroParentesco
+                    ? OPCAO_OUTRO_PARENTESCO
+                    : (OPCOES_GRAU_PARENTESCO as readonly string[]).includes(
+                          valores.grauParentescoResponsavel
+                        )
+                      ? valores.grauParentescoResponsavel
+                      : valores.grauParentescoResponsavel
+                        ? OPCAO_OUTRO_PARENTESCO
+                        : ''
+                }
                 disabled={isLoading}
-                onChange={(e) => atualizarCampo('grauParentescoResponsavel', e.target.value)}
-                placeholder="Ex.: Mãe, Pai, Avó, Tutor..."
-                className={classeCampo('grauParentescoResponsavel')}
-              />
+                onChange={(e) => {
+                  const escolha = e.target.value;
+                  if (escolha === OPCAO_OUTRO_PARENTESCO) {
+                    setUsandoOutroParentesco(true);
+                    if (
+                      (OPCOES_GRAU_PARENTESCO as readonly string[]).includes(
+                        valores.grauParentescoResponsavel
+                      )
+                    ) {
+                      atualizarCampo('grauParentescoResponsavel', '');
+                    }
+                  } else {
+                    setUsandoOutroParentesco(false);
+                    atualizarCampo('grauParentescoResponsavel', escolha);
+                  }
+                }}
+                className={`${classeCampo('grauParentescoResponsavel')} bg-white`}
+              >
+                <option value="">Selecione...</option>
+                {OPCOES_GRAU_PARENTESCO.map((opcao) => (
+                  <option key={opcao} value={opcao}>
+                    {opcao}
+                  </option>
+                ))}
+                <option value={OPCAO_OUTRO_PARENTESCO}>Outro (especificar)</option>
+              </select>
+              {(usandoOutroParentesco ||
+                (Boolean(valores.grauParentescoResponsavel) &&
+                  !(OPCOES_GRAU_PARENTESCO as readonly string[]).includes(
+                    valores.grauParentescoResponsavel
+                  ))) && (
+                <input
+                  id="plano-grauParentesco-outro"
+                  type="text"
+                  maxLength={100}
+                  value={valores.grauParentescoResponsavel}
+                  disabled={isLoading}
+                  onChange={(e) => atualizarCampo('grauParentescoResponsavel', e.target.value)}
+                  placeholder="Especifique o grau de parentesco (ex.: Padrasto, Madrinha...)"
+                  aria-label="Especificar outro grau de parentesco"
+                  className={`${classeCampo('grauParentescoResponsavel')} mt-2`}
+                />
+              )}
             </div>
             <div className="space-y-1">
               <label htmlFor="plano-telefoneResponsavel" className="text-xs font-bold text-ifpb-dark uppercase">
@@ -540,13 +705,21 @@ export const FormularioPlanoAcao: React.FC<FormularioPlanoAcaoProps> = ({
               <input
                 id="plano-telefoneResponsavel"
                 type="tel"
-                maxLength={30}
+                inputMode="numeric"
+                maxLength={15}
                 value={valores.telefoneResponsavel}
                 disabled={isLoading}
-                onChange={(e) => atualizarCampo('telefoneResponsavel', e.target.value)}
+                onChange={(e) => atualizarCampo('telefoneResponsavel', formatarTelefoneBr(e.target.value))}
                 placeholder="(83) 99999-0000"
+                aria-invalid={!!erros.telefoneResponsavel}
                 className={classeCampo('telefoneResponsavel')}
               />
+              {erros.telefoneResponsavel && (
+                <p className="text-xs text-ifpb-red font-semibold flex items-center">
+                  <AlertTriangle className="w-3.5 h-3.5 mr-1 shrink-0" />
+                  {erros.telefoneResponsavel}
+                </p>
+              )}
             </div>
             <div className="space-y-1">
               <label htmlFor="plano-emailResponsavel" className="text-xs font-bold text-ifpb-dark uppercase">
@@ -741,14 +914,20 @@ export const FormularioPlanoAcao: React.FC<FormularioPlanoAcaoProps> = ({
               <label htmlFor="plano-dataAssinatura" className="text-xs font-bold text-ifpb-dark uppercase">
                 Data
               </label>
-              <input
+              <CampoDataBr
                 id="plano-dataAssinatura"
-                type="date"
                 value={valores.dataAssinatura}
                 disabled={isLoading}
-                onChange={(e) => atualizarCampo('dataAssinatura', e.target.value)}
+                onChange={(valor) => atualizarCampo('dataAssinatura', valor)}
+                aria-invalid={!!erros.dataAssinatura}
                 className={classeCampo('dataAssinatura')}
               />
+              {erros.dataAssinatura && (
+                <p className="text-xs text-ifpb-red font-semibold flex items-center">
+                  <AlertTriangle className="w-3.5 h-3.5 mr-1 shrink-0" />
+                  {erros.dataAssinatura}
+                </p>
+              )}
             </div>
           </div>
         </section>

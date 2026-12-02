@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.hamcrest.Matchers.hasItem;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -41,6 +42,8 @@ class UsuarioControllerTest {
     private JwtService jwtService;
     @Autowired
     private UsuarioRepository usuarioRepository;
+
+    private static final AtomicInteger CPF_SEQ = new AtomicInteger(100_000_001);
 
     private MockMvc mockMvc;
     private String tokenAdmin;
@@ -89,21 +92,27 @@ class UsuarioControllerTest {
         String nomeAdmin = "Apoiador Novo " + sufixo;
         String usernameAdmin = "apoiador.novo." + sufixo + ".aluno_apoiador";
 
+        String cpfCoord = gerarCpfValidoUnico();
+        String cpfAdmin = gerarCpfValidoUnico();
+        String cpfFormatadoCoord = cpfCoord.substring(0, 3) + "." + cpfCoord.substring(3, 6) + "." + cpfCoord.substring(6, 9) + "-" + cpfCoord.substring(9);
+
         MvcResult criadoCoord = mockMvc.perform(post("/api/usuarios")
                         .header("Authorization", "Bearer " + tokenCoordenador)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
                                   "nome": "%s",
+                                  "cpf": "%s",
                                   "senha": "senha123",
                                   "role": "PROFESSOR",
                                   "nivelRestricao": "ACESSO_FUNCIONAL",
                                   "autorizacaoSaude": false
                                 }
-                                """.formatted(nomeCoord)))
+                                """.formatted(nomeCoord, cpfFormatadoCoord)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").exists())
                 .andExpect(jsonPath("$.username").value(usernameCoord))
+                .andExpect(jsonPath("$.cpf").value(cpfCoord))
                 .andExpect(jsonPath("$.role").value("PROFESSOR"))
                 .andExpect(jsonPath("$.acessoAtivo").value(true))
                 .andExpect(jsonPath("$.sistema").value(false))
@@ -118,14 +127,16 @@ class UsuarioControllerTest {
                         .content("""
                                 {
                                   "nome": "%s",
+                                  "cpf": "%s",
                                   "senha": "senha123",
                                   "role": "ALUNO_APOIADOR",
                                   "nivelRestricao": "SUPER_RESTRICAO",
                                   "autorizacaoSaude": true
                                 }
-                                """.formatted(nomeAdmin)))
+                                """.formatted(nomeAdmin, cpfAdmin)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.username").value(usernameAdmin))
+                .andExpect(jsonPath("$.cpf").value(cpfAdmin))
                 .andExpect(jsonPath("$.nivelRestricao").value("SUPER_RESTRICAO"))
                 .andExpect(jsonPath("$.autorizacaoSaude").value(true))
                 .andExpect(jsonPath("$.senha").doesNotExist())
@@ -135,7 +146,7 @@ class UsuarioControllerTest {
 
         mockMvc.perform(get("/api/usuarios")
                         .header("Authorization", "Bearer " + tokenCoordenador)
-                        .param("busca", usernameCoord))
+                        .param("busca", cpfCoord))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].username", hasItem(usernameCoord)));
 
@@ -151,15 +162,17 @@ class UsuarioControllerTest {
                         .content("""
                                 {
                                   "nome": "Professor Atualizado",
+                                  "cpf": "%s",
                                   "role": "PROFESSOR",
                                   "nivelRestricao": "RESTRICAO_MODERADA",
                                   "autorizacaoSaude": false,
                                   "acessoAtivo": true
                                 }
-                                """))
+                                """.formatted(cpfCoord)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nome").value("Professor Atualizado"))
                 .andExpect(jsonPath("$.username").value(usernameCoord))
+                .andExpect(jsonPath("$.cpf").value(cpfCoord))
                 .andExpect(jsonPath("$.nivelRestricao").value("RESTRICAO_MODERADA"));
 
         mockMvc.perform(patch("/api/usuarios/" + idCoord + "/status")
@@ -192,11 +205,12 @@ class UsuarioControllerTest {
         String payload = """
                 {
                   "nome": "Novo Usuario %s",
+                  "cpf": "%s",
                   "senha": "senha123",
                   "role": "PROFESSOR",
                   "nivelRestricao": "ACESSO_FUNCIONAL"
                 }
-                """.formatted(sufixo);
+                """.formatted(sufixo, gerarCpfValidoUnico());
 
         mockMvc.perform(get("/api/usuarios")).andExpect(status().isUnauthorized());
         mockMvc.perform(post("/api/usuarios")
@@ -239,17 +253,21 @@ class UsuarioControllerTest {
         String nome = "Maria Duplicada " + sufixo;
         String baseUsername = "maria.duplicada." + sufixo + ".clai_psicopedagogo";
 
+        String cpf1 = gerarCpfValidoUnico();
+        String cpf2 = gerarCpfValidoUnico();
+
         mockMvc.perform(post("/api/usuarios")
                         .header("Authorization", "Bearer " + tokenAdmin)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
                                   "nome": "%s",
+                                  "cpf": "%s",
                                   "senha": "senha123",
                                   "role": "CLAI_PSICOPEDAGOGO",
                                   "nivelRestricao": "RESTRICAO_MODERADA"
                                 }
-                                """.formatted(nome)))
+                                """.formatted(nome, cpf1)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.username").value(baseUsername));
 
@@ -259,13 +277,45 @@ class UsuarioControllerTest {
                         .content("""
                                 {
                                   "nome": "%s",
+                                  "cpf": "%s",
                                   "senha": "senha123",
                                   "role": "CLAI_PSICOPEDAGOGO",
                                   "nivelRestricao": "RESTRICAO_MODERADA"
                                 }
-                                """.formatted(nome)))
+                                """.formatted(nome, cpf2)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.username").value(baseUsername + ".2"));
+
+        // CPF duplicado deve retornar 409 Conflict
+        mockMvc.perform(post("/api/usuarios")
+                        .header("Authorization", "Bearer " + tokenAdmin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "Outro Usuario %s",
+                                  "cpf": "%s",
+                                  "senha": "senha123",
+                                  "role": "PROFESSOR",
+                                  "nivelRestricao": "ACESSO_FUNCIONAL"
+                                }
+                                """.formatted(sufixo, cpf1)))
+                .andExpect(status().isConflict());
+
+        // CPF inválido deve retornar 400 Bad Request
+        mockMvc.perform(post("/api/usuarios")
+                        .header("Authorization", "Bearer " + tokenAdmin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "Usuario Cpf Invalido",
+                                  "cpf": "111.111.111-11",
+                                  "senha": "senha123",
+                                  "role": "PROFESSOR",
+                                  "nivelRestricao": "ACESSO_FUNCIONAL"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.cpf").exists());
 
         mockMvc.perform(post("/api/usuarios")
                         .header("Authorization", "Bearer " + tokenAdmin)
@@ -273,6 +323,7 @@ class UsuarioControllerTest {
                         .content("{\"nome\": \"\", \"role\": \"PROFESSOR\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.nome").exists())
+                .andExpect(jsonPath("$.errors.cpf").exists())
                 .andExpect(jsonPath("$.errors.senha").exists())
                 .andExpect(jsonPath("$.errors.nivelRestricao").exists());
     }
@@ -302,10 +353,11 @@ class UsuarioControllerTest {
                         .content("""
                                 {
                                   "nome": "Usuario Sistema Renomeado",
+                                  "cpf": "%s",
                                   "role": "PROFESSOR",
                                   "nivelRestricao": "ACESSO_FUNCIONAL"
                                 }
-                                """))
+                                """.formatted(gerarCpfValidoUnico())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nome").value("Usuario Sistema Renomeado"))
                 .andExpect(jsonPath("$.username").value(username));
@@ -320,11 +372,12 @@ class UsuarioControllerTest {
                         .content("""
                                 {
                                   "nome": "Novo Admin",
+                                  "cpf": "%s",
                                   "senha": "senha123",
                                   "role": "ADMIN",
                                   "nivelRestricao": "ACESSO_FUNCIONAL"
                                 }
-                                """))
+                                """.formatted(gerarCpfValidoUnico())))
                 .andExpect(status().isBadRequest());
 
         mockMvc.perform(post("/api/usuarios")
@@ -333,11 +386,12 @@ class UsuarioControllerTest {
                         .content("""
                                 {
                                   "nome": "Novo Usuario",
+                                  "cpf": "%s",
                                   "senha": "senha123",
                                   "role": "PROFESSOR",
                                   "nivelRestricao": "SUPER_RESTRICAO"
                                 }
-                                """))
+                                """.formatted(gerarCpfValidoUnico())))
                 .andExpect(status().isBadRequest());
 
         mockMvc.perform(post("/api/usuarios")
@@ -346,12 +400,13 @@ class UsuarioControllerTest {
                         .content("""
                                 {
                                   "nome": "Novo Usuario",
+                                  "cpf": "%s",
                                   "senha": "senha123",
                                   "role": "PROFESSOR",
                                   "nivelRestricao": "ACESSO_FUNCIONAL",
                                   "autorizacaoSaude": true
                                 }
-                                """))
+                                """.formatted(gerarCpfValidoUnico())))
                 .andExpect(status().isBadRequest());
 
         mockMvc.perform(put("/api/usuarios/" + idAdmin)
@@ -360,10 +415,11 @@ class UsuarioControllerTest {
                         .content("""
                                 {
                                   "nome": "Admin Alterado",
+                                  "cpf": "%s",
                                   "role": "ADMIN",
                                   "nivelRestricao": "SUPER_RESTRICAO"
                                 }
-                                """))
+                                """.formatted(gerarCpfValidoUnico())))
                 .andExpect(status().isBadRequest());
 
         mockMvc.perform(patch("/api/usuarios/" + idAdmin + "/status")
@@ -401,15 +457,32 @@ class UsuarioControllerTest {
                         .content("""
                                 {
                                   "nome": "Usuario Senha Nova",
+                                  "cpf": "%s",
                                   "senha": "senha123456",
                                   "role": "PROFESSOR",
                                   "nivelRestricao": "ACESSO_FUNCIONAL"
                                 }
-                                """))
+                                """.formatted(gerarCpfValidoUnico())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tokenVersion").value(antes + 1))
                 .andExpect(jsonPath("$.username").value(username))
                 .andExpect(jsonPath("$.senha").doesNotExist());
+    }
+
+    private static String gerarCpfValidoUnico() {
+        String base = String.format("%09d", CPF_SEQ.getAndIncrement());
+        int d1 = calcularDigitoCpf(base, 10);
+        int d2 = calcularDigitoCpf(base + d1, 11);
+        return base + d1 + d2;
+    }
+
+    private static int calcularDigitoCpf(String parcial, int pesoInicial) {
+        int soma = 0;
+        for (int i = 0; i < parcial.length(); i++) {
+            soma += (parcial.charAt(i) - '0') * (pesoInicial - i);
+        }
+        int resto = soma % 11;
+        return resto < 2 ? 0 : 11 - resto;
     }
 
     private String extrairId(String json) {

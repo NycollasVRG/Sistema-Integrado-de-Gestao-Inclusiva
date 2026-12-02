@@ -27,6 +27,8 @@ import type { UsuarioDTO, UsuarioRequestDTO, UsuarioUpdateDTO } from '../types/u
 import { CardAcessoRestrito } from '../components/CardAcessoRestrito';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { useModalBehavior } from '../hooks/useModalBehavior';
+import { formatarCpf, limparCpf, validarCpf } from '../utils/cpf';
+import { resumirErrosCampos } from '../utils/mensagensErro';
 
 interface PainelUsuariosProps {
   onNotificar?: (tipo: 'sucesso' | 'erro' | 'alerta', titulo: string, mensagem: string) => void;
@@ -88,6 +90,7 @@ const ModalFormularioUsuario: React.FC<ModalFormularioUsuarioProps> = ({
   const ehSistema = Boolean(usuarioEmEdicao?.sistema);
 
   const [nome, setNome] = useState(usuarioEmEdicao?.nome ?? '');
+  const [cpf, setCpf] = useState(formatarCpf(usuarioEmEdicao?.cpf));
   const [senha, setSenha] = useState('');
   const [role, setRole] = useState<Role>(usuarioEmEdicao?.role ?? 'PROFESSOR');
   const usernameExibido = editando
@@ -101,7 +104,17 @@ const ModalFormularioUsuario: React.FC<ModalFormularioUsuarioProps> = ({
   );
   const [acessoAtivo, setAcessoAtivo] = useState(usuarioEmEdicao?.acessoAtivo ?? true);
   const [erroLocal, setErroLocal] = useState<string | null>(null);
+  const [errosCampos, setErrosCampos] = useState<Record<string, string>>({});
   const tituloId = useId();
+
+  const limparErroCampo = (campo: string) => {
+    setErrosCampos((prev) => {
+      if (!prev[campo]) return prev;
+      const next = { ...prev };
+      delete next[campo];
+      return next;
+    });
+  };
   const dialogRef = useRef<HTMLDivElement>(null);
 
   useModalBehavior({
@@ -127,35 +140,51 @@ const ModalFormularioUsuario: React.FC<ModalFormularioUsuarioProps> = ({
     setErroLocal(null);
 
     const nomeLimpo = nome.trim();
+    const cpfDigitos = limparCpf(cpf);
     const senhaLimpa = senha.trim();
+    const novosErros: Record<string, string> = {};
 
     if (nomeLimpo.length < 2) {
-      setErroLocal('Informe um nome com pelo menos 2 caracteres.');
-      return;
+      novosErros.nome = 'Informe um nome com pelo menos 2 caracteres.';
+    }
+    if (!cpfDigitos) {
+      novosErros.cpf = 'O CPF do usuário é obrigatório.';
+    } else if (!validarCpf(cpfDigitos)) {
+      novosErros.cpf = 'CPF inválido. Informe 11 dígitos com dígitos verificadores corretos.';
     }
     if (!editando && senhaLimpa.length < 8) {
-      setErroLocal('A senha inicial deve ter pelo menos 8 caracteres.');
-      return;
-    }
-    if (editando && senhaLimpa && senhaLimpa.length < 8) {
-      setErroLocal('A nova senha deve ter pelo menos 8 caracteres.');
-      return;
+      novosErros.senha = 'A senha inicial deve ter pelo menos 8 caracteres.';
+    } else if (editando && senhaLimpa && senhaLimpa.length < 8) {
+      novosErros.senha = 'A nova senha deve ter pelo menos 8 caracteres.';
     }
     if (!isAdmin && role === 'ADMIN') {
-      setErroLocal('Coordenadores não podem atribuir o perfil de administrador.');
-      return;
+      novosErros.role = 'Coordenadores não podem atribuir o perfil de administrador.';
     }
     if (!podeManterSuperRestricao && nivelRestricao === 'SUPER_RESTRICAO') {
-      setErroLocal('Coordenadores não podem conceder o nível Super Restrição.');
-      return;
+      novosErros.nivelRestricao = 'Coordenadores não podem conceder o nível Super Restrição.';
     }
     if (!podeManterAutorizacaoSaude && autorizacaoSaude) {
-      setErroLocal('Coordenadores não podem conceder autorização de acesso à saúde.');
+      novosErros.autorizacaoSaude = 'Coordenadores não podem conceder autorização de acesso à saúde.';
+    }
+
+    setErrosCampos(novosErros);
+    if (Object.keys(novosErros).length > 0) {
+      setErroLocal(
+        resumirErrosCampos(novosErros, {
+          nome: 'Nome completo',
+          cpf: 'CPF',
+          senha: 'Senha',
+          role: 'Perfil de acesso',
+          nivelRestricao: 'Nível de restrição',
+          autorizacaoSaude: 'Autorização de saúde',
+        }),
+      );
       return;
     }
 
     const dadosBase = {
       nome: nomeLimpo,
+      cpf: cpfDigitos,
       role,
       nivelRestricao,
       autorizacaoSaude: podeManterAutorizacaoSaude ? autorizacaoSaude : false,
@@ -220,7 +249,7 @@ const ModalFormularioUsuario: React.FC<ModalFormularioUsuarioProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4" noValidate>
           {mensagemErro && (
             <div
               role="alert"
@@ -231,20 +260,61 @@ const ModalFormularioUsuario: React.FC<ModalFormularioUsuarioProps> = ({
             </div>
           )}
 
-          <div>
-            <label htmlFor="usuario-nome" className="block text-xs font-semibold text-gray-700 mb-1">
-              Nome Completo <span className="text-red-500">*</span>
-            </label>
-            <input
-              id="usuario-nome"
-              type="text"
-              value={nome}
-              onChange={(e) => setNome(e.target.value)}
-              maxLength={100}
-              required
-              placeholder="Ex.: Maria Aparecida da Silva"
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-ifpb-teal focus:border-ifpb-teal"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="usuario-nome" className="block text-xs font-semibold text-gray-700 mb-1">
+                Nome Completo <span className="text-red-500">*</span>
+              </label>
+              <input
+                id="usuario-nome"
+                type="text"
+                value={nome}
+                onChange={(e) => {
+                  setNome(e.target.value);
+                  limparErroCampo('nome');
+                }}
+                maxLength={100}
+                required
+                aria-invalid={!!errosCampos.nome}
+                placeholder="Ex.: Maria Aparecida da Silva"
+                className={`w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 ${
+                  errosCampos.nome
+                    ? 'border-ifpb-red focus:ring-red-200 bg-red-50/30'
+                    : 'border-gray-300 focus:ring-ifpb-teal focus:border-ifpb-teal'
+                }`}
+              />
+              {errosCampos.nome && (
+                <p className="text-[11px] text-ifpb-red font-semibold mt-1">{errosCampos.nome}</p>
+              )}
+            </div>
+
+            <div>
+              <label htmlFor="usuario-cpf" className="block text-xs font-semibold text-gray-700 mb-1">
+                CPF <span className="text-red-500">*</span>
+              </label>
+              <input
+                id="usuario-cpf"
+                type="text"
+                inputMode="numeric"
+                value={cpf}
+                onChange={(e) => {
+                  setCpf(formatarCpf(e.target.value));
+                  limparErroCampo('cpf');
+                }}
+                maxLength={14}
+                required
+                aria-invalid={!!errosCampos.cpf}
+                placeholder="000.000.000-00"
+                className={`w-full px-3 py-2 border rounded-lg text-sm font-mono focus:outline-none focus:ring-2 ${
+                  errosCampos.cpf
+                    ? 'border-ifpb-red focus:ring-red-200 bg-red-50/30'
+                    : 'border-gray-300 focus:ring-ifpb-teal focus:border-ifpb-teal'
+                }`}
+              />
+              {errosCampos.cpf && (
+                <p className="text-[11px] text-ifpb-red font-semibold mt-1">{errosCampos.cpf}</p>
+              )}
+            </div>
           </div>
 
           <div>
@@ -277,15 +347,26 @@ const ModalFormularioUsuario: React.FC<ModalFormularioUsuarioProps> = ({
                 id="usuario-senha"
                 type="password"
                 value={senha}
-                onChange={(e) => setSenha(e.target.value)}
+                onChange={(e) => {
+                  setSenha(e.target.value);
+                  limparErroCampo('senha');
+                }}
                 minLength={8}
                 maxLength={100}
                 required={!editando}
+                aria-invalid={!!errosCampos.senha}
                 autoComplete="new-password"
                 placeholder={editando ? 'Deixe em branco para manter a senha atual' : 'Mínimo de 8 caracteres'}
-                className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-ifpb-teal focus:border-ifpb-teal"
+                className={`w-full pl-9 pr-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 ${
+                  errosCampos.senha
+                    ? 'border-ifpb-red focus:ring-red-200 bg-red-50/30'
+                    : 'border-gray-300 focus:ring-ifpb-teal focus:border-ifpb-teal'
+                }`}
               />
             </div>
+            {errosCampos.senha && (
+              <p className="text-[11px] text-ifpb-red font-semibold mt-1">{errosCampos.senha}</p>
+            )}
             <p className="text-[11px] text-gray-500 mt-1">
               A senha é armazenada com hash e nunca é exibida nas listagens.
               {editando && ' Alterá-la revoga as sessões ativas do usuário.'}
@@ -478,11 +559,13 @@ export const PainelUsuarios: React.FC<PainelUsuariosProps> = ({ onNotificar }) =
 
   const usuariosFiltrados = useMemo(() => {
     const termo = busca.trim().toLowerCase();
+    const termoCpf = limparCpf(termo);
     return usuarios.filter((u) => {
       const atendeBusca =
         !termo ||
         u.nome.toLowerCase().includes(termo) ||
-        u.username.toLowerCase().includes(termo);
+        u.username.toLowerCase().includes(termo) ||
+        (Boolean(termoCpf) && Boolean(u.cpf) && limparCpf(u.cpf).includes(termoCpf));
 
       const atendePerfil = filtroPerfil === 'TODOS' || u.role === filtroPerfil;
 
@@ -706,7 +789,7 @@ export const PainelUsuarios: React.FC<PainelUsuariosProps> = ({ onNotificar }) =
             type="text"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
-            placeholder="Buscar por nome ou username..."
+            placeholder="Buscar por nome, username ou CPF..."
             className="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-ifpb-teal focus:border-ifpb-teal"
           />
         </div>
@@ -799,7 +882,14 @@ export const PainelUsuarios: React.FC<PainelUsuariosProps> = ({ onNotificar }) =
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-gray-500">{usuario.username}</p>
+                        <p className="text-xs text-gray-500">
+                          {usuario.username}
+                          {usuario.cpf && (
+                            <span className="ml-2 font-mono text-[11px] text-gray-400">
+                              • CPF {formatarCpf(usuario.cpf)}
+                            </span>
+                          )}
+                        </p>
                       </div>
                     </td>
 

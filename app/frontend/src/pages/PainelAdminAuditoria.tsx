@@ -102,8 +102,17 @@ export const PainelAdminAuditoria: React.FC = () => {
 
   const aplicarFiltros = (evento: React.FormEvent) => {
     evento.preventDefault();
+    const idLimpo = usuarioId.trim();
+    if (
+      idLimpo &&
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idLimpo)
+    ) {
+      setErro('O campo "ID do usuário" está mal formatado. Informe um identificador UUID válido ou deixe em branco.');
+      return;
+    }
+    setErro(null);
     setPagina(0);
-    setFiltros({ acao: acao.trim(), entidade: entidade.trim(), usuarioId: usuarioId.trim() });
+    setFiltros({ acao: acao.trim(), entidade: entidade.trim(), usuarioId: idLimpo });
   };
 
   const limparFiltros = () => {
