@@ -33,11 +33,16 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import tools.jackson.databind.exc.InvalidFormatException;
+import tools.jackson.databind.exc.MismatchedInputException;
 
 import java.net.URI;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -45,6 +50,115 @@ import java.util.stream.Collectors;
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    private static final Map<String, String> ROTULOS_CAMPOS = Map.ofEntries(
+            Map.entry("nomeCompleto", "Nome completo"),
+            Map.entry("nome", "Nome"),
+            Map.entry("matricula", "Matrícula"),
+            Map.entry("cpf", "CPF"),
+            Map.entry("curso", "Curso"),
+            Map.entry("turma", "Turma"),
+            Map.entry("status", "Situação"),
+            Map.entry("fotoUrl", "URL da foto"),
+            Map.entry("tagsDificuldadeIds", "Tags de deficiência"),
+            Map.entry("periodoLetivo", "Período letivo"),
+            Map.entry("periodoIngresso", "Período de ingresso"),
+            Map.entry("semestreAno", "Semestre/Ano"),
+            Map.entry("dataNascimento", "Data de nascimento"),
+            Map.entry("telefoneEstudante", "Telefone do estudante"),
+            Map.entry("emailEstudante", "E-mail do estudante"),
+            Map.entry("nomeResponsavel", "Nome do responsável"),
+            Map.entry("grauParentescoResponsavel", "Grau de parentesco"),
+            Map.entry("telefoneResponsavel", "Telefone do responsável"),
+            Map.entry("emailResponsavel", "E-mail do responsável"),
+            Map.entry("dataAssinatura", "Data de assinatura"),
+            Map.entry("dataRelatorio", "Data do relatório"),
+            Map.entry("dataAtendimento", "Data do atendimento"),
+            Map.entry("tipoAtendimento", "Natureza do atendimento"),
+            Map.entry("profissionalResponsavel", "Profissional responsável"),
+            Map.entry("descricao", "Descrição"),
+            Map.entry("dataReuniao", "Data e hora da reunião"),
+            Map.entry("tipoReuniao", "Tipo de reunião"),
+            Map.entry("localReuniao", "Local da reunião"),
+            Map.entry("pauta", "Pauta"),
+            Map.entry("prazo", "Prazo"),
+            Map.entry("componenteCurricular", "Componente curricular"),
+            Map.entry("docente", "Docente"),
+            Map.entry("bimestre", "Bimestre"),
+            Map.entry("parecer", "Parecer"),
+            Map.entry("objetivoGeral", "Objetivo geral"),
+            Map.entry("metodologia", "Metodologia"),
+            Map.entry("avaliacao", "Avaliação"),
+            Map.entry("habilidadesInteresses", "Habilidades e interesses"),
+            Map.entry("propostasAdaptacoes", "Propostas de adaptações"),
+            Map.entry("senha", "Senha"),
+            Map.entry("role", "Perfil de acesso"),
+            Map.entry("nivelRestricao", "Nível de restrição"),
+            Map.entry("codigo", "Código"),
+            Map.entry("usuarioId", "ID do usuário"),
+            Map.entry("alunoId", "ID do estudante"),
+            Map.entry("acompanhamentoId", "ID do acompanhamento"),
+            Map.entry("disciplinaId", "ID da disciplina")
+    );
+
+    private static String rotuloCampo(String campo) {
+        if (campo == null || campo.isBlank()) {
+            return "Campo";
+        }
+        String direto = ROTULOS_CAMPOS.get(campo);
+        if (direto != null) {
+            return direto;
+        }
+        int ultimoPonto = campo.lastIndexOf('.');
+        if (ultimoPonto >= 0 && ultimoPonto < campo.length() - 1) {
+            String folha = campo.substring(ultimoPonto + 1);
+            String rotuloFolha = ROTULOS_CAMPOS.get(folha);
+            if (rotuloFolha != null) {
+                return rotuloFolha;
+            }
+        }
+        return campo;
+    }
+
+    private static String extrairCaminhoCampo(MismatchedInputException ex) {
+        if (ex.getPath() == null || ex.getPath().isEmpty()) {
+            return null;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (var ref : ex.getPath()) {
+            if (ref.getPropertyName() != null) {
+                if (!sb.isEmpty()) {
+                    sb.append('.');
+                }
+                sb.append(ref.getPropertyName());
+            } else if (ref.getIndex() >= 0) {
+                sb.append('[').append(ref.getIndex()).append(']');
+            }
+        }
+        return sb.isEmpty() ? null : sb.toString();
+    }
+
+    private static String mensagemParaTipoInvalido(Class<?> tipoAlvo) {
+        if (tipoAlvo == null) {
+            return "Formato ou valor inválido.";
+        }
+        if (LocalDate.class.isAssignableFrom(tipoAlvo)) {
+            return "Formato de data inválido. Informe uma data válida (dd/mm/aaaa).";
+        }
+        if (LocalDateTime.class.isAssignableFrom(tipoAlvo)) {
+            return "Formato de data e hora inválido. Informe uma data e hora válidas (dd/mm/aaaa hh:mm).";
+        }
+        if (UUID.class.isAssignableFrom(tipoAlvo)) {
+            return "Identificador mal formatado.";
+        }
+        if (tipoAlvo.isEnum()) {
+            return "Valor selecionado inválido.";
+        }
+        if (Number.class.isAssignableFrom(tipoAlvo) || tipoAlvo.isPrimitive()) {
+            return "Valor numérico ou booleano inválido.";
+        }
+        return "Formato ou tipo incompatível.";
+    }
 
     @ExceptionHandler(NaoEncontradoException.class)
     public ProblemDetail handleNaoEncontradoException(NaoEncontradoException ex) {
@@ -178,25 +292,48 @@ public class GlobalExceptionHandler {
             ConstraintViolationException.class
     })
     public ProblemDetail handleRequisicaoMalformadaException(Exception ex) {
-        String detail = switch (ex) {
-            case MethodArgumentTypeMismatchException mismatch ->
-                    "Parâmetro inválido '" + mismatch.getName() + "': formato ou tipo incompatível.";
-            case MissingServletRequestParameterException missing ->
-                    "Parâmetro obrigatório ausente: '" + missing.getParameterName() + "'.";
-            case ConstraintViolationException violation ->
-                    violation.getConstraintViolations().stream()
-                            .map(v -> v.getPropertyPath() + ": " + v.getMessage())
-                            .collect(Collectors.joining(", "));
-            default -> "O corpo da requisição está ausente, malformado ou contém valores inválidos.";
-        };
-        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
-        problemDetail.setTitle("Requisição Inválida");
-        problemDetail.setType(URI.create("https://api.sigi.com/errors/requisicao-invalida"));
-        if (ex instanceof ConstraintViolationException violation) {
-            Map<String, String> errors = new LinkedHashMap<>();
+        Map<String, String> errors = new LinkedHashMap<>();
+        String detail;
+
+        if (ex instanceof MethodArgumentTypeMismatchException mismatch) {
+            String rotulo = rotuloCampo(mismatch.getName());
+            String motivo = mensagemParaTipoInvalido(mismatch.getRequiredType());
+            detail = rotulo + ": " + motivo;
+            if (mismatch.getName() != null) {
+                errors.put(mismatch.getName(), motivo);
+            }
+        } else if (ex instanceof MissingServletRequestParameterException missing) {
+            String rotulo = rotuloCampo(missing.getParameterName());
+            detail = "Parâmetro obrigatório ausente: '" + rotulo + "'.";
+            errors.put(missing.getParameterName(), "Campo obrigatório.");
+        } else if (ex instanceof ConstraintViolationException violation) {
             violation.getConstraintViolations().forEach(v ->
                     errors.putIfAbsent(v.getPropertyPath().toString(), v.getMessage())
             );
+            detail = violation.getConstraintViolations().stream()
+                    .map(v -> rotuloCampo(v.getPropertyPath().toString()) + ": " + v.getMessage())
+                    .collect(Collectors.joining("; "));
+        } else if (ex instanceof HttpMessageNotReadableException notReadable
+                && notReadable.getCause() instanceof MismatchedInputException mismatched) {
+            String campo = extrairCaminhoCampo(mismatched);
+            Class<?> tipoAlvo = mismatched instanceof InvalidFormatException invalidFormat
+                    ? invalidFormat.getTargetType()
+                    : mismatched.getTargetType();
+            String motivo = mensagemParaTipoInvalido(tipoAlvo);
+            if (campo != null) {
+                errors.put(campo, motivo);
+                detail = rotuloCampo(campo) + ": " + motivo;
+            } else {
+                detail = "Os dados enviados contêm valores mal formatados. " + motivo;
+            }
+        } else {
+            detail = "O corpo da requisição está ausente, malformado ou contém valores inválidos.";
+        }
+
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
+        problemDetail.setTitle("Requisição Inválida");
+        problemDetail.setType(URI.create("https://api.sigi.com/errors/requisicao-invalida"));
+        if (!errors.isEmpty()) {
             problemDetail.setProperty("errors", errors);
         }
         problemDetail.setProperty("timestamp", Instant.now());
@@ -241,9 +378,9 @@ public class GlobalExceptionHandler {
             errors.putIfAbsent(error.getField(), msg);
         });
 
-        String detail = ex.getBindingResult().getFieldErrors().stream()
-                .map(error -> error.getField() + ": " + error.getDefaultMessage())
-                .collect(Collectors.joining(", "));
+        String detail = errors.entrySet().stream()
+                .map(entry -> rotuloCampo(entry.getKey()) + ": " + entry.getValue())
+                .collect(Collectors.joining("; "));
 
         ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
         problemDetail.setTitle("Erro de Validação de Campos");

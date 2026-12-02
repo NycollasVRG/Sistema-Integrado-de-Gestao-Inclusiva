@@ -1,5 +1,6 @@
 package com.br.CLAI.dto.request;
 
+import com.br.CLAI.validation.PeriodoLetivoValido;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -7,6 +8,7 @@ import java.util.List;
 
 public record PeiUpdateDTO(
         @Size(max = 30, message = "O semestre/ano deve ter no máximo 30 caracteres")
+        @PeriodoLetivoValido(message = "Informe o semestre/ano no formato AAAA.1 ou AAAA.2 (ex.: 2026.1)")
         String semestreAno,
 
         String historicoEstudante,
