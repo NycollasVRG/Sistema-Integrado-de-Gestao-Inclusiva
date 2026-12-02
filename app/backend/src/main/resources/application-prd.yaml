@@ -1,8 +1,22 @@
+server:
+  tomcat:
+    threads:
+      max: ${TOMCAT_MAX_THREADS:25}
+      min-spare: ${TOMCAT_MIN_SPARE_THREADS:2}
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+
 spring:
   datasource:
     url: ${SPRING_DATASOURCE_URL}
     username: ${SPRING_DATASOURCE_USERNAME}
     password: ${SPRING_DATASOURCE_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:5}
+      minimum-idle: ${DB_POOL_MIN_IDLE:1}
+      connection-timeout: 20000
 
   jpa:
     show-sql: false
@@ -13,6 +27,21 @@ spring:
   flyway:
     locations: classpath:db/migration
     clean-disabled: true
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
 
 logging:
   level:
@@ -26,6 +55,12 @@ sigi:
   security:
     jwt-secret: ${JWT_SECRET}
     aes-key: ${AES_KEY}
+  bootstrap:
+    admin:
+      username: ${BOOTSTRAP_ADMIN_USERNAME}
+      password: ${BOOTSTRAP_ADMIN_PASSWORD}
+      nome: ${BOOTSTRAP_ADMIN_NOME:Administrador do Sistema}
+      cpf: ${BOOTSTRAP_ADMIN_CPF:}
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}
 
