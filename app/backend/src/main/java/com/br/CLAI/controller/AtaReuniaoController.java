@@ -19,6 +19,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -179,6 +180,21 @@ public class AtaReuniaoController {
 
         UUID usuarioId = rbacGuard.exigirUsuarioAutenticadoId(jwtAutenticado);
         return ResponseEntity.ok(service.concluirCompromisso(id, compromissoId, usuarioId));
+    }
+
+    /**
+     * Descarta (exclui logicamente) uma ata de reunião ainda em RASCUNHO.
+     * Atas FINALIZADAS retornam HTTP 409 (TA8.4).
+     */
+    @DeleteMapping("/{id}")
+    @PreAuthorize("@rbacGuard.temRestricaoModeradaOuSuperior()")
+    public ResponseEntity<Void> excluirRascunho(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal Jwt jwtAutenticado) {
+
+        UUID usuarioId = rbacGuard.exigirUsuarioAutenticadoId(jwtAutenticado);
+        service.excluirRascunho(id, usuarioId);
+        return ResponseEntity.noContent().build();
     }
 
     private String extrairIpOrigem(HttpServletRequest request) {
