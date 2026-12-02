@@ -427,6 +427,30 @@ public class AtaReuniaoService {
         return AtaCompromissoResponseDTO.fromEntity(compromisso);
     }
 
+    /**
+     * Exclui logicamente (soft delete) uma Ata de Reunião ainda em RASCUNHO.
+     * Atas FINALIZADAS são estritamente imutáveis (TA8.4) e rejeitam exclusão com HTTP 409.
+     */
+    @Transactional
+    public void excluirRascunho(UUID id, UUID usuarioId) {
+        validarUsuarioAutenticado(usuarioId);
+
+        AtaReuniao ata = buscarEntidadePorId(id);
+        validarAcessoDaAta(ata);
+        exigirAtaEmRascunho(ata);
+
+        String caminhoDocumento = ata.getDocumentoCaminho();
+        ata.setAtualizadoPor(usuarioId);
+        ataReuniaoRepository.save(ata);
+
+        ataReuniaoRepository.delete(ata);
+        ataReuniaoRepository.flush();
+
+        if (caminhoDocumento != null && !caminhoDocumento.isBlank()) {
+            registrarSincronizacaoArmazenamento(null, caminhoDocumento);
+        }
+    }
+
     public String calcularHashConteudo(AtaReuniao ata) {
         StringBuilder sb = new StringBuilder();
         sb.append("tipo=").append(ata.getTipoReuniao() != null ? ata.getTipoReuniao().name() : "").append('\n');
