@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { AlertCircle, ChevronRight, FileText, Plus, ScrollText } from 'lucide-react';
+import { AlertCircle, ChevronRight, FileText, Plus, ScrollText, Trash2 } from 'lucide-react';
+import { ConfirmModal } from './ConfirmModal';
 import type { AtaReuniaoResponseDTO } from '../types/ata';
 import { ROTULO_STATUS_ATA, ROTULO_TIPO_REUNIAO } from '../types/ata';
 
@@ -11,6 +12,7 @@ interface SecaoAtasReuniaoProps {
   onNovaAta: () => void;
   onAbrirAta: (ata: AtaReuniaoResponseDTO) => void;
   onEmitirTermo?: (ata: AtaReuniaoResponseDTO) => void;
+  onDescartarRascunho?: (ataId: string) => Promise<void>;
 }
 
 function formatarData(valor?: string | null): string {
@@ -31,8 +33,11 @@ export const SecaoAtasReuniao: React.FC<SecaoAtasReuniaoProps> = ({
   onNovaAta,
   onAbrirAta,
   onEmitirTermo,
+  onDescartarRascunho,
 }) => {
   const [mostrarTodas, setMostrarTodas] = useState(false);
+  const [ataParaDescartarId, setAtaParaDescartarId] = useState<string | null>(null);
+  const [descartando, setDescartando] = useState(false);
   const finalizadas = atas.filter((ata) => ata.status === 'FINALIZADA').length;
   const atasVisiveis = mostrarTodas ? atas : atas.slice(0, 8);
 
@@ -133,6 +138,17 @@ export const SecaoAtasReuniao: React.FC<SecaoAtasReuniaoProps> = ({
                       Emitir Termo Aditivo
                     </button>
                   )}
+                  {!finalizada && podeGerir && onDescartarRascunho && (
+                    <button
+                      type="button"
+                      onClick={() => setAtaParaDescartarId(ata.id)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-red-700 hover:text-red-900 hover:bg-red-50 transition-colors cursor-pointer"
+                      title="Descartar rascunho de ata"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Descartar
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => onAbrirAta(ata)}
@@ -158,6 +174,26 @@ export const SecaoAtasReuniao: React.FC<SecaoAtasReuniaoProps> = ({
             </div>
           )}
         </>
+      )}
+      {ataParaDescartarId && onDescartarRascunho && (
+        <ConfirmModal
+          titulo="Descartar Rascunho de Ata?"
+          mensagem="Tem certeza de que deseja descartar este rascunho de Ata de Reunião? Esta ação não pode ser desfeita."
+          textoConfirmar="Descartar Rascunho"
+          textoCancelar="Cancelar"
+          variante="perigo"
+          isLoading={descartando}
+          onConfirmar={async () => {
+            setDescartando(true);
+            try {
+              await onDescartarRascunho(ataParaDescartarId);
+              setAtaParaDescartarId(null);
+            } finally {
+              setDescartando(false);
+            }
+          }}
+          onCancelar={() => setAtaParaDescartarId(null)}
+        />
       )}
     </section>
   );

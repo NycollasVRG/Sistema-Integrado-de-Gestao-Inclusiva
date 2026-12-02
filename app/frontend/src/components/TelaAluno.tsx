@@ -1,11 +1,27 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { Aluno, EstudoDeCasoResponseDTO, IndicadorReutilizavel } from '../types/estudoDeCaso';
 import type { PeiResponseDTO } from '../types/pei';
-import { ClipboardList, FileText, PlusCircle, AlertCircle, CheckCircle2, Clock, ArrowRight, ShieldAlert } from 'lucide-react';
+import { ConfirmModal } from './ConfirmModal';
+import {
+  ClipboardList,
+  FileText,
+  PlusCircle,
+  AlertCircle,
+  CheckCircle2,
+  Clock,
+  ArrowRight,
+  ShieldAlert,
+  Trash2,
+  RotateCw,
+} from 'lucide-react';
 
 interface TelaAlunoProps {
   alunoSelecionado: Aluno;
   estudoAtual: EstudoDeCasoResponseDTO | null;
+  estudoConcluidoExiste?: boolean;
+  erroEstudo?: string | null;
+  onRecarregarEstudo?: () => void;
+  onDescartarRascunho?: () => Promise<void>;
   indicadores: IndicadorReutilizavel[];
   onAbrirFormularioEstudo: () => void;
   onCriarPlanoAcao: () => void;
@@ -19,6 +35,10 @@ interface TelaAlunoProps {
 export const TelaAluno: React.FC<TelaAlunoProps> = ({
   alunoSelecionado,
   estudoAtual,
+  estudoConcluidoExiste,
+  erroEstudo = null,
+  onRecarregarEstudo,
+  onDescartarRascunho,
   indicadores,
   onAbrirFormularioEstudo,
   onCriarPlanoAcao,
@@ -28,13 +48,17 @@ export const TelaAluno: React.FC<TelaAlunoProps> = ({
   onAbrirFormularioPea,
   onAbrirFormularioRai,
 }) => {
-  // Determina o status consolidado do Estudo de Caso
-  const isPendente = !estudoAtual;
-  const isRascunho = estudoAtual?.status === 'RASCUNHO';
-  const isConcluido = estudoAtual?.status === 'ENCERRADO' || estudoAtual?.status === 'ATIVO';
+  const [confirmarDescarte, setConfirmarDescarte] = useState(false);
+  const [descartando, setDescartando] = useState(false);
 
-  // TA2.1: Bloquear criação de Plano de Ação se Pendente ou Rascunho
-  const podeCriarPlanoAcao = isConcluido;
+  // Determina o status consolidado do Estudo de Caso
+  const temErroEstudo = Boolean(erroEstudo);
+  const isPendente = !temErroEstudo && !estudoAtual;
+  const isRascunho = !temErroEstudo && estudoAtual?.status === 'RASCUNHO';
+  const isConcluido = !temErroEstudo && (estudoAtual?.status === 'ENCERRADO' || estudoAtual?.status === 'ATIVO');
+
+  // TA2.1: Bloquear criação de Plano de Ação se não houver nenhuma versão concluída (mesmo se houver rascunho de nova versão)
+  const podeCriarPlanoAcao = !temErroEstudo && (estudoConcluidoExiste ?? isConcluido);
 
   // Busca os nomes das dificuldades vinculadas ao estudo atual
   const dificuldadesDoEstudo = estudoAtual?.indicadoresIds
@@ -94,6 +118,23 @@ export const TelaAluno: React.FC<TelaAlunoProps> = ({
                 </h3>
               </div>
 
+              {temErroEstudo && (
+                <div role="alert" className="text-xs text-red-700 bg-red-50 p-3 rounded border border-red-200 space-y-2">
+                  <p className="font-semibold">Não foi possível verificar o Estudo de Caso deste estudante.</p>
+                  <p>{erroEstudo}</p>
+                  {onRecarregarEstudo && (
+                    <button
+                      type="button"
+                      onClick={onRecarregarEstudo}
+                      className="inline-flex items-center gap-1.5 font-semibold text-red-800 hover:underline cursor-pointer"
+                    >
+                      <RotateCw className="w-3.5 h-3.5" />
+                      Tentar novamente
+                    </button>
+                  )}
+                </div>
+              )}
+
               {isPendente && (
                 <div className="text-sm text-gray-600 space-y-2">
                   <p>
@@ -108,8 +149,13 @@ export const TelaAluno: React.FC<TelaAlunoProps> = ({
               {isRascunho && (
                 <div className="text-sm text-gray-600 space-y-2">
                   <p>
-                    Existe um <strong>Rascunho</strong> em edição para este aluno.
+                    Existe um <strong>Rascunho</strong> (v{estudoAtual?.versao ?? 1}) em edição para este aluno.
                   </p>
+                  {estudoConcluidoExiste && (
+                    <p className="text-xs text-emerald-700 bg-emerald-50 p-2 rounded border border-emerald-200">
+                      Uma versão anterior concluída permanece vigente enquanto este rascunho não é finalizado.
+                    </p>
+                  )}
                   {estudoAtual?.atualizadoEm && (
                     <p className="text-xs text-gray-500">
                       Última atualização: {new Date(estudoAtual.atualizadoEm).toLocaleString('pt-BR')}
@@ -154,7 +200,7 @@ export const TelaAluno: React.FC<TelaAlunoProps> = ({
                 </div>
               )}
 
-              <div className="pt-2">
+              <div className="pt-2 flex flex-wrap items-center gap-4">
                 <button
                   type="button"
                   onClick={onAbrirFormularioEstudo}
@@ -163,6 +209,17 @@ export const TelaAluno: React.FC<TelaAlunoProps> = ({
                   {isPendente ? 'Iniciar Formulário de Estudo de Caso' : 'Editar / Ver Formulário de Estudo de Caso'}
                   <ArrowRight className="w-3.5 h-3.5 ml-1" />
                 </button>
+                {isRascunho && onDescartarRascunho && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmarDescarte(true)}
+                    disabled={descartando}
+                    className="inline-flex items-center text-xs font-semibold text-red-700 hover:text-red-900 hover:underline cursor-pointer disabled:opacity-50"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 mr-1" />
+                    Descartar Rascunho
+                  </button>
+                )}
               </div>
             </div>
 
@@ -274,6 +331,26 @@ export const TelaAluno: React.FC<TelaAlunoProps> = ({
           </div>
         </div>
       </div>
+      {confirmarDescarte && onDescartarRascunho && (
+        <ConfirmModal
+          titulo="Descartar Rascunho?"
+          mensagem="Tem certeza de que deseja descartar este rascunho de Estudo de Caso? Esta ação não pode ser desfeita."
+          textoConfirmar="Descartar Rascunho"
+          textoCancelar="Cancelar"
+          variante="perigo"
+          isLoading={descartando}
+          onConfirmar={async () => {
+            setDescartando(true);
+            try {
+              await onDescartarRascunho();
+              setConfirmarDescarte(false);
+            } finally {
+              setDescartando(false);
+            }
+          }}
+          onCancelar={() => setConfirmarDescarte(false)}
+        />
+      )}
     </div>
   );
 };

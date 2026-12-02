@@ -7,9 +7,11 @@ import {
   RotateCw,
   Save,
   Tag,
+  Trash2,
 } from 'lucide-react';
 import { ModalBase } from './ModalBase';
 import { ModalAlunoHeader } from './ModalAlunoHeader';
+import { ConfirmModal } from './ConfirmModal';
 import { ProntuarioService } from '../services/prontuarioService';
 import { EstudoDeCasoService } from '../services/estudoDeCasoService';
 import { isProblem } from '../services/apiClient';
@@ -29,6 +31,7 @@ export interface ModalNovoEstudoProps {
     estudo: EstudoDeCasoResponseDTO,
     modo: 'RASCUNHO' | 'ENCERRADO'
   ) => void | Promise<void>;
+  onExcluirRascunho?: (estudoId: string) => Promise<void>;
   onError?: (titulo: string, detalhe: string) => void;
 }
 
@@ -45,34 +48,66 @@ const ModalNovoEstudoConteudo: React.FC<ModalNovoEstudoProps> = ({
   indicadoresDisponiveis,
   estudoExistente,
   onSuccess,
+  onExcluirRascunho,
   onError,
 }) => {
   const isRascunhoExistente = estudoExistente?.status === 'RASCUNHO';
   const isConcluidoExistente =
     estudoExistente?.status === 'ENCERRADO' || estudoExistente?.status === 'ATIVO';
 
-  const [diagnostico, setDiagnostico] = useState<string>(
-    isRascunhoExistente ? estudoExistente?.diagnosticoInicial || '' : ''
-  );
-  const [historico, setHistorico] = useState<string>(
-    isRascunhoExistente ? estudoExistente?.historico || '' : ''
-  );
-  const [indicadoresSelecionados, setIndicadoresSelecionados] = useState<string[]>(
-    isRascunhoExistente ? estudoExistente?.indicadoresIds || [] : []
-  );
+  const diagnosticoInicial = isRascunhoExistente ? estudoExistente?.diagnosticoInicial || '' : '';
+  const historicoInicial = isRascunhoExistente ? estudoExistente?.historico || '' : '';
+  const indicadoresIniciais = isRascunhoExistente ? estudoExistente?.indicadoresIds || [] : [];
+
+  const [diagnostico, setDiagnostico] = useState<string>(diagnosticoInicial);
+  const [historico, setHistorico] = useState<string>(historicoInicial);
+  const [indicadoresSelecionados, setIndicadoresSelecionados] = useState<string[]>(indicadoresIniciais);
 
   const [erroDiagnostico, setErroDiagnostico] = useState<string | null>(null);
   const [erroHistorico, setErroHistorico] = useState<string | null>(null);
   const [erroIndicadores, setErroIndicadores] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [modoEnvio, setModoEnvio] = useState<'RASCUNHO' | 'ENCERRADO' | null>(null);
+  const [confirmarDescarteRascunho, setConfirmarDescarteRascunho] = useState<boolean>(false);
+  const [confirmarFecharComAlteracoes, setConfirmarFecharComAlteracoes] = useState<boolean>(false);
 
-  const handleFechar = () => {
-    if (isSubmitting) return;
+  const indicadoresMudaram =
+    indicadoresSelecionados.length !== indicadoresIniciais.length ||
+    indicadoresSelecionados.some((id) => !indicadoresIniciais.includes(id));
+
+  const isDirty =
+    !isConcluidoExistente &&
+    (diagnostico !== diagnosticoInicial ||
+      historico !== historicoInicial ||
+      indicadoresMudaram);
+
+  const fecharSemConfirmar = () => {
     setErroDiagnostico(null);
     setErroHistorico(null);
     setErroIndicadores(null);
+    setConfirmarFecharComAlteracoes(false);
     onClose();
+  };
+
+  const handleFechar = () => {
+    if (isSubmitting) return;
+    if (isDirty) {
+      setConfirmarFecharComAlteracoes(true);
+      return;
+    }
+    fecharSemConfirmar();
+  };
+
+  const handleConfirmarDescarteRascunho = async () => {
+    if (!estudoExistente || !onExcluirRascunho) return;
+    setIsSubmitting(true);
+    try {
+      await onExcluirRascunho(estudoExistente.id);
+      setConfirmarDescarteRascunho(false);
+      fecharSemConfirmar();
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const toggleIndicador = (id: string) => {
@@ -173,6 +208,19 @@ const ModalNovoEstudoConteudo: React.FC<ModalNovoEstudoProps> = ({
       isLoading={isSubmitting}
       footer={
         <>
+          {isRascunhoExistente && estudoExistente && onExcluirRascunho && (
+            <button
+              type="button"
+              onClick={() => setConfirmarDescarteRascunho(true)}
+              disabled={isSubmitting}
+              className="inline-flex items-center justify-center space-x-1.5 px-3.5 py-2.5 rounded-lg text-xs font-bold text-red-700 hover:text-red-900 hover:bg-red-50 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed sm:mr-auto"
+              title="Excluir este rascunho permanentemente"
+            >
+              <Trash2 className="w-4 h-4 text-red-600" />
+              <span>Descartar Rascunho</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={handleFechar}
@@ -352,6 +400,31 @@ const ModalNovoEstudoConteudo: React.FC<ModalNovoEstudoProps> = ({
           </p>
         )}
       </div>
+
+      {confirmarFecharComAlteracoes && (
+        <ConfirmModal
+          titulo="Descartar alterações?"
+          mensagem="Existem alterações não salvas no Estudo de Caso. Deseja realmente fechar e descartar o que foi digitado?"
+          textoConfirmar="Descartar e Fechar"
+          textoCancelar="Continuar Editando"
+          variante="perigo"
+          onConfirmar={fecharSemConfirmar}
+          onCancelar={() => setConfirmarFecharComAlteracoes(false)}
+        />
+      )}
+
+      {confirmarDescarteRascunho && estudoExistente && onExcluirRascunho && (
+        <ConfirmModal
+          titulo="Descartar Rascunho?"
+          mensagem="Tem certeza de que deseja descartar este rascunho de Estudo de Caso? Esta ação não pode ser desfeita."
+          textoConfirmar="Descartar Rascunho"
+          textoCancelar="Cancelar"
+          variante="perigo"
+          isLoading={isSubmitting}
+          onConfirmar={handleConfirmarDescarteRascunho}
+          onCancelar={() => setConfirmarDescarteRascunho(false)}
+        />
+      )}
     </ModalBase>
   );
 };

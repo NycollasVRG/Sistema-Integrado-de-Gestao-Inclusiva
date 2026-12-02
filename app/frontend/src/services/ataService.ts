@@ -141,4 +141,11 @@ export const AtaService = {
     );
     return (await res.json()) as AtaCompromissoResponseDTO;
   },
+
+  /** DELETE /api/atas/{id} — descarta ata em RASCUNHO (409 quando FINALIZADA). */
+  async excluirRascunho(id: string): Promise<void> {
+    await apiFetch(`/api/atas/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  },
 };

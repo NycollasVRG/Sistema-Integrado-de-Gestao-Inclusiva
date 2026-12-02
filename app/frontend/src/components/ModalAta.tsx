@@ -12,6 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import { ModalBase } from './ModalBase';
+import { ConfirmModal } from './ConfirmModal';
 import { CampoDataBr, CampoDataHoraBr } from './CampoDataBr';
 import { AtaService } from '../services/ataService';
 import { isProblem } from '../services/apiClient';
@@ -39,6 +40,7 @@ interface ModalAtaProps {
   /** Rascunho existente a ser continuado; atas finalizadas devem abrir o detalhe, não este modal. */
   ataExistente?: AtaReuniaoResponseDTO | null;
   onSuccess: (ata: AtaReuniaoResponseDTO, acao: AcaoAta) => void | Promise<void>;
+  onExcluirRascunho?: (ataId: string) => Promise<void>;
 }
 
 interface CompromissoLinha {
@@ -57,7 +59,7 @@ interface ParticipanteLinha {
   usuarioId: string;
 }
 
-type Operacao = 'SALVAR' | 'DOCUMENTO' | 'ASSINATURAS' | 'FINALIZAR' | null;
+type Operacao = 'SALVAR' | 'DOCUMENTO' | 'ASSINATURAS' | 'FINALIZAR' | 'EXCLUIR' | null;
 
 let contadorLinhas = 0;
 function novaChave(): string {
@@ -108,6 +110,7 @@ const ModalAtaConteudo: React.FC<ModalAtaProps> = ({
   aluno,
   ataExistente = null,
   onSuccess,
+  onExcluirRascunho,
 }) => {
   const { sessao } = useAuth();
   const usuarioId = sessao?.userId ?? '';
@@ -138,6 +141,7 @@ const ModalAtaConteudo: React.FC<ModalAtaProps> = ({
   const [erro, setErro] = useState<string | null>(null);
   const [errosCampos, setErrosCampos] = useState<Record<string, string>>({});
   const [operacao, setOperacao] = useState<Operacao>(null);
+  const [confirmarDescarte, setConfirmarDescarte] = useState(false);
 
   const limparErroCampo = (campo: string) => {
     setErrosCampos((prev) => {
@@ -348,6 +352,21 @@ const ModalAtaConteudo: React.FC<ModalAtaProps> = ({
     }
   };
 
+  const descartarRascunho = async () => {
+    if (!ataAtual || ataAtual.status !== 'RASCUNHO' || !onExcluirRascunho) return;
+    setErro(null);
+    setOperacao('EXCLUIR');
+    try {
+      await onExcluirRascunho(ataAtual.id);
+      setConfirmarDescarte(false);
+      onClose();
+    } catch (e: unknown) {
+      setErro(mensagemErro(e, 'Não foi possível descartar o rascunho da ata.'));
+    } finally {
+      setOperacao(null);
+    }
+  };
+
   const ocupado = operacao !== null;
   const rotuloBotaoSalvar = operacao === 'SALVAR' ? 'Salvando...' : ataAtual ? 'Salvar Alterações' : 'Salvar Rascunho';
 
@@ -364,6 +383,18 @@ const ModalAtaConteudo: React.FC<ModalAtaProps> = ({
       icone={<ScrollText className="w-5 h-5" />}
       footer={
         <>
+          {ataAtual && ataAtual.status === 'RASCUNHO' && onExcluirRascunho && (
+            <button
+              type="button"
+              onClick={() => setConfirmarDescarte(true)}
+              disabled={ocupado}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold text-red-700 hover:text-red-900 hover:bg-red-50 transition-colors cursor-pointer disabled:opacity-50 sm:mr-auto"
+              title="Excluir este rascunho de ata permanentemente"
+            >
+              <Trash2 className="w-4 h-4 text-red-600" />
+              Descartar Rascunho
+            </button>
+          )}
           <button
             type="button"
             onClick={onClose}
@@ -749,6 +780,19 @@ const ModalAtaConteudo: React.FC<ModalAtaProps> = ({
             </div>
           )}
         </div>
+      )}
+
+      {confirmarDescarte && ataAtual && ataAtual.status === 'RASCUNHO' && onExcluirRascunho && (
+        <ConfirmModal
+          titulo="Descartar Rascunho de Ata?"
+          mensagem="Tem certeza de que deseja descartar este rascunho de Ata de Reunião? Esta ação não pode ser desfeita."
+          textoConfirmar="Descartar Rascunho"
+          textoCancelar="Cancelar"
+          variante="perigo"
+          isLoading={operacao === 'EXCLUIR'}
+          onConfirmar={() => void descartarRascunho()}
+          onCancelar={() => setConfirmarDescarte(false)}
+        />
       )}
     </ModalBase>
   );
