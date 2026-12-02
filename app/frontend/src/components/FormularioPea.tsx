@@ -12,6 +12,10 @@ import {
   Printer,
 } from 'lucide-react';
 import { imprimirAnexoIIIPea } from '../utils/impressaoAnexosClai';
+import { formatarPeriodoLetivo, validarPeriodoLetivo } from '../utils/periodoLetivo';
+import { validarDataCampo } from '../utils/data';
+import { resumirErrosCampos } from '../utils/mensagensErro';
+import { CampoDataBr } from './CampoDataBr';
 
 import type { Aluno, ProblemDetailRFC9457 } from '../types/estudoDeCaso';
 import type { DadosFormularioPea, PeaResponseDTO } from '../types/pea';
@@ -235,8 +239,12 @@ export const FormularioPea: React.FC<FormularioPeaProps> = ({
     if (!componenteCurricular.trim()) {
       novosErros.componenteCurricular = 'O componente curricular é obrigatório.';
     }
-    if (!semestreAno.trim()) {
-      novosErros.semestreAno = 'O semestre/ano é obrigatório (ex.: 2026.1).';
+    const erroSemestre = validarPeriodoLetivo(semestreAno, {
+      obrigatorio: true,
+      rotulo: 'Semestre/Ano',
+    });
+    if (erroSemestre) {
+      novosErros.semestreAno = erroSemestre;
     }
     if (!docente.trim()) {
       novosErros.docente = 'O nome do(a) docente é obrigatório.';
@@ -259,6 +267,13 @@ export const FormularioPea: React.FC<FormularioPeaProps> = ({
     if (!bibliografiaBasica.trim()) {
       novosErros.bibliografiaBasica = 'A bibliografia básica é obrigatória.';
     }
+    const erroDataAssinatura = validarDataCampo(dataAssinatura, {
+      obrigatoria: false,
+      rotulo: 'Data de assinatura',
+    });
+    if (erroDataAssinatura) {
+      novosErros.dataAssinatura = erroDataAssinatura;
+    }
 
     const disciplina = disciplinaId.trim();
     if (
@@ -270,7 +285,21 @@ export const FormularioPea: React.FC<FormularioPeaProps> = ({
 
     if (Object.keys(novosErros).length > 0) {
       setErrosCampos(novosErros);
-      setErroFormulario('Por favor, preencha todos os campos obrigatórios do Anexo III destacados abaixo.');
+      setErroFormulario(
+        resumirErrosCampos(novosErros, {
+          componenteCurricular: 'Componente curricular',
+          semestreAno: 'Semestre/Ano',
+          docente: 'Docente',
+          objetivoGeral: 'Objetivo geral',
+          objetivosEspecificos: 'Objetivos específicos',
+          conteudosProgramaticos: 'Conteúdos programáticos',
+          metodologia: 'Metodologia',
+          avaliacao: 'Avaliação',
+          bibliografiaBasica: 'Bibliografia básica',
+          dataAssinatura: 'Data de assinatura',
+          disciplinaId: 'Identificador da disciplina',
+        }),
+      );
       return;
     }
 
@@ -549,12 +578,13 @@ export const FormularioPea: React.FC<FormularioPeaProps> = ({
                 <input
                   id="pea-semestre-ano"
                   type="text"
-                  maxLength={30}
+                  inputMode="numeric"
+                  maxLength={6}
                   value={semestreAno}
                   disabled={isLoading}
                   aria-invalid={!!errosCampos.semestreAno}
                   onChange={(e) => {
-                    setSemestreAno(e.target.value);
+                    setSemestreAno(formatarPeriodoLetivo(e.target.value));
                     limparErroCampo('semestreAno');
                   }}
                   placeholder="Ex.: 2026.1"
@@ -843,14 +873,23 @@ export const FormularioPea: React.FC<FormularioPeaProps> = ({
                 <label htmlFor="pea-data-assinatura" className="text-xs font-bold text-gray-700 uppercase">
                   Data
                 </label>
-                <input
+                <CampoDataBr
                   id="pea-data-assinatura"
-                  type="date"
                   value={dataAssinatura}
                   disabled={isLoading}
-                  onChange={(e) => setDataAssinatura(e.target.value)}
+                  aria-invalid={!!errosCampos.dataAssinatura}
+                  onChange={(valor) => {
+                    setDataAssinatura(valor);
+                    limparErroCampo('dataAssinatura');
+                  }}
                   className={getClasseCampo('dataAssinatura')}
                 />
+                {errosCampos.dataAssinatura && (
+                  <p className="text-xs text-red-600 font-semibold flex items-center gap-1 mt-1">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    {errosCampos.dataAssinatura}
+                  </p>
+                )}
               </div>
             </div>
           </section>

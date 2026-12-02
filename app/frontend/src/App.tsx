@@ -736,6 +736,7 @@ const AppConteudo: React.FC = () => {
     } catch (err: unknown) {
       const prob = err as Partial<ProblemDetailRFC9457>;
       adicionarToast('erro', prob?.title || 'Falha ao Salvar PEI', prob?.detail || 'Não foi possível salvar o PEI.');
+      throw err;
     } finally {
       setIsLoading(false);
     }

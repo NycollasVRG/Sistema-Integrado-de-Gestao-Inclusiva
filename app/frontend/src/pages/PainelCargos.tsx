@@ -26,6 +26,7 @@ import type { CargoDTO, CargoRequestDTO } from '../types/cargo';
 import { CardAcessoRestrito } from '../components/CardAcessoRestrito';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { useModalBehavior } from '../hooks/useModalBehavior';
+import { resumirErrosCampos } from '../utils/mensagensErro';
 
 interface PainelCargosProps {
   onNotificar?: (tipo: 'sucesso' | 'erro' | 'alerta', titulo: string, mensagem: string) => void;
@@ -77,7 +78,17 @@ const ModalFormularioCargo: React.FC<ModalFormularioCargoProps> = ({
   );
   const [ativo, setAtivo] = useState(cargoEmEdicao?.ativo ?? true);
   const [erroLocal, setErroLocal] = useState<string | null>(null);
+  const [errosCampos, setErrosCampos] = useState<Record<string, string>>({});
   const tituloId = useId();
+
+  const limparErroCampo = (campo: string) => {
+    setErrosCampos((prev) => {
+      if (!prev[campo]) return prev;
+      const next = { ...prev };
+      delete next[campo];
+      return next;
+    });
+  };
   const dialogRef = useRef<HTMLDivElement>(null);
 
   useModalBehavior({
@@ -89,14 +100,17 @@ const ModalFormularioCargo: React.FC<ModalFormularioCargoProps> = ({
 
   const handleNomeChange = (valor: string) => {
     setNome(valor);
+    limparErroCampo('nome');
     if (!editando && !codigoEditadoManualmente) {
       setCodigo(gerarCodigoSugerido(valor));
+      limparErroCampo('codigo');
     }
   };
 
   const handleCodigoChange = (valor: string) => {
     setCodigoEditadoManualmente(true);
     setCodigo(valor.toUpperCase().replace(/[^A-Z0-9_\s-]/g, ''));
+    limparErroCampo('codigo');
   };
 
   const handleSubmit = async (evento: React.FormEvent) => {
@@ -105,14 +119,23 @@ const ModalFormularioCargo: React.FC<ModalFormularioCargoProps> = ({
 
     const nomeLimpo = nome.trim();
     const codigoLimpo = codigo.trim();
+    const novosErros: Record<string, string> = {};
 
     if (nomeLimpo.length < 2) {
-      setErroLocal('Informe um nome com pelo menos 2 caracteres.');
-      return;
+      novosErros.nome = 'Informe um nome com pelo menos 2 caracteres.';
     }
     if (codigoLimpo.length < 2 || !/^[A-Za-z][A-Za-z0-9_\s-]{1,49}$/.test(codigoLimpo)) {
+      novosErros.codigo =
+        'O código deve iniciar com letra, ter entre 2 e 50 caracteres e conter apenas letras, números, espaços, hífen ou sublinhado.';
+    }
+
+    setErrosCampos(novosErros);
+    if (Object.keys(novosErros).length > 0) {
       setErroLocal(
-        'O código deve iniciar com letra, ter entre 2 e 50 caracteres e conter apenas letras, números, espaços, hífen ou sublinhado.',
+        resumirErrosCampos(novosErros, {
+          nome: 'Nome do cargo',
+          codigo: 'Código identificador',
+        }),
       );
       return;
     }
@@ -176,7 +199,7 @@ const ModalFormularioCargo: React.FC<ModalFormularioCargoProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4" noValidate>
           {mensagemErro && (
             <div
               role="alert"
@@ -198,9 +221,17 @@ const ModalFormularioCargo: React.FC<ModalFormularioCargoProps> = ({
               onChange={(e) => handleNomeChange(e.target.value)}
               maxLength={100}
               required
+              aria-invalid={!!errosCampos.nome}
               placeholder="Ex.: Intérprete de Libras"
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-ifpb-teal focus:border-ifpb-teal"
+              className={`w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 ${
+                errosCampos.nome
+                  ? 'border-ifpb-red focus:ring-red-200 bg-red-50/30'
+                  : 'border-gray-300 focus:ring-ifpb-teal focus:border-ifpb-teal'
+              }`}
             />
+            {errosCampos.nome && (
+              <p className="text-[11px] text-ifpb-red font-semibold mt-1">{errosCampos.nome}</p>
+            )}
           </div>
 
           <div>
@@ -215,11 +246,17 @@ const ModalFormularioCargo: React.FC<ModalFormularioCargoProps> = ({
               maxLength={50}
               required
               disabled={ehSistema}
+              aria-invalid={!!errosCampos.codigo}
               placeholder="Ex.: INTERPRETE_LIBRAS"
-              className={`w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-ifpb-teal focus:border-ifpb-teal ${
-                ehSistema ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : ''
-              }`}
+              className={`w-full px-3 py-2 border rounded-lg text-sm font-mono focus:outline-none focus:ring-2 ${
+                errosCampos.codigo
+                  ? 'border-ifpb-red focus:ring-red-200 bg-red-50/30'
+                  : 'border-gray-300 focus:ring-ifpb-teal focus:border-ifpb-teal'
+              } ${ehSistema ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : ''}`}
             />
+            {errosCampos.codigo && (
+              <p className="text-[11px] text-ifpb-red font-semibold mt-1">{errosCampos.codigo}</p>
+            )}
             <p className="text-[11px] text-gray-500 mt-1">
               {ehSistema
                 ? 'O código de cargos estruturais é protegido para manter a integridade do RBAC.'
