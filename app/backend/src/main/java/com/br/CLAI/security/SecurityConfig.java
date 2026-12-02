@@ -62,6 +62,9 @@ public class SecurityConfig {
     private final String jwtSecret;
     private final List<String> allowedOrigins;
 
+    @Value("${springdoc.api-docs.enabled:true}")
+    private boolean apiDocsEnabled = true;
+
     @Autowired
     public SecurityConfig(
             @Value("${sigi.security.jwt-secret}") String jwtSecret,
@@ -103,17 +106,22 @@ public class SecurityConfig {
                         .authenticationEntryPoint(authenticationEntryPoint())
                         .accessDeniedHandler(accessDeniedHandler())
                 )
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(
-                                "/api/auth/login",
-                                "/actuator/**",
+                .authorizeHttpRequests(auth -> {
+                    auth.requestMatchers(
+                            "/api/auth/login",
+                            "/actuator/health",
+                            "/actuator/health/**"
+                    ).permitAll();
+                    if (apiDocsEnabled) {
+                        auth.requestMatchers(
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html"
-                        ).permitAll()
-                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        .anyRequest().authenticated()
-                )
+                        ).permitAll();
+                    }
+                    auth.requestMatchers("/api/admin/**").hasRole("ADMIN")
+                            .anyRequest().authenticated();
+                })
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt
                                 .decoder(jwtDecoder)

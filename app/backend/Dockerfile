@@ -20,7 +20,8 @@ LABEL description="Backend API do Sistema Integrado de Gestão Inclusiva (Java 2
 RUN apk add --no-cache wget tzdata && \
     addgroup -S sigi && adduser -S sigi -G sigi
 
-ENV TZ=America/Fortaleza
+ENV TZ=America/Fortaleza \
+    JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=55.0 -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom"
 WORKDIR /app
 
 RUN mkdir -p /app/storage/anexos && \

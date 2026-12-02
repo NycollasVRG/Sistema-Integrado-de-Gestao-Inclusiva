@@ -50,9 +50,16 @@ class EnvironmentAndFlywayConfigTest {
 
         assertEquals("${JWT_SECRET}", props.getProperty("sigi.security.jwt-secret"));
         assertEquals("${AES_KEY}", props.getProperty("sigi.security.aes-key"));
+        assertEquals("${BOOTSTRAP_ADMIN_USERNAME}", props.getProperty("sigi.bootstrap.admin.username"));
+        assertEquals("${BOOTSTRAP_ADMIN_PASSWORD}", props.getProperty("sigi.bootstrap.admin.password"));
+        assertEquals("${CORS_ALLOWED_ORIGINS}", props.getProperty("sigi.cors.allowed-origins"));
         assertEquals("${SPRING_DATASOURCE_URL}", props.getProperty("spring.datasource.url"));
         assertEquals("${SPRING_DATASOURCE_USERNAME}", props.getProperty("spring.datasource.username"));
         assertEquals("${SPRING_DATASOURCE_PASSWORD}", props.getProperty("spring.datasource.password"));
+        assertEquals("false", props.getProperty("springdoc.api-docs.enabled"));
+        assertEquals("false", props.getProperty("springdoc.swagger-ui.enabled"));
+        assertEquals("health", props.getProperty("management.endpoints.web.exposure.include"));
+        assertEquals("never", props.getProperty("management.endpoint.health.show-details"));
     }
 
     @Test

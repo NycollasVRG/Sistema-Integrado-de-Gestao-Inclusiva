@@ -4,6 +4,7 @@ import com.br.CLAI.exception.ArmazenamentoException;
 import com.br.CLAI.exception.NaoEncontradoException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -35,17 +36,25 @@ public class CryptoStorageService {
     private final SecretKey secretKey;
     private final Path storageRootPath;
     private final SecureRandom secureRandom;
+    private final S3CompatibleStorageClient s3StorageClient;
 
     public record EncryptedPayload(byte[] ciphertext, byte[] iv, String ivBase64) {
     }
 
+    public CryptoStorageService(String aesKeyRaw, String attachmentsDir) {
+        this(aesKeyRaw, attachmentsDir, null);
+    }
+
+    @Autowired
     public CryptoStorageService(
             @Value("${sigi.security.aes-key}") String aesKeyRaw,
-            @Value("${sigi.storage.attachments-dir:/app/storage/anexos}") String attachmentsDir
+            @Value("${sigi.storage.attachments-dir:/app/storage/anexos}") String attachmentsDir,
+            @Autowired(required = false) S3CompatibleStorageClient s3StorageClient
     ) {
         this.secretKey = buildSecretKey(aesKeyRaw);
         this.storageRootPath = Paths.get(attachmentsDir).toAbsolutePath().normalize();
         this.secureRandom = new SecureRandom();
+        this.s3StorageClient = s3StorageClient;
     }
 
     private SecretKey buildSecretKey(String aesKeyRaw) {
@@ -141,9 +150,14 @@ public class CryptoStorageService {
     }
 
     /**
-     * Persiste os bytes (já cifrados quando sensíveis) no volume de armazenamento configurado.
+     * Persiste os bytes (já cifrados quando sensíveis) no volume de armazenamento configurado
+     * (disco local ou storage remoto compatível com S3/R2 quando habilitado).
      */
     public String salvarNoVolume(String caminhoRelativo, byte[] conteudo) {
+        if (s3StorageClient != null) {
+            return s3StorageClient.putObject(caminhoRelativo, conteudo);
+        }
+
         if (caminhoRelativo == null || caminhoRelativo.isBlank()) {
             throw new IllegalArgumentException("O caminho relativo de armazenamento não pode ser vazio.");
         }
@@ -172,6 +186,10 @@ public class CryptoStorageService {
      * Lê os bytes brutos diretamente do volume de armazenamento para a memória.
      */
     public byte[] lerDoVolume(String caminhoArmazenamento) {
+        if (s3StorageClient != null) {
+            return s3StorageClient.getObject(caminhoArmazenamento);
+        }
+
         if (caminhoArmazenamento == null || caminhoArmazenamento.isBlank()) {
             throw new IllegalArgumentException("O caminho de armazenamento não pode ser vazio.");
         }
@@ -193,6 +211,11 @@ public class CryptoStorageService {
      * Remove silenciosamente um arquivo do volume (ex.: limpeza em rollback transacional ou substituição).
      */
     public void excluirSilenciosamente(String caminhoArmazenamento) {
+        if (s3StorageClient != null) {
+            s3StorageClient.deleteObjectQuietly(caminhoArmazenamento);
+            return;
+        }
+
         if (caminhoArmazenamento == null || caminhoArmazenamento.isBlank()) {
             return;
         }
