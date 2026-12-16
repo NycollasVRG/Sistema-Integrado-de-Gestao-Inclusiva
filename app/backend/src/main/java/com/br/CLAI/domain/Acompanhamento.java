@@ -1,19 +1,19 @@
 package com.br.CLAI.domain;
 
-import jakarta.persistence.*;
-import org.hibernate.annotations.BatchSize;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.DocumentReference;
+import org.springframework.data.mongodb.core.mapping.Field;
+
 import java.time.LocalDate;
 
-@Entity
-@Table(name = "acompanhamento", schema = "sigi")
-@BatchSize(size = 50)
+@Document(collection = "acompanhamento")
 public class Acompanhamento extends BaseEntity {
 
-    @ManyToOne
-    @JoinColumn(name = "aluno_id", nullable = false)
+    @DocumentReference
+    @Field("aluno_id")
     private Aluno aluno;
 
-    @Column(name = "data_inicio", nullable = false)
+    @Field("data_inicio")
     private LocalDate dataInicio = LocalDate.now();
 
     public Acompanhamento() {

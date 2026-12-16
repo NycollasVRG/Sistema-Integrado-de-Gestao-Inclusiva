@@ -1,11 +1,9 @@
 package com.br.CLAI;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
+import com.br.CLAI.config.MongoIntegrationTest;
 
-@SpringBootTest
-@ActiveProfiles("test")
+@MongoIntegrationTest
 class ClaiApplicationTests {
 
 	@Test

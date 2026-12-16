@@ -10,7 +10,7 @@ import com.br.CLAI.domain.enums.Role;
 import com.br.CLAI.domain.enums.StatusAta;
 import com.br.CLAI.domain.enums.TipoReuniao;
 import com.br.CLAI.job.AtaLembreteJob;
-import com.br.CLAI.repository.AtaCompromissoRepository;
+import com.br.CLAI.repository.AtaReuniaoRepository;
 import com.br.CLAI.repository.NotificacaoRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -38,7 +38,7 @@ import static org.mockito.Mockito.*;
 class AtaCompromissoLembreteServiceTest {
 
     @Mock
-    private AtaCompromissoRepository compromissoRepository;
+    private AtaReuniaoRepository ataReuniaoRepository;
 
     @Mock
     private NotificacaoRepository notificacaoRepository;
@@ -53,7 +53,7 @@ class AtaCompromissoLembreteServiceTest {
         clockFixo = Clock.fixed(Instant.parse("2026-11-22T11:00:00Z"), ZoneOffset.UTC);
         notificacaoService = new NotificacaoService(notificacaoRepository);
         lembreteService = new AtaCompromissoLembreteService(
-                compromissoRepository, notificacaoService, clockFixo, 3);
+                ataReuniaoRepository, notificacaoService, clockFixo, 3);
 
         lenient().when(notificacaoRepository.save(any(Notificacao.class))).thenAnswer(inv -> {
             Notificacao n = inv.getArgument(0);
@@ -88,9 +88,13 @@ class AtaCompromissoLembreteServiceTest {
         AtaCompromisso vencido = new AtaCompromisso(ata, "Enviar relatório pendente", prof, LocalDate.of(2026, 11, 20));
         vencido.setId(UUID.randomUUID());
 
+        ata.adicionarCompromisso(venceEm2Dias);
+        ata.adicionarCompromisso(venceHoje);
+        ata.adicionarCompromisso(vencido);
+
         // Limite esperado: 2026-11-22 + 3 dias = 2026-11-25
-        when(compromissoRepository.buscarPendentesParaLembrete(eq(LocalDate.of(2026, 11, 25))))
-                .thenReturn(List.of(vencido, venceHoje, venceEm2Dias));
+        when(ataReuniaoRepository.buscarAtasComCompromissosPendentesParaLembrete(eq(LocalDate.of(2026, 11, 25))))
+                .thenReturn(List.of(ata));
 
         int total = lembreteService.enviarLembretes();
 
@@ -98,6 +102,8 @@ class AtaCompromissoLembreteServiceTest {
         assertNotNull(venceEm2Dias.getLembreteEnviadoEm());
         assertNotNull(venceHoje.getLembreteEnviadoEm());
         assertNotNull(vencido.getLembreteEnviadoEm());
+
+        verify(ataReuniaoRepository, times(1)).save(ata);
 
         ArgumentCaptor<Notificacao> captor = ArgumentCaptor.forClass(Notificacao.class);
         verify(notificacaoRepository, times(3)).save(captor.capture());

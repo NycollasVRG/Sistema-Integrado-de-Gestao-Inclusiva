@@ -22,8 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
+import com.br.CLAI.config.MongoIntegrationTest;
 
 import java.util.List;
 import java.util.UUID;
@@ -33,8 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@SpringBootTest
-@ActiveProfiles("test")
+@MongoIntegrationTest
 @DisplayName("US 10 - Integração JPA/Service: Triagem, Notificações da CLAI e Estudo de Caso (open-in-view=false)")
 class IndicacaoPersistenciaIntegrationTest {
 
@@ -72,7 +70,7 @@ class IndicacaoPersistenciaIntegrationTest {
                 NivelRestricao.ACESSO_FUNCIONAL,
                 false
         );
-        professor = usuarioRepository.saveAndFlush(professor);
+        professor = usuarioRepository.save(professor);
 
         psicopedagogo = new Usuario(
                 "Psico CLAI " + sufixo,
@@ -82,14 +80,14 @@ class IndicacaoPersistenciaIntegrationTest {
                 NivelRestricao.RESTRICAO_MODERADA,
                 true
         );
-        psicopedagogo = usuarioRepository.saveAndFlush(psicopedagogo);
+        psicopedagogo = usuarioRepository.save(psicopedagogo);
 
         aluno = new Aluno("Estudante US10 " + sufixo, "MAT" + sufixo);
         aluno.setCurso("ADS");
         aluno.setTurma("2026.1");
         aluno.setStatus(StatusAluno.ATIVO);
         aluno.setAtivo(Boolean.TRUE);
-        aluno = alunoRepository.saveAndFlush(aluno);
+        aluno = alunoRepository.save(aluno);
     }
 
     @Test

@@ -4,8 +4,8 @@ API REST do **Sistema Integrado de Gestão Inclusiva (SIGI)** da **Coordenação
 
 - Código-fonte do back-end: [`app/backend`](.)
 - Front-end (React/Vite): [`app/frontend`](../frontend/README.md)
-- Execução completa via Docker (db + backend + frontend): [`DOCKER_GUIDE.md`](../../DOCKER_GUIDE.md)
-- Migrations e seeds do banco: [`src/main/resources/db/`](src/main/resources/db)
+- Execução completa via Docker (MongoDB + backend + frontend): [`DOCKER_GUIDE.md`](../../DOCKER_GUIDE.md)
+- Inicialização de coleções, índices e seeds MongoDB: [`MongoIndexInitializer.java`](src/main/java/com/br/CLAI/config/MongoIndexInitializer.java), [`SistemaCatalogoBootstrapRunner.java`](src/main/java/com/br/CLAI/config/SistemaCatalogoBootstrapRunner.java) e [`DevSeedRunner.java`](src/main/java/com/br/CLAI/config/DevSeedRunner.java)
 
 ## Sumário
 
@@ -26,7 +26,7 @@ A API centraliza o acompanhamento pedagógico, clínico e administrativo de estu
 
 | Módulo | O que faz |
 | :--- | :--- |
-| **Gestão de Alunos (US 12)** | Cadastro de estudantes (com criação automática de `Acompanhamento`), filtros multicritério combinados (termo com normalização de acentos e `pg_trgm`, curso, turma, tag, ativo), atualização, inativação lógica (`INATIVO` / `EVADIDO`) e vínculo a tags de dificuldade. |
+| **Gestão de Alunos (US 12)** | Cadastro de estudantes (com criação automática de `Acompanhamento`), filtros multicritério combinados (busca incremental acento-insensível via campos normalizados + regex no MongoDB, curso, turma, tag, ativo), atualização, inativação lógica (`INATIVO` / `EVADIDO`) e vínculo a tags de dificuldade. |
 | **Catálogo de Indicadores** | Consulta do catálogo de tags/indicadores reutilizáveis ativos (`GET /api/indicadores`). |
 | **Estudo de Caso e Plano de Ação (US 02)** | Registro do diagnóstico inicial, indicadores, versionamento (`v1 → v2`), **histórico familiar/socioemocional (dados sensíveis)** e **Plano de Ação da CLAI (Anexo II)** para estudos concluídos. |
 | **Planejamento Pedagógico — PEI / PEA (US 03)** | **PEI** (Plano de Ensino Individualizado) e **PEA** (Plano de Ensino Adaptado, por componente curricular), com controle granular de acesso aos anexos do PEI pelo Coordenador. |
@@ -38,7 +38,7 @@ A API centraliza o acompanhamento pedagógico, clínico e administrativo de estu
 | **Anexos do Estudante (US 11)** | Upload/download validado por *magic bytes* (`PDF`, `PNG`, `JPEG`); laudos e diagnósticos são **criptografados em repouso (AES-256-GCM)**, com liberação dinâmica de `LAUDO_MEDICO` pelo Coordenador. |
 | **Dashboard de Alertas Pedagógicos & SUAP (US 05)** | Motor de análise de boletins SUAP (retenção/jubilamento e dissonância pedagógica), filtros por unidade/curso/turma/severidade e marcação de ciência/tratamento. |
 | **Adaptação DUA via IA (US 07)** | Integração com a API Gemini para adaptação DUA de provas com minimização de dados (remoção de nome, matrícula e CPF) e verificação de preservação numérica. |
-| **Auditoria Imutável e Dossiê Jurídico (US 06)** | Trilha `append-only` em `sigi.audit_log` (com trigger no PostgreSQL bloqueando `UPDATE`/`DELETE`), consulta paginada para `ADMIN` e exportação de Dossiê Jurídico (`INTERNO` / `EXTERNO`). |
+| **Auditoria Imutável e Dossiê Jurídico (US 06)** | Trilha `append-only` na coleção `audit_log` (com callbacks/listeners MongoDB bloqueando `UPDATE`/`DELETE` e repositório sem métodos de remoção), consulta paginada para `ADMIN` e exportação de Dossiê Jurídico (`INTERNO` / `EXTERNO`). |
 | **Autenticação, RBAC, Usuários, Cargos e Vínculos (US 11)** | Login com JWT + *rate limiting* (`429`), autoridades sincronizadas com o banco em tempo real, revogação imediata de sessão, CRUD de usuários (`/api/usuarios`, `ADMIN`/`COORDENADOR`), gestão de cargos (`/api/cargos`) e vínculo estudante ↔ profissional (`/api/vinculos`). |
 
 ### Stack tecnológica
@@ -49,14 +49,14 @@ A API centraliza o acompanhamento pedagógico, clínico e administrativo de estu
 | **Spring Boot** | 4.1.1 (`spring-boot-starter-parent`) |
 | **Spring WebMVC** | `spring-boot-starter-webmvc` (CORS configurável por ambiente) |
 | **Spring Security** | `spring-boot-starter-security` + `spring-boot-starter-security-oauth2-resource-server` (`STATELESS`, `@EnableMethodSecurity`) |
-| **Spring AOP & Scheduling** | `AuditoriaAspect` + `@Scheduled` (`AtaCompromissoLembreteService`) |
-| **Spring Data JPA / Hibernate** | `spring-boot-starter-data-jpa` (`ddl-auto: validate`, `@SoftDelete`, JPA Auditing, `open-in-view: false`, `@EntityGraph`, `@BatchSize`) |
-| **Flyway** | `spring-boot-starter-flyway` + `flyway-database-postgresql` (`V1` a `V17` em `db/migration` e `R__01` a `R__04` em `db/seed/dev`) |
+| **Spring AOP & Scheduling** | `spring-boot-starter-aspectj` (`AuditoriaAspect`) + `@Scheduled` (`AtaCompromissoLembreteService`) |
+| **Spring Data MongoDB** | `spring-boot-starter-data-mongodb` (MongoDB Auditing, `SoftDeleteMongoRepositoryImpl`, `MongoTransactionManager`, `MongoTemplate`, Aggregation Pipeline, `UUID` BSON `standard`) |
+| **Bootstrap & Índices MongoDB** | `MongoIndexInitializer` (18 coleções + 12 índices parciais únicos), `SistemaCatalogoBootstrapRunner` (cargos e tags oficiais), `DevSeedRunner` (seeds exclusivos de `dev`) e `AdminBootstrapRunner` |
 | **Bean Validation** | `spring-boot-starter-validation` |
 | **Actuator** | `spring-boot-starter-actuator` (health check do container) |
 | **JWT** | Spring Security OAuth2 Resource Server + Nimbus JOSE/JWT (HS256 com chave ≥ 32 bytes) |
 | **Senhas** | `BCryptPasswordEncoder` |
-| **Banco de dados** | **PostgreSQL 16** (`postgres:16-alpine`; `pg_trgm`) + H2 em memória para testes unitários/WebMvc |
+| **Banco de dados** | **MongoDB 7+** (`mongo:7` em Single-Node Replica Set `rs0` / **MongoDB Atlas**) + **Testcontainers MongoDB** (`mongo:7`) para testes de integração |
 | **Build e Testes** | Maven (wrapper `mvnw` / `mvnw.cmd`), JUnit 5, Mockito, Testcontainers |
 | **Erros** | RFC 9457 — `ProblemDetail` (`application/problem+json`) |
 
@@ -68,14 +68,14 @@ A API centraliza o acompanhamento pedagógico, clínico e administrativo de estu
 
 | Pacote | Papel |
 | :--- | :--- |
-| `config` | `AuditoriaAspect`, `CorsConfig` / beans de infraestrutura e cliente HTTP (`RestClient`) da IA/SUAP. |
+| `config` | `MongoConfig`, `MongoIndexInitializer`, `SistemaCatalogoBootstrapRunner`, `DevSeedRunner`, `AdminBootstrapRunner`, `AuditoriaAspect`, `ClockConfig` e `IaClientConfig`. |
 | `controller` | 22 controllers REST (`AuthController`, `UsuarioAdminController`, `AlunoController`, `IndicadorReutilizavelController`, `EstudoDeCasoController`, `PlanoAcaoController`, `ProntuarioController`, `PeiController`, `PeaController`, `AtendimentoController`, `RaiController`, `IndicacaoController`, `AtaReuniaoController`, `AnexoEstudanteController`, `TimelineController`, `NotificacaoController`, `AuditoriaController`, `DossieController`, `DashboardAlertaController`, `AdaptacaoDuaController`, `CargoController`, `VinculoEstudanteController`). |
-| `domain` | Entidades JPA (`schema = sigi`) herdando de `BaseEntity` (`@SoftDelete`), exceto `AuditLog` (imutável sem `@SoftDelete`), além dos enums em `domain.enums`. |
+| `domain` | 18 documentos MongoDB (`@Document`) herdando de `BaseEntity` (`deleted = false`) — exceto `AuditLog` (append-only imutável) — mais 4 subdocumentos embutidos (`RaiHabilidade` em `Rai`; `AtaAssinatura`, `AtaCompromisso` e `AtaTermoAditivo` em `AtaReuniao`) e enums em `domain.enums`. |
 | `dto` | Contratos `dto.request` e `dto.response` com Bean Validation e `@JsonInclude(NON_NULL)`. |
 | `exception` | `NaoEncontradoException`, `RegraDeNegocioException`, `AcessoNegadoException`, `ConflitoException`, `AtaFinalizadaException`, `IaTimeoutException`, `IaIndisponivelException`, `MuitasTentativasLoginException`, `ArmazenamentoException`. |
 | `handler` | `GlobalExceptionHandler` (`@RestControllerAdvice`) → respostas `ProblemDetail` (RFC 9457). |
 | `mapper` | Conversão Entidade ↔ DTO (`AlunoMapper`, `EstudoDeCasoMapper`, `PlanoAcaoMapper`, `PeaMapper`, `PeiMapper`, `AtendimentoMapper`, `IndicacaoMapper`). |
-| `repository` | Interfaces Spring Data JPA com `@EntityGraph`, queries filtradas por vínculo e `AuditLogRepository` (`Repository` append-only sem métodos de deleção). |
+| `repository` | Repositórios Spring Data MongoDB estendendo `SoftDeleteMongoRepository` (em `repository.support`), consultas customizadas via `MongoTemplate`/Aggregation (`*RepositoryImpl`) e `AuditLogRepository` (`Repository` append-only sem métodos de deleção). |
 | `security` | `SecurityConfig`, `JwtService`, `RbacGuard`, `LoginRateLimiter`, `AuditoriaFilter`, `UserDetailsServiceImpl`. |
 | `service` | Regras de negócio, validação de vínculo (`AcessoEstudanteService`), criptografia (`CryptoStorageService`) e validação (`service.validator.EstudoDeCasoValidator`). |
 | `util` | `ArquivoUploadUtils`, `BuscaTextualUtils`, `ListaTextoConverterUtils`. |
@@ -124,7 +124,7 @@ A API centraliza o acompanhamento pedagógico, clínico e administrativo de estu
 - **Estudo de Caso (`EstudoDeCasoService`):**
   - Estudos concluídos (`ATIVO` ou `ENCERRADO`) têm conteúdo **estritamente imutável** (`PUT` retorna `400`).
   - `PATCH /api/estudos-de-caso/{id}/reabrir` **preserva o estudo concluído intacto** e cria uma **nova versão em `RASCUNHO`** (`versao + 1`, `estudoOrigem` apontando para a raiz).
-  - `DELETE /api/estudos-de-caso/{id}` permite exclusão lógica (`@SoftDelete`) tanto de estudos em `RASCUNHO` quanto **concluídos (`ATIVO`/`ENCERRADO`)**, desfazendo previamente referências de `Indicacao.estudoDeCaso` e `EstudoDeCaso.estudoOrigem` para manter integridade referencial.
+  - `DELETE /api/estudos-de-caso/{id}` permite exclusão lógica (`deleted = true` via `SoftDeleteMongoRepositoryImpl`) tanto de estudos em `RASCUNHO` quanto **concluídos (`ATIVO`/`ENCERRADO`)**, desfazendo previamente referências de `Indicacao.estudoDeCaso` e `EstudoDeCaso.estudoOrigem` para manter integridade referencial.
 - **Atas de Reunião (`AtaReuniaoService`):**
   - Editar uma ata em `RASCUNHO` alterando seu hash normativo SHA-256 invalida automaticamente assinaturas anteriores obsoletas, permitindo nova coleta e finalização sem deadlock.
   - Atas `FINALIZADA` são imutáveis (`409 Conflict`), aceitando apenas **Termos Aditivos** (`POST /api/atas/{id}/termos-aditivos`) e conclusão de compromissos.
@@ -140,7 +140,7 @@ A API centraliza o acompanhamento pedagógico, clínico e administrativo de estu
 ### Pré-requisitos
 
 - **JDK 21**
-- **Docker + Docker Compose** (Opção A) **ou** PostgreSQL 14+ instalado (Opção B)
+- **Docker + Docker Compose** (necessário para o MongoDB 7 local em Replica Set e para os testes `@MongoIntegrationTest` via Testcontainers) **ou** cluster **MongoDB Atlas**
 - Maven (ou wrapper `mvnw` / `mvnw.cmd` em `app/backend`)
 
 ### Variáveis de ambiente principais
@@ -148,25 +148,25 @@ A API centraliza o acompanhamento pedagógico, clínico e administrativo de estu
 | Variável | Padrão (`dev`) | Uso |
 | :--- | :--- | :--- |
 | `SPRING_PROFILES_ACTIVE` | `dev` | Perfil ativo (`dev` ou `prd`) |
-| `DB_HOST` / `DB_PORT` / `POSTGRES_DB` | `localhost` / `5432` / `sigi_clai` | Conexão PostgreSQL (`sigi`) |
-| `POSTGRES_USER` / `POSTGRES_PASSWORD` | `postgres` / `postgres` | Credenciais do banco |
+| `SPRING_MONGODB_URI` | `mongodb://sigi:sigi@localhost:27017/sigi_clai?authSource=admin&replicaSet=rs0` | URI completa do MongoDB (obrigatória em `prd`; aceita MongoDB Atlas `mongodb+srv://...` ou container local) |
+| `MONGO_USER` / `MONGO_PASSWORD` / `MONGO_DB` / `MONGO_PORT` | `sigi` / `sigi` / `sigi_clai` / `27017` | Componentes da URI padrão em `dev` e credenciais do container Docker |
 | `JWT_SECRET` | chave dev (≥ 32 bytes) | Chave HMAC-SHA256 do JWT (obrigatória em `prd`, ≥ 32 bytes) |
 | `AES_KEY` | chave dev 32 bytes | Chave AES-256-GCM para anexos sensíveis (obrigatória em `prd`) |
 | `ATTACHMENTS_STORAGE_PATH` | `/app/storage/anexos` | Diretório físico dos anexos cifrados/pedagógicos |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Origens permitidas no CORS |
 | `GEMINI_API_KEY` / `GEMINI_MODEL` | `""` / `gemini-3.5-flash-lite` | Chave e modelo da API Gemini (DUA) |
 
-### Migrations Flyway (`src/main/resources/db/`)
+### Inicialização Automática do MongoDB (Substitui o Flyway)
 
-- **Estruturais (`db/migration/`, perfis `dev` e `prd`):** `V1` a `V17`:
-  - `V1`–`V2`: schema `sigi`, tabelas base, índices e comentários LGPD.
-  - `V3`–`V16`: alinhamento Anexo III (PEI/PEA), versionamento de Estudo de Caso, Plano de Ação (Anexo II), RAI/Notificações, Atendimentos, `foto_url`, permissões de laudos (`anexo_role_permitida`), Indicações, Atas de Reunião, `audit_log`, Alertas Pedagógicos, Anexos oficiais, Cargos e Vínculos Estudante ↔ Profissional.
-  - `V17`: *hardening* de constraints/índices, imutabilidade do `audit_log` e permissões de anexos do PEI.
-  - `V18`: coluna `sigi.usuario.sistema` para proteger os usuários estruturais do sistema no CRUD de usuários.
-  - `V17__hardening_constraints_indexes_audit_and_pei_permissoes.sql`: extensão `pg_trgm` + índices GIN, substituição de `UNIQUE` globais por índices parciais `WHERE deleted = FALSE`, `sigi.pei_anexo_role_permitida`, coluna `aluno_id` em `notificacao`/`audit_log` e trigger de imutabilidade em `sigi.audit_log`.
-- **Seeds (`db/seed/dev/`, apenas `dev`):** `R__01` a `R__04`.
+Executada de forma idempotente no startup da aplicação na seguinte ordem:
+1. **`MongoIndexInitializer` (`@Order(1)`, todos os perfis):** garante a criação das **18 coleções**, dos **12 índices únicos parciais** (`deleted: false` / `tratado: false` / `status: ATIVO|RASCUNHO`) e de todos os índices de consulta/ordenação.
+2. **`SistemaCatalogoBootstrapRunner` (`@Order(2)`, todos os perfis):** provisiona os 5 cargos estruturais RBAC (`sistema = true`) e as 5 tags oficiais de deficiência (`IndicadorReutilizavel`).
+3. **`DevSeedRunner` (`@Order(5)`, apenas `@Profile("dev")`):** semeia usuários de teste (`senha123`), alunos, acompanhamentos e vínculos com UUIDs fixos para uso local e coleções Postman.
+4. **`AdminBootstrapRunner` (`@Order(10)`):** garante de forma *fail-fast* o provisionamento do administrador inicial em `prd` caso não exista nenhum usuário `ADMIN`.
 
 ### Execução de testes e aplicação
+
+> Os testes de integração (`@MongoIntegrationTest`) utilizam um container singleton `mongo:7` do **Testcontainers** (Replica Set nativo) — certifique-se de que o Docker Desktop esteja ativo ao executar `mvnw test`.
 
 ```powershell
 cd app/backend
@@ -232,7 +232,7 @@ O [`GlobalExceptionHandler`](src/main/java/com/br/CLAI/handler/GlobalExceptionHa
 
 ## 6. Como Testar a API no Postman (`collection/`)
 
-As coleções Postman v2.1 permanecem em [`app/backend/collection/`](collection) (`US02`, `US03`, `US11`). No perfil `dev`, o Flyway semeia automaticamente os usuários base (`senha123`): `administrador.do.sistema.admin`, `coordenador.geral.clai.coordenador`, `psicopedagoga.medica.especialista.clai_psicopedagogo`, `professor.titular.professor` e `aluno.apoiador.teste.aluno_apoiador`.
+As coleções Postman v2.1 permanecem em [`app/backend/collection/`](collection) (`US02`, `US03`, `US11`). No perfil `dev`, o `DevSeedRunner` semeia automaticamente no MongoDB os usuários base (`senha123`): `administrador.do.sistema.admin`, `coordenador.geral.clai.coordenador`, `psicopedagoga.medica.especialista.clai_psicopedagogo`, `professor.titular.professor` e `aluno.apoiador.teste.aluno_apoiador`.
 
 > [!NOTE]
 > Para as coleções `US02` e `US03`, realize antes `POST /api/auth/login` e configure o `Bearer Token` no Postman (o header legado `X-User-Id` é ignorado pelo back-end).

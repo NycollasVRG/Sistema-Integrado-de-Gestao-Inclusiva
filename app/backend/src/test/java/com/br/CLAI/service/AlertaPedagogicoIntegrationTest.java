@@ -22,10 +22,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import com.br.CLAI.config.MongoIntegrationTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -52,8 +51,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
-@ActiveProfiles("test")
+@MongoIntegrationTest
 @DisplayName("US 05 - Integração Ponta a Ponta: Motor SUAP x PEA/Tags, Filtros do Dashboard e Histórico (TA5.1 a TA5.4)")
 class AlertaPedagogicoIntegrationTest {
 
@@ -113,13 +111,13 @@ class AlertaPedagogicoIntegrationTest {
         );
         coordenador.setAcessoAtivo(true);
         coordenador.setTokenVersion(1);
-        coordenador = usuarioRepository.saveAndFlush(coordenador);
+        coordenador = usuarioRepository.save(coordenador);
         tokenCoordenador = jwtService.gerarToken(coordenador);
 
-        IndicadorReutilizavel tagNaoAlfabetizado = indicadorRepository.saveAndFlush(
+        IndicadorReutilizavel tagNaoAlfabetizado = indicadorRepository.save(
                 new IndicadorReutilizavel("Não Alfabetizado " + sufixo, "Condição de alfabetização US 05")
         );
-        IndicadorReutilizavel tagSilabico = indicadorRepository.saveAndFlush(
+        IndicadorReutilizavel tagSilabico = indicadorRepository.save(
                 new IndicadorReutilizavel("Estágio Silábico " + sufixo, "Estágio silábico US 05")
         );
 
@@ -129,7 +127,7 @@ class AlertaPedagogicoIntegrationTest {
         alunoJp.setStatus(StatusAluno.ATIVO);
         alunoJp.setAtivo(true);
         alunoJp.setTagsDificuldade(new LinkedHashSet<>(Set.of(tagNaoAlfabetizado)));
-        alunoJp = alunoRepository.saveAndFlush(alunoJp);
+        alunoJp = alunoRepository.save(alunoJp);
 
         alunoCg = new Aluno("Ana Beatriz " + sufixo, "MATCG" + sufixo);
         alunoCg.setCurso("Educação Física " + sufixo);
@@ -137,7 +135,7 @@ class AlertaPedagogicoIntegrationTest {
         alunoCg.setStatus(StatusAluno.ATIVO);
         alunoCg.setAtivo(true);
         alunoCg.setTagsDificuldade(new LinkedHashSet<>(Set.of(tagSilabico)));
-        alunoCg = alunoRepository.saveAndFlush(alunoCg);
+        alunoCg = alunoRepository.save(alunoCg);
     }
 
     @Test
@@ -177,14 +175,14 @@ class AlertaPedagogicoIntegrationTest {
                 .andExpect(jsonPath("$[1].descricao", containsString("Filosofia")));
 
         // 2. TA5.1 + TA5.2 para alunoCg (iminência de jubilamento -> VERMELHO; História COM PEA cadastrado -> NÃO gera incoerência)
-        Acompanhamento acompanhamentoCg = acompanhamentoRepository.saveAndFlush(
+        Acompanhamento acompanhamentoCg = acompanhamentoRepository.save(
                 new Acompanhamento(alunoCg, LocalDate.of(2026, 2, 1))
         );
         Pea peaHistoria = new Pea();
         peaHistoria.setAcompanhamento(acompanhamentoCg);
         peaHistoria.setComponenteCurricular("História");
         peaHistoria.setObjetivoGeral("Adaptação curricular de História");
-        peaRepository.saveAndFlush(peaHistoria);
+        peaRepository.save(peaHistoria);
 
         String payloadCg = """
                 {

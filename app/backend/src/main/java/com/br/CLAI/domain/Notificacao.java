@@ -1,8 +1,7 @@
 package com.br.CLAI.domain;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Table;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.Field;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -11,29 +10,28 @@ import java.util.UUID;
  * Notificação destinada a um perfil do sistema. Infraestrutura compartilhada
  * pelas US 01, US 03 (TA3.3), US 08 e US 10.
  */
-@Entity
-@Table(name = "notificacao", schema = "sigi")
+@Document(collection = "notificacao")
 public class Notificacao extends BaseEntity {
 
-    @Column(name = "perfil_destinatario", nullable = false, length = 50)
+    @Field("perfil_destinatario")
     private String perfilDestinatario;
 
-    @Column(name = "usuario_destinatario_id")
+    @Field("usuario_destinatario_id")
     private UUID usuarioDestinatarioId;
 
-    @Column(name = "aluno_id")
+    @Field("aluno_id")
     private UUID alunoId;
 
-    @Column(nullable = false, length = 255)
+    @Field("titulo")
     private String titulo;
 
-    @Column(nullable = false, columnDefinition = "TEXT")
+    @Field("mensagem")
     private String mensagem;
 
-    @Column(name = "link_referencia", length = 255)
+    @Field("link_referencia")
     private String linkReferencia;
 
-    @Column(nullable = false)
+    @Field("lida")
     private Boolean lida = false;
 
     public Notificacao() {
@@ -59,9 +57,6 @@ public class Notificacao extends BaseEntity {
         this.lida = false;
     }
 
-    /**
-     * Construtor de compatibilidade com os primeiros chamadores do módulo de notificações.
-     */
     public Notificacao(UUID id, String perfilDestinatario, String titulo, String mensagem,
                        String linkReferencia, Boolean lida, LocalDateTime criadoEm) {
         this(perfilDestinatario, null, titulo, mensagem, linkReferencia);

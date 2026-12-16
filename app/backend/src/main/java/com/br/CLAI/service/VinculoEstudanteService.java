@@ -142,7 +142,7 @@ public class VinculoEstudanteService {
         vinculo.setCriadoPor(coordenadorId);
         vinculo.setAtualizadoPor(coordenadorId);
 
-        VinculoEstudanteProfissional salvo = vinculoRepository.saveAndFlush(vinculo);
+        VinculoEstudanteProfissional salvo = vinculoRepository.save(vinculo);
         return VinculoEstudanteResponseDTO.fromEntity(salvo);
     }
 
@@ -215,8 +215,6 @@ public class VinculoEstudanteService {
                 vinculoRepository.save(novo);
             }
         }
-
-        vinculoRepository.flush();
 
         return vinculoRepository.findByUsuarioIdOrderByAlunoNomeCompletoAsc(profissional.getId()).stream()
                 .map(VinculoEstudanteResponseDTO::fromEntity)

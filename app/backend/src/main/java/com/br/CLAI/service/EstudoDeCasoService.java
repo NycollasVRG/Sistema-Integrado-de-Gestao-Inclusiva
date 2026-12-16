@@ -167,7 +167,7 @@ public class EstudoDeCasoService {
                     existente.setStatus(StatusEstudoCaso.ENCERRADO);
                     existente.setAtualizadoEm(LocalDateTime.now());
                     existente.setAtualizadoPor(usuarioId);
-                    repository.saveAndFlush(existente);
+                    repository.save(existente);
                 }
             }
         }
@@ -266,7 +266,7 @@ public class EstudoDeCasoService {
                     existente.setStatus(StatusEstudoCaso.ENCERRADO);
                     existente.setAtualizadoEm(LocalDateTime.now());
                     existente.setAtualizadoPor(usuarioId);
-                    repository.saveAndFlush(existente);
+                    repository.save(existente);
                 }
             }
         }
@@ -355,7 +355,6 @@ public class EstudoDeCasoService {
                     indicacao.setEstudoDeCaso(null);
                     indicacaoRepository.save(indicacao);
                 }
-                indicacaoRepository.flush();
             }
         }
 
@@ -368,14 +367,12 @@ public class EstudoDeCasoService {
                     repository.save(derivado);
                 }
             }
-            repository.flush();
         }
 
         estudo.setAtualizadoPor(usuarioId);
         repository.save(estudo);
 
         repository.delete(estudo);
-        repository.flush();
     }
 
     private boolean possuiRascunhoAberto(List<EstudoDeCaso> estudos) {

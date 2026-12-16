@@ -1,12 +1,13 @@
 package com.br.CLAI.domain;
 
 import com.br.CLAI.domain.enums.TipoRelatorio;
-import jakarta.persistence.*;
-import org.hibernate.annotations.BatchSize;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.Field;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -14,96 +15,85 @@ import java.util.UUID;
  * Relatório de Acompanhamento Individualizado (RAI - Anexo V). Também comporta o
  * RAE (Relatório de Atendimento Educacional) através de {@link #tipoRelatorio}.
  */
-@Entity
-@Table(name = "rai", schema = "sigi")
+@Document(collection = "rai")
 public class Rai extends BaseEntity {
 
-    @Column(name = "aluno_id", nullable = false)
+    @Field("aluno_id")
     private UUID alunoId;
 
-    @Column(name = "pei_id")
+    @Field("pei_id")
     private UUID peiId;
 
-    @Column(name = "acompanhamento_id")
+    @Field("acompanhamento_id")
     private UUID acompanhamentoId;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "tipo_relatorio", nullable = false, length = 20)
+    @Field("tipo_relatorio")
     private TipoRelatorio tipoRelatorio = TipoRelatorio.RAI;
 
-    @Column(nullable = false)
+    @Field("bimestre")
     private Integer bimestre;
 
-    /** TA3.3: indicativo de regressão dispara a notificação ao COORDENADOR. */
-    @Column(name = "indicativo_regressao", nullable = false)
+    @Field("indicativo_regressao")
     private Boolean indicativoRegressao = false;
 
-    @Column(columnDefinition = "TEXT")
+    @Field("descricao")
     private String descricao;
 
-    // Cabeçalho Anexo V
-    @Column(name = "periodo_letivo", length = 30)
+    @Field("periodo_letivo")
     private String periodoLetivo;
 
-    @Column(name = "componente_curricular", length = 200)
+    @Field("componente_curricular")
     private String componenteCurricular;
 
-    @Column(name = "docente", length = 255)
+    @Field("docente")
     private String docente;
 
-    // Aspectos Observados — Relacionamento
-    @Column(name = "relacionamento_opcoes", columnDefinition = "TEXT")
+    @Field("relacionamento_opcoes")
     private String relacionamentoOpcoes;
 
-    @Column(name = "relacionamento_outros", length = 255)
+    @Field("relacionamento_outros")
     private String relacionamentoOutros;
 
-    @Column(name = "relacionamento_comentario", columnDefinition = "TEXT")
+    @Field("relacionamento_comentario")
     private String relacionamentoComentario;
 
-    // Aspectos Observados — Habilidades Cognitivas
-    @Column(name = "habilidades_cognitivas_opcoes", columnDefinition = "TEXT")
+    @Field("habilidades_cognitivas_opcoes")
     private String habilidadesCognitivasOpcoes;
 
-    @Column(name = "habilidades_cognitivas_outros", length = 255)
+    @Field("habilidades_cognitivas_outros")
     private String habilidadesCognitivasOutros;
 
-    @Column(name = "habilidades_cognitivas_comentario", columnDefinition = "TEXT")
+    @Field("habilidades_cognitivas_comentario")
     private String habilidadesCognitivasComentario;
 
-    // Aspectos Observados — Habilidades Socioemocionais
-    @Column(name = "habilidades_socioemocionais_opcoes", columnDefinition = "TEXT")
+    @Field("habilidades_socioemocionais_opcoes")
     private String habilidadesSocioemocionaisOpcoes;
 
-    @Column(name = "habilidades_socioemocionais_outros", length = 255)
+    @Field("habilidades_socioemocionais_outros")
     private String habilidadesSocioemocionaisOutros;
 
-    @Column(name = "habilidades_socioemocionais_comentario", columnDefinition = "TEXT")
+    @Field("habilidades_socioemocionais_comentario")
     private String habilidadesSocioemocionaisComentario;
 
-    // Relatos e Parecer do Anexo V
-    @Column(name = "avancos_gerais", columnDefinition = "TEXT")
+    @Field("avancos_gerais")
     private String avancosGerais;
 
-    @Column(name = "dificuldades_aprendizagem", columnDefinition = "TEXT")
+    @Field("dificuldades_aprendizagem")
     private String dificuldadesAprendizagem;
 
-    @Column(name = "fatores_externos", columnDefinition = "TEXT")
+    @Field("fatores_externos")
     private String fatoresExternos;
 
-    @Column(name = "parecer", columnDefinition = "TEXT")
+    @Field("parecer")
     private String parecer;
 
-    // Rodapé — Data e Assinatura do(a) Docente
-    @Column(name = "data_relatorio")
+    @Field("data_relatorio")
     private LocalDate dataRelatorio;
 
-    @Column(name = "assinatura_docente", length = 255)
+    @Field("assinatura_docente")
     private String assinaturaDocente;
 
-    @OneToMany(mappedBy = "rai", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
-    @OrderBy("ordem ASC")
-    @BatchSize(size = 50)
+    @Field("habilidades_desenvolvidas")
     private List<RaiHabilidade> habilidadesDesenvolvidas = new ArrayList<>();
 
     public Rai() {
@@ -134,6 +124,22 @@ public class Rai extends BaseEntity {
                 h.setRai(this);
                 this.habilidadesDesenvolvidas.add(h);
             }
+            this.habilidadesDesenvolvidas.sort(Comparator.comparingInt(
+                    h -> h.getOrdem() != null ? h.getOrdem() : 0
+            ));
+        }
+    }
+
+    public void hidratarReferenciasInternas() {
+        if (this.habilidadesDesenvolvidas != null) {
+            for (RaiHabilidade h : this.habilidadesDesenvolvidas) {
+                if (h != null) {
+                    h.setRai(this);
+                }
+            }
+            this.habilidadesDesenvolvidas.sort(Comparator.comparingInt(
+                    h -> h.getOrdem() != null ? h.getOrdem() : 0
+            ));
         }
     }
 

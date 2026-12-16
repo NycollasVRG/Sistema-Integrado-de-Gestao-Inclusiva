@@ -266,7 +266,6 @@ public class PeiService {
                     pea.setPei(null);
                     peaRepository.save(pea);
                 }
-                peaRepository.flush();
             }
         }
 

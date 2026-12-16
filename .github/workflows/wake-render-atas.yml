@@ -1,0 +1,26 @@
+name: Acordar Backend no Render (Lembrete de Atas 08h)
+
+on:
+  schedule:
+    # 10:50 UTC = 07:50 America/Fortaleza (UTC-3), acordando o Render antes do job das 08:00
+    - cron: '50 10 * * *'
+  workflow_dispatch:
+
+jobs:
+  wake-render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Acordar servico no Render via /actuator/health
+        env:
+          HEALTH_URL: ${{ vars.RENDER_HEALTH_URL || 'https://sistema-integrado-de-gestao-inclusiva.onrender.com/actuator/health' }}
+        run: |
+          echo "Consultando: $HEALTH_URL"
+          curl --fail --silent --show-error \
+            --retry 6 \
+            --retry-delay 10 \
+            --retry-all-errors \
+            --max-time 60 \
+            "$HEALTH_URL"
+          echo ""
+          echo "Backend acordado e saudavel."

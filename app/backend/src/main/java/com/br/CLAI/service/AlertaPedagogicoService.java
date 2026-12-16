@@ -426,7 +426,7 @@ public class AlertaPedagogicoService {
     }
 
     private String normalizarParaLike(String valor) {
-        return com.br.CLAI.util.BuscaTextualUtils.normalizarParaLike(valor);
+        return com.br.CLAI.util.BuscaTextualUtils.normalizarTexto(valor);
     }
 
     private AlertaPedagogicoResponseDTO toResponse(AlertaPedagogico entity) {

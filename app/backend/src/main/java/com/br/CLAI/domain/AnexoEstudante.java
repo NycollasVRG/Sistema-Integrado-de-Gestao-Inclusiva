@@ -2,64 +2,46 @@ package com.br.CLAI.domain;
 
 import com.br.CLAI.domain.enums.Role;
 import com.br.CLAI.domain.enums.TipoClassificacaoAnexo;
-import jakarta.persistence.CollectionTable;
-import jakarta.persistence.Column;
-import jakarta.persistence.ElementCollection;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
-import org.hibernate.annotations.BatchSize;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.DocumentReference;
+import org.springframework.data.mongodb.core.mapping.Field;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
 
-@Entity
-@Table(name = "anexo_estudante", schema = "sigi")
+@Document(collection = "anexo_estudante")
 public class AnexoEstudante extends BaseEntity {
 
-    @ManyToOne
-    @JoinColumn(name = "aluno_id", nullable = false)
+    @DocumentReference
+    @Field("aluno_id")
     private Aluno aluno;
 
-    @Column(name = "nome_original", nullable = false, length = 255)
+    @Field("nome_original")
     private String nomeOriginal;
 
-    @Column(name = "content_type", nullable = false, length = 100)
+    @Field("content_type")
     private String contentType;
 
-    @Column(name = "tamanho_bytes", nullable = false)
+    @Field("tamanho_bytes")
     private Long tamanhoBytes;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "classificacao", nullable = false, length = 50)
+    @Field("classificacao")
     private TipoClassificacaoAnexo classificacao;
 
-    @Column(name = "criptografado", nullable = false)
+    @Field("criptografado")
     private Boolean criptografado = false;
 
-    @Column(name = "caminho_armazenamento", nullable = false, length = 500)
+    @Field("caminho_armazenamento")
     private String caminhoArmazenamento;
 
-    @Column(name = "iv", length = 64)
+    @Field("iv")
     private String iv;
 
     /**
      * Cargos (Roles) explicitamente liberados pela Coordenação da CLAI para visualizar/baixar
-     * este anexo quando classificado como LAUDO_MEDICO. Por padrão vazio (acesso restrito ao COORDENADOR).
+     * este anexo quando classificado como LAUDO_MEDICO. Embutido diretamente no documento.
      */
-    @ElementCollection(targetClass = Role.class)
-    @CollectionTable(
-            name = "anexo_role_permitida",
-            schema = "sigi",
-            joinColumns = @JoinColumn(name = "anexo_estudante_id")
-    )
-    @Enumerated(EnumType.STRING)
-    @Column(name = "role", nullable = false, length = 50)
-    @BatchSize(size = 50)
+    @Field("roles_permitidas")
     private Set<Role> rolesPermitidas = new LinkedHashSet<>();
 
     public AnexoEstudante() {
@@ -161,10 +143,6 @@ public class AnexoEstudante extends BaseEntity {
         this.rolesPermitidas = rolesPermitidas != null ? new LinkedHashSet<>(rolesPermitidas) : new LinkedHashSet<>();
     }
 
-    /**
-     * Regra de acesso para LAUDO_MEDICO: o Coordenador(a) da CLAI sempre possui acesso padrão;
-     * demais cargos dependem de liberação explícita em rolesPermitidas.
-     */
     public boolean isRolePermitidaParaLaudo(Role role) {
         if (role == null) {
             return false;

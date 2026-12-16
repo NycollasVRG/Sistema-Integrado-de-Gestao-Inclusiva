@@ -2,25 +2,20 @@ package com.br.CLAI.repository;
 
 import com.br.CLAI.domain.AnexoEstudante;
 import com.br.CLAI.domain.enums.TipoClassificacaoAnexo;
-import org.springframework.data.jpa.repository.EntityGraph;
-import org.springframework.data.jpa.repository.JpaRepository;
+import com.br.CLAI.repository.support.SoftDeleteMongoRepository;
+import org.springframework.data.mongodb.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public interface AnexoEstudanteRepository extends JpaRepository<AnexoEstudante, UUID> {
+public interface AnexoEstudanteRepository extends SoftDeleteMongoRepository<AnexoEstudante, UUID> {
 
-    @Override
-    @EntityGraph(attributePaths = {"aluno", "rolesPermitidas"})
-    Optional<AnexoEstudante> findById(UUID id);
-
-    @EntityGraph(attributePaths = {"aluno", "rolesPermitidas"})
+    @Query(value = "{ 'aluno_id': ?0, 'deleted': false }", sort = "{ 'criado_em': -1 }")
     List<AnexoEstudante> findByAlunoIdOrderByCriadoEmDesc(UUID alunoId);
 
-    @EntityGraph(attributePaths = {"aluno", "rolesPermitidas"})
+    @Query(value = "{ 'aluno_id': ?0, 'classificacao': ?1, 'deleted': false }", sort = "{ 'criado_em': -1 }")
     List<AnexoEstudante> findByAlunoIdAndClassificacaoOrderByCriadoEmDesc(
             UUID alunoId,
             TipoClassificacaoAnexo classificacao

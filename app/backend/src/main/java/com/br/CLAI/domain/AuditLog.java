@@ -1,14 +1,8 @@
 package com.br.CLAI.domain;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.PreRemove;
-import jakarta.persistence.PreUpdate;
-import jakarta.persistence.Table;
-import org.hibernate.annotations.Immutable;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.Field;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -16,44 +10,40 @@ import java.util.UUID;
 /**
  * Registro imutável de trilha de auditoria (US 06 - TA6.1 / TA6.3).
  * <p>
- * Intencionalmente NÃO estende {@link BaseEntity} e NÃO utiliza {@code @SoftDelete},
+ * Intencionalmente NÃO estende {@link BaseEntity} e NÃO utiliza soft delete,
  * garantindo natureza append-only sem deleção lógica ou física.
  */
-@Entity
-@Immutable
-@Table(name = "audit_log", schema = "sigi")
+@Document(collection = "audit_log")
 public class AuditLog {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    @Column(name = "id", nullable = false, updatable = false)
     private UUID id;
 
-    @Column(name = "usuario_id", updatable = false)
+    @Field("usuario_id")
     private UUID usuarioId;
 
-    @Column(name = "acao", nullable = false, length = 100, updatable = false)
+    @Field("acao")
     private String acao;
 
-    @Column(name = "entidade", nullable = false, length = 100, updatable = false)
+    @Field("entidade")
     private String entidade;
 
-    @Column(name = "entidade_id", updatable = false)
+    @Field("entidade_id")
     private UUID entidadeId;
 
-    @Column(name = "aluno_id", updatable = false)
+    @Field("aluno_id")
     private UUID alunoId;
 
-    @Column(name = "endpoint", nullable = false, length = 500, updatable = false)
+    @Field("endpoint")
     private String endpoint;
 
-    @Column(name = "metodo_http", nullable = false, length = 20, updatable = false)
+    @Field("metodo_http")
     private String metodoHttp;
 
-    @Column(name = "detalhes", columnDefinition = "TEXT", updatable = false)
+    @Field("detalhes")
     private String detalhes;
 
-    @Column(name = "timestamp", nullable = false, updatable = false)
+    @Field("timestamp")
     private LocalDateTime timestamp;
 
     protected AuditLog() {
@@ -94,17 +84,15 @@ public class AuditLog {
         this.timestamp = timestamp != null ? timestamp : LocalDateTime.now();
     }
 
-    @PreUpdate
-    void impedirAtualizacao() {
+    public void impedirAtualizacao() {
         throw new UnsupportedOperationException(
-                "Registros da tabela sigi.audit_log são estritamente imutáveis e não permitem alteração (TA6.3)."
+                "Registros da coleção audit_log são estritamente imutáveis e não permitem alteração (TA6.3)."
         );
     }
 
-    @PreRemove
-    void impedirExclusao() {
+    public void impedirExclusao() {
         throw new UnsupportedOperationException(
-                "Registros da tabela sigi.audit_log são estritamente imutáveis e não permitem deleção (TA6.3)."
+                "Registros da coleção audit_log são estritamente imutáveis e não permitem deleção (TA6.3)."
         );
     }
 

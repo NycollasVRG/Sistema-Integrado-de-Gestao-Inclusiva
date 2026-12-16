@@ -1948,7 +1948,7 @@ const AppConteudo: React.FC = () => {
         onClose={() => setModalAtivo(null)}
         aluno={alunoEmFoco}
         onSuccess={async (atendimento) => {
-          // TA4.1/TA4.2: já persistido no PostgreSQL; recarrega a Linha do Tempo para exibi-lo de imediato.
+          // TA4.1/TA4.2: já persistido no MongoDB; recarrega a Linha do Tempo para exibi-lo de imediato.
           setAtendimentosPorId((prev) => ({ ...prev, [atendimento.id]: atendimento }));
           if (alunoSelecionado) {
             await carregarTimeline(alunoSelecionado.id);

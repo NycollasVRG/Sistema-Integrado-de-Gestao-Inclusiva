@@ -1,21 +1,16 @@
 package com.br.CLAI.repository;
 
 import com.br.CLAI.domain.AtaReuniao;
-import org.springframework.data.jpa.repository.EntityGraph;
-import org.springframework.data.jpa.repository.JpaRepository;
+import com.br.CLAI.repository.support.SoftDeleteMongoRepository;
+import org.springframework.data.mongodb.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public interface AtaReuniaoRepository extends JpaRepository<AtaReuniao, UUID> {
+public interface AtaReuniaoRepository extends SoftDeleteMongoRepository<AtaReuniao, UUID>, AtaReuniaoRepositoryCustom {
 
-    @Override
-    @EntityGraph(attributePaths = {"aluno"})
-    Optional<AtaReuniao> findById(UUID id);
-
-    @EntityGraph(attributePaths = {"aluno"})
+    @Query("{ 'aluno_id': ?0, 'deleted': false }")
     List<AtaReuniao> findByAlunoId(UUID alunoId);
 }

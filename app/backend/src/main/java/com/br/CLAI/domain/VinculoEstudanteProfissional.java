@@ -1,34 +1,30 @@
 package com.br.CLAI.domain;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.DocumentReference;
+import org.springframework.data.mongodb.core.mapping.Field;
 
 /**
  * Vínculo de responsabilidade entre um profissional ({@link Usuario}) e um estudante ({@link Aluno}),
  * com referência opcional ao cargo de atuação ({@link Cargo}).
  * Gerenciado exclusivamente pela Coordenação da CLAI.
  */
-@Entity
-@Table(name = "vinculo_estudante_profissional", schema = "sigi")
+@Document(collection = "vinculo_estudante_profissional")
 public class VinculoEstudanteProfissional extends BaseEntity {
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "usuario_id", nullable = false)
+    @DocumentReference
+    @Field("usuario_id")
     private Usuario usuario;
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "aluno_id", nullable = false)
+    @DocumentReference
+    @Field("aluno_id")
     private Aluno aluno;
 
-    @ManyToOne
-    @JoinColumn(name = "cargo_id")
+    @DocumentReference
+    @Field("cargo_id")
     private Cargo cargo;
 
-    @Column(name = "observacao", columnDefinition = "TEXT")
+    @Field("observacao")
     private String observacao;
 
     public VinculoEstudanteProfissional() {

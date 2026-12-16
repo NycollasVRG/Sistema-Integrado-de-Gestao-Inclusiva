@@ -2,17 +2,9 @@ package com.br.CLAI.domain;
 
 import com.br.CLAI.domain.enums.StatusAluno;
 import com.br.CLAI.domain.enums.StatusIndicacao;
-import jakarta.persistence.CollectionTable;
-import jakarta.persistence.Column;
-import jakarta.persistence.ElementCollection;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
-import org.hibernate.annotations.BatchSize;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.DocumentReference;
+import org.springframework.data.mongodb.core.mapping.Field;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -24,50 +16,40 @@ import java.util.UUID;
  * Indicação direta de um estudante por demanda espontânea (US 10).
  * Coloca o aluno em triagem ({@link StatusAluno#EM_TRIAGEM}) e aguarda decisão da equipe CLAI.
  */
-@Entity
-@Table(name = "indicacao", schema = "sigi")
+@Document(collection = "indicacao")
 public class Indicacao extends BaseEntity {
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "aluno_id", nullable = false)
+    @DocumentReference
+    @Field("aluno_id")
     private Aluno aluno;
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "solicitante_id", nullable = false)
+    @DocumentReference
+    @Field("solicitante_id")
     private Usuario solicitante;
 
-    @Column(name = "justificativa_pedagogica", nullable = false, columnDefinition = "TEXT")
+    @Field("justificativa_pedagogica")
     private String justificativaPedagogica;
 
-    @ElementCollection
-    @CollectionTable(
-            name = "indicacao_disciplina",
-            schema = "sigi",
-            joinColumns = @JoinColumn(name = "indicacao_id")
-    )
-    @Column(name = "disciplina", nullable = false, length = 150)
-    @BatchSize(size = 50)
+    @Field("disciplinas_observadas")
     private Set<String> disciplinasObservadas = new LinkedHashSet<>();
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false, length = 20)
+    @Field("status")
     private StatusIndicacao status = StatusIndicacao.PENDENTE;
 
-    @Column(name = "justificativa_decisao", columnDefinition = "TEXT")
+    @Field("justificativa_decisao")
     private String justificativaDecisao;
 
-    @Column(name = "decidido_por")
+    @Field("decidido_por")
     private UUID decididoPor;
 
-    @Column(name = "decidido_em")
+    @Field("decidido_em")
     private LocalDateTime decididoEm;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "status_aluno_anterior", length = 20)
+    @Field("status_aluno_anterior")
     private StatusAluno statusAlunoAnterior;
 
-    @ManyToOne
-    @JoinColumn(name = "estudo_de_caso_id")
+    @DocumentReference
+    @Field("estudo_de_caso_id")
     private EstudoDeCaso estudoDeCaso;
 
     public Indicacao() {

@@ -9,24 +9,8 @@ server:
     include-binding-errors: never
 
 spring:
-  datasource:
-    url: ${SPRING_DATASOURCE_URL}
-    username: ${SPRING_DATASOURCE_USERNAME}
-    password: ${SPRING_DATASOURCE_PASSWORD}
-    hikari:
-      maximum-pool-size: ${DB_POOL_MAX_SIZE:5}
-      minimum-idle: ${DB_POOL_MIN_IDLE:1}
-      connection-timeout: 20000
-
-  jpa:
-    show-sql: false
-    properties:
-      hibernate:
-        format_sql: false
-
-  flyway:
-    locations: classpath:db/migration
-    clean-disabled: true
+  mongodb:
+    uri: ${SPRING_MONGODB_URI}
 
 springdoc:
   api-docs:
@@ -49,7 +33,7 @@ logging:
     com.br.CLAI: INFO
     org.springframework.security: INFO
     org.springframework.web: WARN
-    org.hibernate.SQL: ERROR
+    org.springframework.data.mongodb.core.MongoTemplate: WARN
 
 sigi:
   security:
@@ -63,4 +47,3 @@ sigi:
       cpf: ${BOOTSTRAP_ADMIN_CPF:}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS}
-

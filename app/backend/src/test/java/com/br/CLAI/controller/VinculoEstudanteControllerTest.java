@@ -15,10 +15,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import com.br.CLAI.config.MongoIntegrationTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -37,8 +36,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
-@ActiveProfiles("test")
+@MongoIntegrationTest
 @Transactional
 @DisplayName("Vínculo de Estudantes a Professores e Outros Cargos (/api/vinculos) - Exclusivo COORDENADOR CLAI")
 class VinculoEstudanteControllerTest {
@@ -101,7 +99,7 @@ class VinculoEstudanteControllerTest {
         alunoA = criarAluno("Estudante Alfa " + sufixo, "MAT-A-" + sufixo);
         alunoB = criarAluno("Estudante Beta " + sufixo, "MAT-B-" + sufixo);
 
-        cargoPersonalizado = cargoRepository.saveAndFlush(new Cargo(
+        cargoPersonalizado = cargoRepository.save(new Cargo(
                 "INTERPRETE_LIBRAS_" + sufixo.toUpperCase(),
                 "Intérprete de Libras",
                 "Mediação em sala de aula",
@@ -123,7 +121,7 @@ class VinculoEstudanteControllerTest {
         Usuario u = new Usuario(nome, username, "hash", role, nivel, saude);
         u.setAcessoAtivo(ativo);
         u.setTokenVersion(1);
-        return usuarioRepository.saveAndFlush(u);
+        return usuarioRepository.save(u);
     }
 
     private Aluno criarAluno(String nome, String matricula) {
@@ -132,7 +130,7 @@ class VinculoEstudanteControllerTest {
         a.setTurma("P4");
         a.setStatus(StatusAluno.ATIVO);
         a.setAtivo(true);
-        return alunoRepository.saveAndFlush(a);
+        return alunoRepository.save(a);
     }
 
     @Test

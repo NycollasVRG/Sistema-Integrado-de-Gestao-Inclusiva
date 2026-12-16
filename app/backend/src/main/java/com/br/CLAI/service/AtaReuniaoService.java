@@ -444,7 +444,6 @@ public class AtaReuniaoService {
         ataReuniaoRepository.save(ata);
 
         ataReuniaoRepository.delete(ata);
-        ataReuniaoRepository.flush();
 
         if (caminhoDocumento != null && !caminhoDocumento.isBlank()) {
             registrarSincronizacaoArmazenamento(null, caminhoDocumento);

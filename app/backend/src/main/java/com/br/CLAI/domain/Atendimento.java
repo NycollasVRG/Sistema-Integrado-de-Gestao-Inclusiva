@@ -1,44 +1,37 @@
 package com.br.CLAI.domain;
 
 import com.br.CLAI.domain.enums.TipoAtendimento;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.DocumentReference;
+import org.springframework.data.mongodb.core.mapping.Field;
 
 import java.time.LocalDate;
 
 /**
  * Registro de atendimento diário prestado a um estudante (US 04).
- * Herda auditoria e @SoftDelete de {@link BaseEntity}. A autoria ({@code criadoPor}) e o
+ * Herda auditoria e soft delete de {@link BaseEntity}. A autoria ({@code criadoPor}) e o
  * instante de criação ({@code criadoEm}) sustentam a trava de edição de 24h.
  */
-@Entity
-@Table(name = "atendimento", schema = "sigi")
+@Document(collection = "atendimento")
 public class Atendimento extends BaseEntity {
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "aluno_id", nullable = false)
+    @DocumentReference
+    @Field("aluno_id")
     private Aluno aluno;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "tipo_atendimento", nullable = false, length = 30)
+    @Field("tipo_atendimento")
     private TipoAtendimento tipoAtendimento;
 
-    @Column(name = "data_atendimento", nullable = false)
+    @Field("data_atendimento")
     private LocalDate dataAtendimento;
 
-    @Column(name = "profissional_responsavel", nullable = false)
+    @Field("profissional_responsavel")
     private String profissionalResponsavel;
 
-    @Column(name = "descricao", nullable = false, columnDefinition = "TEXT")
+    @Field("descricao")
     private String descricao;
 
-    @Column(name = "encaminhamentos", columnDefinition = "TEXT")
+    @Field("encaminhamentos")
     private String encaminhamentos;
 
     public Atendimento() {
