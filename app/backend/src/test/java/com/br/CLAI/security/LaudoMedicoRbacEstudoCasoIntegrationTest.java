@@ -16,10 +16,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import com.br.CLAI.config.MongoIntegrationTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -43,8 +42,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
-@ActiveProfiles("test")
+@MongoIntegrationTest
 @Transactional
 @DisplayName("RBAC Dinâmico por Cargo para Laudos Médicos no Estudo de Caso")
 class LaudoMedicoRbacEstudoCasoIntegrationTest {
@@ -105,10 +103,10 @@ class LaudoMedicoRbacEstudoCasoIntegrationTest {
         aluno.setTurma("P2");
         aluno.setStatus(StatusAluno.ATIVO);
         aluno.setAtivo(true);
-        aluno = alunoRepository.saveAndFlush(aluno);
+        aluno = alunoRepository.save(aluno);
 
-        vinculoRepository.saveAndFlush(new VinculoEstudanteProfissional(professor, aluno, null, null));
-        vinculoRepository.saveAndFlush(new VinculoEstudanteProfissional(alunoApoiador, aluno, null, null));
+        vinculoRepository.save(new VinculoEstudanteProfissional(professor, aluno, null, null));
+        vinculoRepository.save(new VinculoEstudanteProfissional(alunoApoiador, aluno, null, null));
 
         pdfLaudoOriginal = "%PDF-1.7\nLaudo Médico Confidencial CID F84.0\n%%EOF".getBytes(StandardCharsets.UTF_8);
         laudoMedico = anexoEstudanteService.uploadAnexo(
@@ -128,7 +126,7 @@ class LaudoMedicoRbacEstudoCasoIntegrationTest {
         Usuario u = new Usuario(nome, username, "$2a$10$hash", role, nivel, authSaude);
         u.setAcessoAtivo(true);
         u.setTokenVersion(1);
-        return usuarioRepository.saveAndFlush(u);
+        return usuarioRepository.save(u);
     }
 
     @Test

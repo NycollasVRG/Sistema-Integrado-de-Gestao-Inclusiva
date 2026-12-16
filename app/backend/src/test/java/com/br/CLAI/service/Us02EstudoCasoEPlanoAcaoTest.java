@@ -205,7 +205,6 @@ class Us02EstudoCasoEPlanoAcaoTest {
             return estudosEmMemoria.stream().filter(e -> id.equals(e.getId())).findFirst();
         });
         lenient().when(estudoDeCasoRepository.save(any(EstudoDeCaso.class))).thenAnswer(inv -> salvarEstudoEmMemoria(inv.getArgument(0)));
-        lenient().when(estudoDeCasoRepository.saveAndFlush(any(EstudoDeCaso.class))).thenAnswer(inv -> salvarEstudoEmMemoria(inv.getArgument(0)));
 
         lenient().when(planoAcaoRepository.save(any(PlanoAcao.class))).thenAnswer(inv -> {
             PlanoAcao plano = inv.getArgument(0);

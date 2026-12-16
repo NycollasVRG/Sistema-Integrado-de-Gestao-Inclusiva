@@ -41,8 +41,7 @@ import com.br.CLAI.repository.PeiRepository;
 import com.br.CLAI.repository.PlanoAcaoRepository;
 import com.br.CLAI.repository.RaiRepository;
 import com.br.CLAI.security.RbacGuard;
-import org.hibernate.annotations.Immutable;
-import org.hibernate.annotations.SoftDelete;
+import org.springframework.data.mongodb.core.mapping.Document;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -301,14 +300,13 @@ class DossieServiceTest {
     }
 
     @Test
-    @DisplayName("TA6.3: AuditLog não herda BaseEntity/@SoftDelete, bloqueia update/remove e repositório não expõe métodos delete")
+    @DisplayName("TA6.3: AuditLog não herda BaseEntity/soft delete, bloqueia update/remove e repositório não expõe métodos delete")
     void deveGarantirImutabilidadeDeAuditLogERepositoryAppendOnly() throws Exception {
         assertFalse(BaseEntity.class.isAssignableFrom(AuditLog.class),
                 "AuditLog não deve estender BaseEntity");
-        assertNull(AuditLog.class.getAnnotation(SoftDelete.class),
-                "AuditLog não deve possuir @SoftDelete");
-        assertNotNull(AuditLog.class.getAnnotation(Immutable.class),
-                "AuditLog deve possuir @Immutable");
+        Document doc = AuditLog.class.getAnnotation(Document.class);
+        assertNotNull(doc, "AuditLog deve ser mapeado como @Document MongoDB");
+        assertEquals("audit_log", doc.collection());
 
         boolean possuiMetodoDelete = Arrays.stream(AuditLogRepository.class.getMethods())
                 .map(Method::getName)

@@ -11,10 +11,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import com.br.CLAI.config.MongoIntegrationTest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.LinkedHashSet;
@@ -24,8 +23,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@SpringBootTest
-@ActiveProfiles("test")
+@MongoIntegrationTest
 @Transactional
 @DisplayName("Busca incremental e normalização em todos os filtros de alunos")
 class AlunoFiltragemIncrementalIntegrationTest {
@@ -49,11 +47,11 @@ class AlunoFiltragemIncrementalIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        IndicadorReutilizavel tagVisual = indicadorRepository.saveAndFlush(
+        IndicadorReutilizavel tagVisual = indicadorRepository.save(
                 new IndicadorReutilizavel("Deficiência Visual", "Baixa visão ou cegueira"));
-        IndicadorReutilizavel tagTea = indicadorRepository.saveAndFlush(
+        IndicadorReutilizavel tagTea = indicadorRepository.save(
                 new IndicadorReutilizavel("Transtorno do Espectro Autista (TEA)", "TEA"));
-        IndicadorReutilizavel tagAuditiva = indicadorRepository.saveAndFlush(
+        IndicadorReutilizavel tagAuditiva = indicadorRepository.save(
                 new IndicadorReutilizavel("Deficiência Auditiva", "Perda auditiva"));
 
         alunoJoao = criarAluno("João Conceição", "2026-INF-001", "Tecnologia em Sistemas para Internet",
@@ -74,7 +72,7 @@ class AlunoFiltragemIncrementalIntegrationTest {
         aluno.setStatus(status);
         aluno.setAtivo(ativo);
         aluno.setTagsDificuldade(new LinkedHashSet<>(tags));
-        return alunoRepository.saveAndFlush(aluno);
+        return alunoRepository.save(aluno);
     }
 
     @Test

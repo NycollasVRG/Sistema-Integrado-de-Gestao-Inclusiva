@@ -17,12 +17,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import com.br.CLAI.config.MongoIntegrationTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -50,8 +49,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
-@ActiveProfiles("test")
+@MongoIntegrationTest
 @TestPropertySource(properties = {
         "sigi.storage.attachments-dir=${java.io.tmpdir}/sigi-us06-test-storage"
 })
@@ -106,7 +104,7 @@ class AuditoriaDossieIntegrationTest {
         );
         adminUser.setAcessoAtivo(true);
         adminUser.setTokenVersion(1);
-        adminUser = usuarioRepository.saveAndFlush(adminUser);
+        adminUser = usuarioRepository.save(adminUser);
 
         professorUser = new Usuario(
                 "Professor " + sufixo,
@@ -118,7 +116,7 @@ class AuditoriaDossieIntegrationTest {
         );
         professorUser.setAcessoAtivo(true);
         professorUser.setTokenVersion(1);
-        professorUser = usuarioRepository.saveAndFlush(professorUser);
+        professorUser = usuarioRepository.save(professorUser);
 
         tokenAdmin = jwtService.gerarToken(adminUser);
         tokenProfessor = jwtService.gerarToken(professorUser);
@@ -128,9 +126,9 @@ class AuditoriaDossieIntegrationTest {
         aluno.setTurma("2026.1");
         aluno.setStatus(StatusAluno.ATIVO);
         aluno.setAtivo(true);
-        aluno = alunoRepository.saveAndFlush(aluno);
+        aluno = alunoRepository.save(aluno);
 
-        indicador = indicadorRepository.saveAndFlush(
+        indicador = indicadorRepository.save(
                 new IndicadorReutilizavel("TDAH-" + sufixo, "Indicador de teste US 06")
         );
     }
