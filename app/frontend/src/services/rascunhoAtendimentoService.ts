@@ -5,7 +5,7 @@ import type { TipoAtendimento } from '../types/prontuarioAcoes';
  *
  * Fica no localStorage, chaveado por USUÁRIO + ALUNO: dois profissionais no mesmo computador não
  * enxergam o rascunho um do outro e rascunhos de alunos diferentes nunca se misturam.
- * Isto NÃO é o registro do atendimento (que só existe no PostgreSQL via /api/atendimentos): é apenas
+ * Isto NÃO é o registro do atendimento (que só existe no MongoDB via /api/atendimentos): é apenas
  * uma cópia de segurança do texto digitado, apagada ao registrar com sucesso, ao descartar,
  * ao expirar (TTL) ou no logout explícito.
  */
