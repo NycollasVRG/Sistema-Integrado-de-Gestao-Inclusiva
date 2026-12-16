@@ -1,46 +1,25 @@
 package com.br.CLAI.repository;
 
 import com.br.CLAI.domain.Pea;
-import org.springframework.data.jpa.repository.EntityGraph;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
+import com.br.CLAI.repository.support.SoftDeleteMongoRepository;
+import org.springframework.data.mongodb.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public interface PeaRepository extends JpaRepository<Pea, UUID> {
+public interface PeaRepository extends SoftDeleteMongoRepository<Pea, UUID>, PeaRepositoryCustom {
 
-    @Override
-    @EntityGraph(attributePaths = {"acompanhamento", "acompanhamento.aluno", "pei"})
-    List<Pea> findAll();
-
-    @Override
-    @EntityGraph(attributePaths = {"acompanhamento", "acompanhamento.aluno", "pei"})
-    Optional<Pea> findById(UUID id);
-
-    @EntityGraph(attributePaths = {"acompanhamento", "acompanhamento.aluno", "pei"})
+    @Query("{ 'acompanhamento_id': ?0, 'deleted': false }")
     List<Pea> findByAcompanhamentoId(UUID acompanhamentoId);
 
-    @EntityGraph(attributePaths = {"acompanhamento", "acompanhamento.aluno", "pei"})
+    @Query("{ 'aluno_id': ?0, 'deleted': false }")
     List<Pea> findByAcompanhamento_Aluno_Id(UUID alunoId);
 
-    @EntityGraph(attributePaths = {"acompanhamento", "acompanhamento.aluno", "pei"})
+    @Query("{ 'pei_id': ?0, 'deleted': false }")
     List<Pea> findByPeiId(UUID peiId);
 
-    @EntityGraph(attributePaths = {"acompanhamento", "acompanhamento.aluno", "pei"})
-    @Query("""
-            SELECT p FROM Pea p
-            WHERE EXISTS (
-                SELECT 1 FROM VinculoEstudanteProfissional v
-                WHERE v.aluno.id = p.acompanhamento.aluno.id
-                  AND v.usuario.id = :usuarioId
-            )
-            """)
-    List<Pea> findAllAcessiveisAoUsuario(@Param("usuarioId") UUID usuarioId);
-
+    @Query(value = "{ 'aluno_id': ?0, 'deleted': false }", count = true)
     long countByAcompanhamento_Aluno_Id(UUID alunoId);
 }

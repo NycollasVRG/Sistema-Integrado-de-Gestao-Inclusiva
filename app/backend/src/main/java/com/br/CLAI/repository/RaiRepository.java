@@ -1,24 +1,19 @@
 package com.br.CLAI.repository;
 
 import com.br.CLAI.domain.Rai;
-import org.springframework.data.jpa.repository.EntityGraph;
-import org.springframework.data.jpa.repository.JpaRepository;
+import com.br.CLAI.repository.support.SoftDeleteMongoRepository;
+import org.springframework.data.mongodb.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public interface RaiRepository extends JpaRepository<Rai, UUID> {
+public interface RaiRepository extends SoftDeleteMongoRepository<Rai, UUID> {
 
-    @Override
-    @EntityGraph(attributePaths = {"habilidadesDesenvolvidas"})
-    Optional<Rai> findById(UUID id);
-
-    @EntityGraph(attributePaths = {"habilidadesDesenvolvidas"})
+    @Query("{ 'aluno_id': ?0, 'deleted': false }")
     List<Rai> findByAlunoId(UUID alunoId);
 
-    @EntityGraph(attributePaths = {"habilidadesDesenvolvidas"})
+    @Query(value = "{ 'aluno_id': ?0, 'deleted': false }", sort = "{ 'criado_em': 1 }")
     List<Rai> findByAlunoIdOrderByCriadoEmAsc(UUID alunoId);
 }
