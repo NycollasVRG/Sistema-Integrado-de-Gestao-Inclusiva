@@ -7,7 +7,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0.2-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Vite](https://img.shields.io/badge/Vite-8.3.0-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vite.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4.19-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-14+-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![MongoDB](https://img.shields.io/badge/MongoDB-7+-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://www.mongodb.com/)
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
 [![Status](https://img.shields.io/badge/Status-versão1.0.0-orange?style=for-the-badge)](#)
 
@@ -48,17 +48,17 @@ Todas as versões abaixo foram extraídas com precisão dos arquivos de configur
 | **Spring Boot** | `4.1.1` | Framework corporativo base da aplicação e gerenciador da API REST |
 | **Spring Security** | *(gerenciado por Spring Boot 4.1.1)* | Camada de segurança corporativa, controle de sessão stateless e anotações `@PreAuthorize` |
 | **OAuth2 Resource Server** | *(gerenciado por Spring Boot 4.1.1)* | Decodificação e validação nativa de tokens JWT (`NimbusJwtDecoder` com HMAC-SHA256) |
-| **Spring Data JPA** | *(gerenciado por Spring Boot 4.1.1)* | Abstração de persistência relacional com repositórios e `@EntityGraph` para evitar N+1 |
-| **Hibernate Core** | *(gerenciado por Spring Boot 4.1.1)* | Implementação ORM com suporte a PostgreSQL Dialect e auditoria de soft-delete (`@SoftDelete`) |
+| **Spring Data MongoDB** | *(gerenciado por Spring Boot 4.1.1)* | Abstração de persistência orientada a documentos, repositórios com *soft delete* (`SoftDeleteMongoRepositoryImpl`), `MongoTemplate` e transações ACID (`MongoTransactionManager`) |
+| **MongoDB Java Driver (Sync)** | *(gerenciado por Spring Boot 4.1.1)* | Driver oficial de conectividade com MongoDB 7+ (Replica Set) e MongoDB Atlas, com representação `UUID` padrão BSON (`standard`) |
+| **Spring AOP (`spring-boot-starter-aspectj`)** | *(gerenciado por Spring Boot 4.1.1)* | Interceptação AOP (`AuditoriaAspect`) para trilha imutável de auditoria |
 | **Jakarta Bean Validation** | *(gerenciado por Spring Boot 4.1.1)* | Validação declarativa de DTOs (`@Valid`, `@NotNull`, `@NotBlank`, `@Size`) |
 | **Spring WebMVC** | *(gerenciado por Spring Boot 4.1.1)* | Camada web REST com CORS integrado (`http://localhost:5173`) e tratamento via RFC 9457 |
 | **Spring Boot Actuator** | *(gerenciado por Spring Boot 4.1.1)* | Telemetria, monitoramento e health checks operacionais da aplicação |
 | **Spring Boot DevTools** | *(gerenciado por Spring Boot 4.1.1)* | Recarregamento rápido em ambiente de desenvolvimento local |
-| **PostgreSQL JDBC Driver** | *(gerenciado por Spring Boot 4.1.1)* | Driver de conectividade nativa com o banco de dados PostgreSQL |
 | **Criptografia AES-256-GCM** | Padrão NIST | Cifragem simétrica autenticada em repouso para laudos clínicos e anexos de estudantes |
 | **BCrypt** | Padrão OpenBSD | Algoritmo com sal para hashing seguro de credenciais de usuários |
 | **Maven Wrapper (`mvnw`)** | *(incluso em `app/backend/`)* | Automação padronizada de build e resolução de dependências |
-| **Flyway** | *(gerenciado por Spring Boot 4.1.1)* | Versionamento automático do schema DDL (`db/migration`) e seeds de desenvolvimento (`db/seed/dev`) no PostgreSQL |
+| **Bootstrap MongoDB (`ApplicationRunner`)** | *(nativo do projeto)* | Criação idempotente das 18 coleções e 12 índices parciais únicos (`MongoIndexInitializer`), catálogo estrutural (`SistemaCatalogoBootstrapRunner`) e seeds exclusivos de `dev` (`DevSeedRunner`) |
 | *Observação sobre Lombok* | — | *Não utilizado.* O projeto adota código Java explícito sem metaprogramação |
 
 ### Frontend
@@ -81,8 +81,8 @@ Todas as versões abaixo foram extraídas com precisão dos arquivos de configur
 ### Ferramentas, Banco de Dados e Qualidade
 | Tecnologia | Versão / Padrão | Finalidade no Projeto |
 | :--- | :--- | :--- |
-| **PostgreSQL** | `>= 14.x` *(Docker: `16-alpine`)* | Sistema de banco relacional principal (database `sigi_clai`, schema `sigi`) |
-| **pgAdmin 4 / DBeaver** | — | Ferramentas visuais recomendadas para inspeção do banco `sigi_clai` e histórico do Flyway |
+| **MongoDB** | `>= 7.x` *(Docker: `mongo:7` Replica Set `rs0` / MongoDB Atlas)* | Banco de dados NoSQL orientado a documentos principal (database `sigi_clai`, 18 coleções com subdocumentos embutidos) |
+| **MongoDB Compass / `mongosh`** | — | Ferramentas recomendadas para inspeção das coleções, documentos e índices parciais do banco `sigi_clai` |
 | **Postman / Newman** | `Collection v2.1` | Suíte de testes automatizados de integração de API (`app/backend/collection/`) para US02, US03 e US11 |
 | **RFC 9457 (Problem Details)** | Padrão IETF | Estrutura semântica padronizada de mensagens de erro HTTP (`application/problem+json`) |
 | **Vite Dev Server Proxy** | — | Roteamento transparente de chamadas `/api` no frontend para `http://localhost:8080` |
@@ -99,16 +99,20 @@ Todas as versões abaixo foram extraídas com precisão dos arquivos de configur
 > cp .env.example .env && docker compose -f docker-compose.dev.yml up -d --build
 > # (ou simplesmente: docker compose up -d --build)
 >
-> # Ambiente de Produção:
-> cp .env.example .env && docker compose -f docker-compose.prd.yml up -d --build
+> # Ambiente de Produção (MongoDB Atlas):
+> cp .env.prd.example .env.prd && docker compose --env-file .env.prd -f docker-compose.prd.yml up -d --build
+>
+> # Ambiente de Produção (VPS com MongoDB self-hosted):
+> cp .env.prd.example .env.prd && docker compose --env-file .env.prd -f docker-compose.prd.yml --profile local-db up -d --build
 > ```
-> Na inicialização do `sigi-backend`, o **Flyway** aplica automaticamente as migrations estruturais (`classpath:db/migration`) e, exclusivamente em `dev`, os seeds iniciais (`classpath:db/seed/dev`), validados em seguida pelo Hibernate (`ddl-auto: validate`). Para instruções completas de arquitetura, perfis Spring Boot (`dev` e `prd`), conexão via DBeaver e *troubleshooting*, consulte o [**Guia de Execução com Docker (`DOCKER_GUIDE.md`)**](DOCKER_GUIDE.md).
+> Na inicialização do `sigi-backend`, os *runners* do MongoDB criam automaticamente as 18 coleções e índices parciais únicos (`MongoIndexInitializer`), provisionam o catálogo estrutural (`SistemaCatalogoBootstrapRunner`) e, exclusivamente em `dev`, aplicam os seeds iniciais (`DevSeedRunner`). Para instruções completas de arquitetura, perfis Spring Boot (`dev` e `prd`), conexão via MongoDB Compass/`mongosh` e *troubleshooting*, consulte o [**Guia de Execução com Docker (`DOCKER_GUIDE.md`)**](DOCKER_GUIDE.md).
 
 ### Pré-requisitos (Execução Tradicional / Local)
 Certifique-se de ter os seguintes componentes instalados no seu ambiente:
 * **Java Development Kit (JDK):** Versão **21** (ou superior). Verifique com `java -version`.
 * **Node.js:** Versão **20.x** ou superior (acompanhado do `npm`). Verifique com `node -v` e `npm -v`.
-* **PostgreSQL:** Versão **14+** em execução na porta padrão `5432`.
+* **MongoDB:** Versão **7+** configurado em modo **Replica Set (`rs0`)** (necessário para transações ACID `@Transactional`), ou acesso a um cluster **MongoDB Atlas**.
+* **Docker Desktop:** Necessário para execução dos testes de integração (`@MongoIntegrationTest`) via Testcontainers MongoDB.
 * **Git:** Para clonagem e controle de versão.
 
 ---
@@ -126,32 +130,25 @@ cd Sistema-Integrado-de-Gestao-Inclusiva
 
 A API do Spring Boot está localizada no diretório `app/backend`.
 
-#### 2.1. Preparar o Banco de Dados PostgreSQL
-1. Inicie seu servidor PostgreSQL local (porta `5432`).
-2. Conecte-se via pgAdmin, DBeaver ou terminal `psql` e crie apenas a base de dados vazia:
-   ```sql
-   CREATE DATABASE sigi_clai;
-   ```
-3. Ao subir a aplicação Spring Boot, o **Flyway** criará automaticamente o schema `sigi`, as tabelas, constraints, índices (`app/backend/src/main/resources/db/migration/`) e, quando o perfil `dev` estiver ativo, os dados iniciais de teste (`app/backend/src/main/resources/db/seed/dev/`). Em `prd`, apenas as migrations estruturais são executadas.
-   *(Todos os scripts de seed são idempotentes com `ON CONFLICT DO NOTHING`).*
+#### 2.1. Preparar o Banco de Dados MongoDB
+1. Suba o MongoDB 7 em modo Replica Set (`rs0`) via Docker Compose (`docker compose -f docker-compose.dev.yml up -d db`) ou utilize uma instância MongoDB 7+ com `--replSet rs0` / **MongoDB Atlas**.
+2. Não é necessário criar coleções manualmente: ao subir a aplicação Spring Boot, os *runners* idempotentes (`MongoIndexInitializer`, `SistemaCatalogoBootstrapRunner` e, em `dev`, `DevSeedRunner`) criam automaticamente todas as 18 coleções, os 12 índices parciais únicos (`deleted: false`), os cargos/tags do sistema e os dados iniciais de desenvolvimento. Em `prd`, nenhum dado fictício é inserido.
 
 #### 2.2. Variáveis de Ambiente do Backend
-O arquivo `app/backend/src/main/resources/application-dev.yaml` já possui valores padrão predefinidos para desenvolvimento local:
-* **URL:** `jdbc:postgresql://localhost:5432/sigi_clai`
-* **Usuário:** variável `POSTGRES_USER` ou `SPRING_DATASOURCE_USERNAME` (padrão: `postgres`)
-* **Senha:** variável `POSTGRES_PASSWORD` ou `SPRING_DATASOURCE_PASSWORD` (padrão: `postgres`)
+O arquivo `app/backend/src/main/resources/application-dev.yaml` já possui valores padrão predefinidos para desenvolvimento local (Spring Boot 4 utiliza `spring.mongodb.uri` / `SPRING_MONGODB_URI`):
+* **URI (`SPRING_MONGODB_URI`):** `mongodb://sigi:sigi@localhost:27017/sigi_clai?authSource=admin&replicaSet=rs0`
+* **Usuário / Senha:** `MONGO_USER` (padrão: `sigi`) e `MONGO_PASSWORD` (padrão: `sigi`)
+* **Database / Porta:** `MONGO_DB` (padrão: `sigi_clai`) e `MONGO_PORT` (padrão: `27017`)
 * **JWT Secret:** variável `JWT_SECRET` (padrão: `sigi-clai-dev-jwt-secret-key-2026-ifpb-change-in-prod`)
 * **Chave AES:** variável `AES_KEY` (padrão: `0123456789abcdef0123456789abcdef`)
 
-Caso suas credenciais locais do PostgreSQL sejam diferentes, configure as variáveis antes de iniciar:
+Para conectar a um MongoDB Atlas ou instância externa, defina `SPRING_MONGODB_URI` antes de iniciar:
 ```bash
 # Linux / macOS (Bash/Zsh)
-export POSTGRES_USER=seu_usuario
-export POSTGRES_PASSWORD=sua_senha
+export SPRING_MONGODB_URI="mongodb+srv://<usuario>:<senha>@<cluster>.mongodb.net/sigi_clai?retryWrites=true&w=majority"
 
 # Windows (PowerShell)
-$env:POSTGRES_USER="seu_usuario"
-$env:POSTGRES_PASSWORD="sua_senha"
+$env:SPRING_MONGODB_URI="mongodb+srv://<usuario>:<senha>@<cluster>.mongodb.net/sigi_clai?retryWrites=true&w=majority"
 ```
 
 #### 2.3. Compilar e Iniciar a Aplicação
@@ -361,7 +358,7 @@ Planejamento curricular individualizado por disciplina ministrada pelo docente (
 | `GET` | `/api/peas/aluno/{alunoId}` | `Authorization: Bearer <token>` | Lista o histórico de PEAs de um aluno |
 | `POST` | `/api/peas` | `Authorization: Bearer <token>` | Cadastra um novo PEA associado a um acompanhamento |
 | `PUT` | `/api/peas/{id}` | `Authorization: Bearer <token>` | Atualiza objetivos, adaptações metodológicas e critérios de avaliação |
-| `DELETE` | `/api/peas/{id}` | `Authorization: Bearer <token>` | Realiza a inativação (*soft delete*) do PEA via Hibernate |
+| `DELETE` | `/api/peas/{id}` | `Authorization: Bearer <token>` | Realiza a inativação (*soft delete*) do PEA (`deleted = true`) |
 
 ---
 
@@ -381,7 +378,7 @@ Documento norteador institucional contendo as diretrizes pedagógicas globais do
 
 * **Regras de Negócio Chave:**
   * **TA3.2 e TA11.3 (Segurança de Dados Sensíveis):** O endpoint `/api/peis/{id}/anexos-sensiveis` exige autorização `RESTRICAO_MODERADA` ou superior (`@PreAuthorize("@rbacGuard.temRestricaoModeradaOuSuperior()")`), retornando **`403 Forbidden`** para perfis `Professor` ou `ACESSO_FUNCIONAL`.
-  * **TA3.4 (Auditoria e Soft Delete):** A inativação de um PEI marca o campo booleano `deleted = true` e atualiza a trilha de auditoria (`atualizado_por`, `atualizado_em`), impedindo exclusão em cascata das tabelas associadas (`sigi.pea`, `sigi.aluno`, `sigi.acompanhamento`).
+  * **TA3.4 (Auditoria e Soft Delete):** A inativação de um PEI marca o campo booleano `deleted = true` via `SoftDeleteMongoRepositoryImpl` e atualiza a trilha de auditoria (`atualizado_por`, `atualizado_em`), preservando os documentos das coleções associadas (`pea`, `aluno`, `acompanhamento`).
 
 ---
 
