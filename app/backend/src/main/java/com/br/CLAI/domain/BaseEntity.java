@@ -1,71 +1,87 @@
 package com.br.CLAI.domain;
 
-import jakarta.persistence.MappedSuperclass;
-import org.hibernate.annotations.SoftDelete;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.mongodb.core.mapping.Field;
 
-@MappedSuperclass
-@SoftDelete
-@jakarta.persistence.EntityListeners(org.springframework.data.jpa.domain.support.AuditingEntityListener.class)
+import java.time.LocalDateTime;
+import java.util.UUID;
+
 public abstract class BaseEntity {
 
-    @jakarta.persistence.Id
-    @jakarta.persistence.GeneratedValue(strategy = jakarta.persistence.GenerationType.UUID)
-    private java.util.UUID id;
+    @Id
+    private UUID id;
 
-    @org.springframework.data.annotation.CreatedDate
-    @jakarta.persistence.Column(name = "criado_em", updatable = false)
-    private java.time.LocalDateTime criadoEm;
+    @Field("deleted")
+    private boolean deleted = false;
 
-    @org.springframework.data.annotation.LastModifiedDate
-    @jakarta.persistence.Column(name = "atualizado_em")
-    private java.time.LocalDateTime atualizadoEm;
+    @CreatedDate
+    @Field("criado_em")
+    private LocalDateTime criadoEm;
 
-    @jakarta.persistence.Column(name = "criado_por", updatable = false)
-    private java.util.UUID criadoPor;
+    @LastModifiedDate
+    @Field("atualizado_em")
+    private LocalDateTime atualizadoEm;
 
-    @jakarta.persistence.Column(name = "atualizado_por")
-    private java.util.UUID atualizadoPor;
+    @Field("criado_por")
+    private UUID criadoPor;
+
+    @Field("atualizado_por")
+    private UUID atualizadoPor;
 
     public BaseEntity() {
     }
 
-    public java.util.UUID getId() {
+    public UUID getId() {
         return id;
     }
 
-    public void setId(java.util.UUID id) {
+    public void setId(UUID id) {
         this.id = id;
     }
 
-    public java.time.LocalDateTime getCriadoEm() {
+    public boolean isDeleted() {
+        return deleted;
+    }
+
+    public boolean getDeleted() {
+        return deleted;
+    }
+
+    public void setDeleted(boolean deleted) {
+        this.deleted = deleted;
+    }
+
+    public LocalDateTime getCriadoEm() {
         return criadoEm;
     }
 
-    public void setCriadoEm(java.time.LocalDateTime criadoEm) {
+    public void setCriadoEm(LocalDateTime criadoEm) {
         this.criadoEm = criadoEm;
     }
 
-    public java.time.LocalDateTime getAtualizadoEm() {
+    public LocalDateTime getAtualizadoEm() {
         return atualizadoEm;
     }
 
-    public void setAtualizadoEm(java.time.LocalDateTime atualizadoEm) {
+    public void setAtualizadoEm(LocalDateTime atualizadoEm) {
         this.atualizadoEm = atualizadoEm;
     }
 
-    public java.util.UUID getCriadoPor() {
+    public UUID getCriadoPor() {
         return criadoPor;
     }
 
-    public void setCriadoPor(java.util.UUID criadoPor) {
+    public void setCriadoPor(UUID criadoPor) {
         this.criadoPor = criadoPor;
     }
 
-    public java.util.UUID getAtualizadoPor() {
+    public UUID getAtualizadoPor() {
         return atualizadoPor;
     }
 
-    public void setAtualizadoPor(java.util.UUID atualizadoPor) {
+    public void setAtualizadoPor(UUID atualizadoPor) {
         this.atualizadoPor = atualizadoPor;
     }
 }

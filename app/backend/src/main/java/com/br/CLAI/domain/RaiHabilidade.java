@@ -1,27 +1,27 @@
 package com.br.CLAI.domain;
 
 import com.br.CLAI.domain.enums.NivelAprendizado;
-import jakarta.persistence.*;
+import org.springframework.data.annotation.Transient;
+import org.springframework.data.mongodb.core.mapping.Field;
 
-@Entity
-@Table(name = "rai_habilidade", schema = "sigi")
+/**
+ * Subdocumento embutido em {@link Rai#getHabilidadesDesenvolvidas()}.
+ */
 public class RaiHabilidade extends BaseEntity {
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "rai_id", nullable = false)
+    @Transient
     private Rai rai;
 
-    @Column(name = "ordem", nullable = false)
+    @Field("ordem")
     private Integer ordem = 0;
 
-    @Column(name = "habilidade_desenvolvida", nullable = false, columnDefinition = "TEXT")
+    @Field("habilidade_desenvolvida")
     private String habilidadeDesenvolvida;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "nivel_aprendizado", nullable = false, length = 20)
+    @Field("nivel_aprendizado")
     private NivelAprendizado nivelAprendizado = NivelAprendizado.SATISFATORIO;
 
-    @Column(name = "observacoes", columnDefinition = "TEXT")
+    @Field("observacoes")
     private String observacoes;
 
     public RaiHabilidade() {

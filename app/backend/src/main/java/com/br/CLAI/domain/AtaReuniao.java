@@ -2,17 +2,9 @@ package com.br.CLAI.domain;
 
 import com.br.CLAI.domain.enums.StatusAta;
 import com.br.CLAI.domain.enums.TipoReuniao;
-import jakarta.persistence.CascadeType;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.OneToMany;
-import jakarta.persistence.Table;
-import org.hibernate.annotations.BatchSize;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.DocumentReference;
+import org.springframework.data.mongodb.core.mapping.Field;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -21,70 +13,61 @@ import java.util.UUID;
 
 /**
  * Ata de reunião pedagógica ou de alinhamento com famílias vinculada ao prontuário do estudante (US 08).
- * Suporta upload de documento assinado (cifrado via CryptoStorageService) ou coleta de assinaturas digitais (TA8.1),
- * integra a Linha do Tempo do estudante (TA8.2 / TA9.2), gera lembretes para compromissos (TA8.3)
- * e torna-se imutável após finalização, aceitando apenas Termos Aditivos explicativos (TA8.4).
+ * Embute os subdocumentos {@link AtaAssinatura}, {@link AtaCompromisso} e {@link AtaTermoAditivo}.
  */
-@Entity
-@Table(name = "ata_reuniao", schema = "sigi")
-@org.hibernate.annotations.BatchSize(size = 50)
+@Document(collection = "ata_reuniao")
 public class AtaReuniao extends BaseEntity {
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "aluno_id", nullable = false)
+    @DocumentReference
+    @Field("aluno_id")
     private Aluno aluno;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "tipo_reuniao", nullable = false, length = 30)
+    @Field("tipo_reuniao")
     private TipoReuniao tipoReuniao;
 
-    @Column(name = "data_reuniao", nullable = false)
+    @Field("data_reuniao")
     private LocalDateTime dataReuniao;
 
-    @Column(name = "local_reuniao", length = 255)
+    @Field("local_reuniao")
     private String localReuniao;
 
-    @Column(name = "pauta", nullable = false, columnDefinition = "TEXT")
+    @Field("pauta")
     private String pauta;
 
-    @Column(name = "deliberacoes", columnDefinition = "TEXT")
+    @Field("deliberacoes")
     private String deliberacoes;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false, length = 20)
+    @Field("status")
     private StatusAta status = StatusAta.RASCUNHO;
 
-    @Column(name = "documento_nome_original", length = 255)
+    @Field("documento_nome_original")
     private String documentoNomeOriginal;
 
-    @Column(name = "documento_content_type", length = 100)
+    @Field("documento_content_type")
     private String documentoContentType;
 
-    @Column(name = "documento_tamanho_bytes")
+    @Field("documento_tamanho_bytes")
     private Long documentoTamanhoBytes;
 
-    @Column(name = "documento_caminho", length = 500)
+    @Field("documento_caminho")
     private String documentoCaminho;
 
-    @Column(name = "documento_iv", length = 64)
+    @Field("documento_iv")
     private String documentoIv;
 
-    @Column(name = "finalizada_em")
+    @Field("finalizada_em")
     private LocalDateTime finalizadaEm;
 
-    @Column(name = "finalizada_por")
+    @Field("finalizada_por")
     private UUID finalizadaPor;
 
-    @OneToMany(mappedBy = "ata", cascade = CascadeType.ALL, orphanRemoval = true)
-    @BatchSize(size = 50)
+    @Field("assinaturas")
     private List<AtaAssinatura> assinaturas = new ArrayList<>();
 
-    @OneToMany(mappedBy = "ata", cascade = CascadeType.ALL, orphanRemoval = true)
-    @BatchSize(size = 50)
+    @Field("compromissos")
     private List<AtaCompromisso> compromissos = new ArrayList<>();
 
-    @OneToMany(mappedBy = "ata", cascade = CascadeType.ALL, orphanRemoval = true)
-    @BatchSize(size = 50)
+    @Field("termos_aditivos")
     private List<AtaTermoAditivo> termosAditivos = new ArrayList<>();
 
     public AtaReuniao() {
@@ -115,152 +98,100 @@ public class AtaReuniao extends BaseEntity {
     }
 
     public void adicionarAssinatura(AtaAssinatura assinatura) {
+        if (assinatura.getId() == null) {
+            assinatura.setId(UUID.randomUUID());
+        }
         assinatura.setAta(this);
         this.assinaturas.add(assinatura);
     }
 
     public void adicionarCompromisso(AtaCompromisso compromisso) {
+        if (compromisso.getId() == null) {
+            compromisso.setId(UUID.randomUUID());
+        }
         compromisso.setAta(this);
         this.compromissos.add(compromisso);
     }
 
     public void adicionarTermoAditivo(AtaTermoAditivo termoAditivo) {
+        if (termoAditivo.getId() == null) {
+            termoAditivo.setId(UUID.randomUUID());
+        }
         termoAditivo.setAta(this);
         this.termosAditivos.add(termoAditivo);
     }
 
-    public Aluno getAluno() {
-        return aluno;
+    public void hidratarReferenciasInternas() {
+        if (this.assinaturas != null) {
+            for (AtaAssinatura a : this.assinaturas) {
+                if (a != null) a.setAta(this);
+            }
+        }
+        if (this.compromissos != null) {
+            for (AtaCompromisso c : this.compromissos) {
+                if (c != null) c.setAta(this);
+            }
+        }
+        if (this.termosAditivos != null) {
+            for (AtaTermoAditivo t : this.termosAditivos) {
+                if (t != null) t.setAta(this);
+            }
+        }
     }
 
-    public void setAluno(Aluno aluno) {
-        this.aluno = aluno;
-    }
+    public Aluno getAluno() { return aluno; }
+    public void setAluno(Aluno aluno) { this.aluno = aluno; }
 
-    public TipoReuniao getTipoReuniao() {
-        return tipoReuniao;
-    }
+    public TipoReuniao getTipoReuniao() { return tipoReuniao; }
+    public void setTipoReuniao(TipoReuniao tipoReuniao) { this.tipoReuniao = tipoReuniao; }
 
-    public void setTipoReuniao(TipoReuniao tipoReuniao) {
-        this.tipoReuniao = tipoReuniao;
-    }
+    public LocalDateTime getDataReuniao() { return dataReuniao; }
+    public void setDataReuniao(LocalDateTime dataReuniao) { this.dataReuniao = dataReuniao; }
 
-    public LocalDateTime getDataReuniao() {
-        return dataReuniao;
-    }
+    public String getLocalReuniao() { return localReuniao; }
+    public void setLocalReuniao(String localReuniao) { this.localReuniao = localReuniao; }
 
-    public void setDataReuniao(LocalDateTime dataReuniao) {
-        this.dataReuniao = dataReuniao;
-    }
+    public String getPauta() { return pauta; }
+    public void setPauta(String pauta) { this.pauta = pauta; }
 
-    public String getLocalReuniao() {
-        return localReuniao;
-    }
+    public String getDeliberacoes() { return deliberacoes; }
+    public void setDeliberacoes(String deliberacoes) { this.deliberacoes = deliberacoes; }
 
-    public void setLocalReuniao(String localReuniao) {
-        this.localReuniao = localReuniao;
-    }
+    public StatusAta getStatus() { return status; }
+    public void setStatus(StatusAta status) { this.status = status; }
 
-    public String getPauta() {
-        return pauta;
-    }
+    public String getDocumentoNomeOriginal() { return documentoNomeOriginal; }
+    public void setDocumentoNomeOriginal(String documentoNomeOriginal) { this.documentoNomeOriginal = documentoNomeOriginal; }
 
-    public void setPauta(String pauta) {
-        this.pauta = pauta;
-    }
+    public String getDocumentoContentType() { return documentoContentType; }
+    public void setDocumentoContentType(String documentoContentType) { this.documentoContentType = documentoContentType; }
 
-    public String getDeliberacoes() {
-        return deliberacoes;
-    }
+    public Long getDocumentoTamanhoBytes() { return documentoTamanhoBytes; }
+    public void setDocumentoTamanhoBytes(Long documentoTamanhoBytes) { this.documentoTamanhoBytes = documentoTamanhoBytes; }
 
-    public void setDeliberacoes(String deliberacoes) {
-        this.deliberacoes = deliberacoes;
-    }
+    public String getDocumentoCaminho() { return documentoCaminho; }
+    public void setDocumentoCaminho(String documentoCaminho) { this.documentoCaminho = documentoCaminho; }
 
-    public StatusAta getStatus() {
-        return status;
-    }
+    public String getDocumentoIv() { return documentoIv; }
+    public void setDocumentoIv(String documentoIv) { this.documentoIv = documentoIv; }
 
-    public void setStatus(StatusAta status) {
-        this.status = status;
-    }
+    public LocalDateTime getFinalizadaEm() { return finalizadaEm; }
+    public void setFinalizadaEm(LocalDateTime finalizadaEm) { this.finalizadaEm = finalizadaEm; }
 
-    public String getDocumentoNomeOriginal() {
-        return documentoNomeOriginal;
-    }
+    public UUID getFinalizadaPor() { return finalizadaPor; }
+    public void setFinalizadaPor(UUID finalizadaPor) { this.finalizadaPor = finalizadaPor; }
 
-    public void setDocumentoNomeOriginal(String documentoNomeOriginal) {
-        this.documentoNomeOriginal = documentoNomeOriginal;
-    }
-
-    public String getDocumentoContentType() {
-        return documentoContentType;
-    }
-
-    public void setDocumentoContentType(String documentoContentType) {
-        this.documentoContentType = documentoContentType;
-    }
-
-    public Long getDocumentoTamanhoBytes() {
-        return documentoTamanhoBytes;
-    }
-
-    public void setDocumentoTamanhoBytes(Long documentoTamanhoBytes) {
-        this.documentoTamanhoBytes = documentoTamanhoBytes;
-    }
-
-    public String getDocumentoCaminho() {
-        return documentoCaminho;
-    }
-
-    public void setDocumentoCaminho(String documentoCaminho) {
-        this.documentoCaminho = documentoCaminho;
-    }
-
-    public String getDocumentoIv() {
-        return documentoIv;
-    }
-
-    public void setDocumentoIv(String documentoIv) {
-        this.documentoIv = documentoIv;
-    }
-
-    public LocalDateTime getFinalizadaEm() {
-        return finalizadaEm;
-    }
-
-    public void setFinalizadaEm(LocalDateTime finalizadaEm) {
-        this.finalizadaEm = finalizadaEm;
-    }
-
-    public UUID getFinalizadaPor() {
-        return finalizadaPor;
-    }
-
-    public void setFinalizadaPor(UUID finalizadaPor) {
-        this.finalizadaPor = finalizadaPor;
-    }
-
-    public List<AtaAssinatura> getAssinaturas() {
-        return assinaturas;
-    }
-
+    public List<AtaAssinatura> getAssinaturas() { return assinaturas; }
     public void setAssinaturas(List<AtaAssinatura> assinaturas) {
         this.assinaturas = assinaturas != null ? assinaturas : new ArrayList<>();
     }
 
-    public List<AtaCompromisso> getCompromissos() {
-        return compromissos;
-    }
-
+    public List<AtaCompromisso> getCompromissos() { return compromissos; }
     public void setCompromissos(List<AtaCompromisso> compromissos) {
         this.compromissos = compromissos != null ? compromissos : new ArrayList<>();
     }
 
-    public List<AtaTermoAditivo> getTermosAditivos() {
-        return termosAditivos;
-    }
-
+    public List<AtaTermoAditivo> getTermosAditivos() { return termosAditivos; }
     public void setTermosAditivos(List<AtaTermoAditivo> termosAditivos) {
         this.termosAditivos = termosAditivos != null ? termosAditivos : new ArrayList<>();
     }

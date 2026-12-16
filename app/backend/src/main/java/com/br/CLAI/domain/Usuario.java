@@ -2,12 +2,8 @@ package com.br.CLAI.domain;
 
 import com.br.CLAI.domain.enums.NivelRestricao;
 import com.br.CLAI.domain.enums.Role;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.Table;
-import org.hibernate.annotations.BatchSize;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.Field;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -15,42 +11,42 @@ import org.springframework.security.core.userdetails.UserDetails;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 
-@Entity
-@Table(name = "usuario", schema = "sigi")
-@BatchSize(size = 50)
+@Document(collection = "usuario")
 public class Usuario extends BaseEntity implements UserDetails {
 
-    @Column(name = "nome", nullable = false)
+    @Field("nome")
     private String nome;
 
-    @Column(name = "username", nullable = false, unique = true)
+    @Field("username")
     private String username;
 
-    @Column(name = "cpf", length = 11)
+    @Field("username_normalizado")
+    private String usernameNormalizado;
+
+    @Field("cpf")
     private String cpf;
 
-    @Column(name = "senha", nullable = false)
+    @Field("senha")
     private String senha;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "role", nullable = false, length = 50)
+    @Field("role")
     private Role role;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "nivel_restricao", nullable = false, length = 50)
+    @Field("nivel_restricao")
     private NivelRestricao nivelRestricao;
 
-    @Column(name = "autorizacao_saude", nullable = false)
+    @Field("autorizacao_saude")
     private Boolean autorizacaoSaude = false;
 
-    @Column(name = "acesso_ativo", nullable = false)
+    @Field("acesso_ativo")
     private Boolean acessoAtivo = true;
 
-    @Column(name = "token_version", nullable = false)
+    @Field("token_version")
     private Integer tokenVersion = 1;
 
-    @Column(name = "sistema", nullable = false)
+    @Field("sistema")
     private Boolean sistema = Boolean.FALSE;
 
     public Usuario() {
@@ -58,7 +54,7 @@ public class Usuario extends BaseEntity implements UserDetails {
 
     public Usuario(String nome, String username, String senha, Role role, NivelRestricao nivelRestricao, Boolean autorizacaoSaude) {
         this.nome = nome;
-        this.username = username;
+        setUsername(username);
         this.senha = senha;
         this.role = role;
         this.nivelRestricao = nivelRestricao;
@@ -66,6 +62,12 @@ public class Usuario extends BaseEntity implements UserDetails {
         this.acessoAtivo = true;
         this.tokenVersion = 1;
         this.sistema = Boolean.FALSE;
+    }
+
+    public void sincronizarCamposNormalizados() {
+        this.usernameNormalizado = this.username != null
+                ? this.username.trim().toLowerCase(Locale.ROOT)
+                : null;
     }
 
     @Override
@@ -123,6 +125,15 @@ public class Usuario extends BaseEntity implements UserDetails {
 
     public void setUsername(String username) {
         this.username = username;
+        sincronizarCamposNormalizados();
+    }
+
+    public String getUsernameNormalizado() {
+        return usernameNormalizado;
+    }
+
+    public void setUsernameNormalizado(String usernameNormalizado) {
+        this.usernameNormalizado = usernameNormalizado;
     }
 
     public String getCpf() {

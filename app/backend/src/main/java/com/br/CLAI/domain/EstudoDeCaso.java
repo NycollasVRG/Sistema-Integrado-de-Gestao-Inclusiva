@@ -1,52 +1,44 @@
 package com.br.CLAI.domain;
 
 import com.br.CLAI.domain.enums.StatusEstudoCaso;
-import jakarta.persistence.*;
-import org.hibernate.annotations.BatchSize;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.DocumentReference;
+import org.springframework.data.mongodb.core.mapping.Field;
 
 import java.util.ArrayList;
 import java.util.List;
 
-@Entity
-@Table(name = "estudo_de_caso", schema = "sigi")
-@BatchSize(size = 50)
+@Document(collection = "estudo_de_caso")
 public class EstudoDeCaso extends BaseEntity {
 
-    @ManyToOne
-    @JoinColumn(name = "aluno_id", nullable = false)
+    @DocumentReference
+    @Field("aluno_id")
     private Aluno aluno;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false, length = 20)
+    @Field("status")
     private StatusEstudoCaso status = StatusEstudoCaso.ATIVO;
 
-    @Column(name = "diagnostico_inicial", columnDefinition = "TEXT")
+    @Field("diagnostico_inicial")
     private String diagnosticoInicial;
 
-    @Column(name = "historico", columnDefinition = "TEXT")
+    @Field("historico")
     private String historico;
 
-    @Column(name = "historico_familiar", columnDefinition = "TEXT")
+    @Field("historico_familiar")
     private String historicoFamiliar;
 
-    @Column(name = "historico_socioemocional", columnDefinition = "TEXT")
+    @Field("historico_socioemocional")
     private String historicoSocioemocional;
 
-    @Column(name = "versao", nullable = false)
+    @Field("versao")
     private Integer versao = 1;
 
-    @ManyToOne
-    @JoinColumn(name = "estudo_origem_id")
+    @DocumentReference
+    @Field("estudo_origem_id")
     private EstudoDeCaso estudoOrigem;
 
-    @ManyToMany
-    @JoinTable(
-            name = "estudo_caso_indicador",
-            schema = "sigi",
-            joinColumns = @JoinColumn(name = "estudo_de_caso_id"),
-            inverseJoinColumns = @JoinColumn(name = "indicador_id")
-    )
-    @BatchSize(size = 50)
+    @DocumentReference
+    @Field("indicadores_ids")
     private List<IndicadorReutilizavel> indicadores = new ArrayList<>();
 
     public EstudoDeCaso() {
@@ -96,7 +88,7 @@ public class EstudoDeCaso extends BaseEntity {
     }
 
     public void setIndicadores(List<IndicadorReutilizavel> indicadores) {
-        this.indicadores = indicadores;
+        this.indicadores = indicadores != null ? indicadores : new ArrayList<>();
     }
 
     public String getHistoricoFamiliar() {

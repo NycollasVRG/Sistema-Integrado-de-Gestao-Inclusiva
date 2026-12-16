@@ -1,43 +1,41 @@
 package com.br.CLAI.domain;
 
 import com.br.CLAI.domain.enums.NivelRestricao;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.Table;
-import org.hibernate.annotations.BatchSize;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.Field;
+
+import java.util.Locale;
 
 /**
  * Entidade de domínio representando um cargo institucional no SIGI/CLAI.
  * Os cargos estruturais de RBAC possuem {@code sistema = true} e são protegidos contra exclusão
  * ou alteração de código identificador.
  */
-@Entity
-@Table(name = "cargo", schema = "sigi")
-@BatchSize(size = 50)
+@Document(collection = "cargo")
 public class Cargo extends BaseEntity {
 
-    @Column(name = "codigo", nullable = false, length = 50)
+    @Field("codigo")
     private String codigo;
 
-    @Column(name = "nome", nullable = false, length = 100)
+    @Field("codigo_normalizado")
+    private String codigoNormalizado;
+
+    @Field("nome")
     private String nome;
 
-    @Column(name = "descricao", columnDefinition = "TEXT")
+    @Field("descricao")
     private String descricao;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "nivel_restricao_padrao", nullable = false, length = 50)
+    @Field("nivel_restricao_padrao")
     private NivelRestricao nivelRestricaoPadrao;
 
-    @Column(name = "autorizacao_saude_padrao", nullable = false)
+    @Field("autorizacao_saude_padrao")
     private Boolean autorizacaoSaudePadrao = Boolean.FALSE;
 
-    @Column(name = "ativo", nullable = false)
+    @Field("ativo")
     private Boolean ativo = Boolean.TRUE;
 
-    @Column(name = "sistema", nullable = false)
+    @Field("sistema")
     private Boolean sistema = Boolean.FALSE;
 
     public Cargo() {
@@ -52,7 +50,7 @@ public class Cargo extends BaseEntity {
             Boolean ativo,
             Boolean sistema
     ) {
-        this.codigo = codigo;
+        setCodigo(codigo);
         this.nome = nome;
         this.descricao = descricao;
         this.nivelRestricaoPadrao = nivelRestricaoPadrao;
@@ -61,12 +59,27 @@ public class Cargo extends BaseEntity {
         this.sistema = sistema != null ? sistema : Boolean.FALSE;
     }
 
+    public void sincronizarCamposNormalizados() {
+        this.codigoNormalizado = this.codigo != null
+                ? this.codigo.trim().toUpperCase(Locale.ROOT)
+                : null;
+    }
+
     public String getCodigo() {
         return codigo;
     }
 
     public void setCodigo(String codigo) {
         this.codigo = codigo;
+        sincronizarCamposNormalizados();
+    }
+
+    public String getCodigoNormalizado() {
+        return codigoNormalizado;
+    }
+
+    public void setCodigoNormalizado(String codigoNormalizado) {
+        this.codigoNormalizado = codigoNormalizado;
     }
 
     public String getNome() {

@@ -1,65 +1,70 @@
 package com.br.CLAI.domain;
 
-import jakarta.persistence.*;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.DocumentReference;
+import org.springframework.data.mongodb.core.mapping.Field;
+
 import java.time.LocalDate;
 import java.util.UUID;
 
-@Entity
-@Table(name = "pea", schema = "sigi")
+@Document(collection = "pea")
 public class Pea extends BaseEntity {
 
-    @ManyToOne
-    @JoinColumn(name = "acompanhamento_id", nullable = false)
+    @DocumentReference
+    @Field("acompanhamento_id")
     private Acompanhamento acompanhamento;
 
-    @ManyToOne
-    @JoinColumn(name = "pei_id")
+    @Field("aluno_id")
+    private UUID alunoId;
+
+    @DocumentReference
+    @Field("pei_id")
     private Pei pei;
 
-    @Column(name = "disciplina_id")
+    @Field("disciplina_id")
     private UUID disciplinaId;
 
-    @Column(name = "componente_curricular", length = 200)
+    @Field("componente_curricular")
     private String componenteCurricular;
 
-    @Column(name = "semestre_ano", length = 30)
+    @Field("semestre_ano")
     private String semestreAno;
 
-    @Column(name = "docente", length = 255)
+    @Field("docente")
     private String docente;
 
-    @Column(name = "objetivo_geral", columnDefinition = "TEXT")
+    @Field("objetivo_geral")
     private String objetivoGeral;
 
-    @Column(name = "objetivos_especificos", columnDefinition = "TEXT")
+    @Field("objetivos_especificos")
     private String objetivosEspecificos;
 
-    @Column(name = "conteudos_programaticos", columnDefinition = "TEXT")
+    @Field("conteudos_programaticos")
     private String conteudosProgramaticos;
 
-    @Column(name = "metodologia", columnDefinition = "TEXT")
+    @Field("metodologia")
     private String metodologia;
 
-    @Column(name = "avaliacao", columnDefinition = "TEXT")
+    @Field("avaliacao")
     private String avaliacao;
 
-    @Column(name = "bibliografia_basica", columnDefinition = "TEXT")
+    @Field("bibliografia_basica")
     private String bibliografiaBasica;
 
-    @Column(name = "bibliografia_complementar", columnDefinition = "TEXT")
+    @Field("bibliografia_complementar")
     private String bibliografiaComplementar;
 
-    @Column(name = "assinatura_docente", length = 255)
+    @Field("assinatura_docente")
     private String assinaturaDocente;
 
-    @Column(name = "data_assinatura")
+    @Field("data_assinatura")
     private LocalDate dataAssinatura;
 
     public Pea() {
     }
 
     public Pea(Acompanhamento acompanhamento, UUID disciplinaId, String objetivoGeral, String metodologia, String avaliacao) {
-        this.acompanhamento = acompanhamento;
+        setAcompanhamento(acompanhamento);
         this.disciplinaId = disciplinaId;
         this.objetivoGeral = objetivoGeral;
         this.metodologia = metodologia;
@@ -80,7 +85,7 @@ public class Pea extends BaseEntity {
             String avaliacao,
             String bibliografiaBasica,
             String bibliografiaComplementar) {
-        this.acompanhamento = acompanhamento;
+        setAcompanhamento(acompanhamento);
         this.pei = pei;
         this.disciplinaId = disciplinaId;
         this.componenteCurricular = componenteCurricular;
@@ -95,12 +100,27 @@ public class Pea extends BaseEntity {
         this.bibliografiaComplementar = bibliografiaComplementar;
     }
 
+    public void sincronizarAlunoId() {
+        if (this.acompanhamento != null && this.acompanhamento.getAluno() != null) {
+            this.alunoId = this.acompanhamento.getAluno().getId();
+        }
+    }
+
     public Acompanhamento getAcompanhamento() {
         return acompanhamento;
     }
 
     public void setAcompanhamento(Acompanhamento acompanhamento) {
         this.acompanhamento = acompanhamento;
+        sincronizarAlunoId();
+    }
+
+    public UUID getAlunoId() {
+        return alunoId;
+    }
+
+    public void setAlunoId(UUID alunoId) {
+        this.alunoId = alunoId;
     }
 
     public Pei getPei() {

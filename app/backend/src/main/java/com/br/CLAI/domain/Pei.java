@@ -1,70 +1,65 @@
 package com.br.CLAI.domain;
 
 import com.br.CLAI.domain.enums.Role;
-import jakarta.persistence.*;
-import org.hibernate.annotations.BatchSize;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.DocumentReference;
+import org.springframework.data.mongodb.core.mapping.Field;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.UUID;
 
-@Entity
-@Table(name = "pei", schema = "sigi")
-@BatchSize(size = 50)
+@Document(collection = "pei")
 public class Pei extends BaseEntity {
 
-    @ManyToOne
-    @JoinColumn(name = "acompanhamento_id", nullable = false)
+    @DocumentReference
+    @Field("acompanhamento_id")
     private Acompanhamento acompanhamento;
 
-    @Column(name = "semestre_ano", length = 30)
+    @Field("aluno_id")
+    private UUID alunoId;
+
+    @Field("semestre_ano")
     private String semestreAno;
 
-    @Column(name = "historico_estudante", columnDefinition = "TEXT")
+    @Field("historico_estudante")
     private String historicoEstudante;
 
-    @Column(name = "necessidades_especificas", columnDefinition = "TEXT")
+    @Field("necessidades_especificas")
     private String necessidadesEspecificas;
 
-    @Column(name = "habilidades_interesses", columnDefinition = "TEXT")
+    @Field("habilidades_interesses")
     private String habilidadesInteresses;
 
-    @Column(name = "dificuldades_apresentadas", columnDefinition = "TEXT")
+    @Field("dificuldades_apresentadas")
     private String dificuldadesApresentadas;
 
-    @Column(name = "propostas_adaptacoes", columnDefinition = "TEXT")
+    @Field("propostas_adaptacoes")
     private String propostasAdaptacoes;
 
-    @Column(name = "assinatura_clai", length = 255)
+    @Field("assinatura_clai")
     private String assinaturaClai;
 
-    @Column(name = "assinatura_setor_pedagogico", length = 255)
+    @Field("assinatura_setor_pedagogico")
     private String assinaturaSetorPedagogico;
 
-    @Column(name = "assinatura_coordenador_curso", length = 255)
+    @Field("assinatura_coordenador_curso")
     private String assinaturaCoordenadorCurso;
 
-    @Column(name = "assinatura_estudante_responsavel", length = 255)
+    @Field("assinatura_estudante_responsavel")
     private String assinaturaEstudanteResponsavel;
 
-    @Column(name = "assinaturas_docentes", columnDefinition = "TEXT")
+    @Field("assinaturas_docentes")
     private String assinaturasDocentes;
 
-    @ElementCollection(targetClass = Role.class)
-    @CollectionTable(
-            name = "pei_anexo_role_permitida",
-            schema = "sigi",
-            joinColumns = @JoinColumn(name = "pei_id")
-    )
-    @Enumerated(EnumType.STRING)
-    @Column(name = "role", nullable = false, length = 50)
-    @BatchSize(size = 50)
+    @Field("roles_permitidas_anexos")
     private Set<Role> rolesPermitidasAnexos = new LinkedHashSet<>();
 
     public Pei() {
     }
 
     public Pei(Acompanhamento acompanhamento, String habilidadesInteresses, String propostasAdaptacoes) {
-        this.acompanhamento = acompanhamento;
+        setAcompanhamento(acompanhamento);
         this.habilidadesInteresses = habilidadesInteresses;
         this.propostasAdaptacoes = propostasAdaptacoes;
     }
@@ -77,7 +72,7 @@ public class Pei extends BaseEntity {
             String habilidadesInteresses,
             String dificuldadesApresentadas,
             String propostasAdaptacoes) {
-        this.acompanhamento = acompanhamento;
+        setAcompanhamento(acompanhamento);
         this.semestreAno = semestreAno;
         this.historicoEstudante = historicoEstudante;
         this.necessidadesEspecificas = necessidadesEspecificas;
@@ -86,12 +81,27 @@ public class Pei extends BaseEntity {
         this.propostasAdaptacoes = propostasAdaptacoes;
     }
 
+    public void sincronizarAlunoId() {
+        if (this.acompanhamento != null && this.acompanhamento.getAluno() != null) {
+            this.alunoId = this.acompanhamento.getAluno().getId();
+        }
+    }
+
     public Acompanhamento getAcompanhamento() {
         return acompanhamento;
     }
 
     public void setAcompanhamento(Acompanhamento acompanhamento) {
         this.acompanhamento = acompanhamento;
+        sincronizarAlunoId();
+    }
+
+    public UUID getAlunoId() {
+        return alunoId;
+    }
+
+    public void setAlunoId(UUID alunoId) {
+        this.alunoId = alunoId;
     }
 
     public String getSemestreAno() {
