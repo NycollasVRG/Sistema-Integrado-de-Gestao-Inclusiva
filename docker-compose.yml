@@ -10,7 +10,7 @@ services:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-sigi}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-sigi}
       MONGO_INITDB_DATABASE: ${MONGO_DB:-sigi_clai}
-      MONGO_REPLICA_SET_KEY: ${MONGO_REPLICA_SET_KEY:-sigi-clai-dev-rs0-keyfile-2026-ifpb}
+      MONGO_REPLICA_SET_KEY: ${MONGO_REPLICA_SET_KEY:-c2lnaWNsYWlkZXZyczBrZXlmaWxlMjAyNmlmcGJkZXZrZXk9}
       TZ: America/Fortaleza
     entrypoint:
       - bash
