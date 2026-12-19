@@ -44,7 +44,10 @@ public class AuditLogRepositoryImpl implements AuditLogRepositoryCustom {
         Query findQuery = criterios.isEmpty()
                 ? new Query()
                 : Query.query(new Criteria().andOperator(criterios.toArray(new Criteria[0])));
-        findQuery.with(pageable).with(Sort.by(Sort.Order.desc("timestamp")));
+        findQuery.with(pageable);
+        if (pageable == null || pageable.getSort().isUnsorted()) {
+            findQuery.with(Sort.by(Sort.Order.desc("timestamp")));
+        }
 
         List<AuditLog> logs = mongoTemplate.find(findQuery, AuditLog.class);
         return PageableExecutionUtils.getPage(

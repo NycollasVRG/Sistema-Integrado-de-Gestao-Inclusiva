@@ -104,27 +104,31 @@ public class DevSeedRunner implements ApplicationRunner {
     }
 
     private void semearAlunosEAcompanhamentos() {
-        Aluno aluno1 = alunoRepository.findById(ALUNO_1_ID).orElseGet(() -> {
-            Aluno a = new Aluno("Aluno Teste Fluxo Completo", "MAT-TEST-001");
-            a.setId(ALUNO_1_ID);
-            a.setCpf("55588811194");
-            a.setCurso("Tecnologia em Sistemas para Internet");
-            a.setTurma("P4");
-            a.setStatus(StatusAluno.ATIVO);
-            a.setAtivo(true);
-            return alunoRepository.save(a);
-        });
+        Aluno aluno1 = alunoRepository.findById(ALUNO_1_ID)
+                .or(() -> alunoRepository.findByMatricula("MAT-TEST-001"))
+                .orElseGet(() -> {
+                    Aluno a = new Aluno("Aluno Teste Fluxo Completo", "MAT-TEST-001");
+                    a.setId(ALUNO_1_ID);
+                    a.setCpf("55588811194");
+                    a.setCurso("Tecnologia em Sistemas para Internet");
+                    a.setTurma("P4");
+                    a.setStatus(StatusAluno.ATIVO);
+                    a.setAtivo(true);
+                    return alunoRepository.save(a);
+                });
 
-        Aluno aluno2 = alunoRepository.findById(ALUNO_2_ID).orElseGet(() -> {
-            Aluno a = new Aluno("Aluno Teste Conflito Ativo", "MAT-TEST-002");
-            a.setId(ALUNO_2_ID);
-            a.setCpf("66699922203");
-            a.setCurso("Engenharia Elétrica");
-            a.setTurma("P2");
-            a.setStatus(StatusAluno.ATIVO);
-            a.setAtivo(true);
-            return alunoRepository.save(a);
-        });
+        Aluno aluno2 = alunoRepository.findById(ALUNO_2_ID)
+                .or(() -> alunoRepository.findByMatricula("MAT-TEST-002"))
+                .orElseGet(() -> {
+                    Aluno a = new Aluno("Aluno Teste Conflito Ativo", "MAT-TEST-002");
+                    a.setId(ALUNO_2_ID);
+                    a.setCpf("66699922203");
+                    a.setCurso("Engenharia Elétrica");
+                    a.setTurma("P2");
+                    a.setStatus(StatusAluno.ATIVO);
+                    a.setAtivo(true);
+                    return alunoRepository.save(a);
+                });
 
         if (!acompanhamentoRepository.existsById(ACOMP_1_ID)
                 && acompanhamentoRepository.findByAlunoId(aluno1.getId()).isEmpty()) {

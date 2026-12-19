@@ -1,5 +1,7 @@
 package com.br.CLAI.service;
 
+import com.br.CLAI.config.MongoIntegrationTest;
+import com.br.CLAI.config.SistemaCatalogoBootstrapRunner;
 import com.br.CLAI.controller.AlunoController;
 import com.br.CLAI.domain.Aluno;
 import com.br.CLAI.domain.IndicadorReutilizavel;
@@ -11,7 +13,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import com.br.CLAI.config.MongoIntegrationTest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,12 +48,21 @@ class AlunoFiltragemIncrementalIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        IndicadorReutilizavel tagVisual = indicadorRepository.save(
-                new IndicadorReutilizavel("Deficiência Visual", "Baixa visão ou cegueira"));
-        IndicadorReutilizavel tagTea = indicadorRepository.save(
-                new IndicadorReutilizavel("Transtorno do Espectro Autista (TEA)", "TEA"));
-        IndicadorReutilizavel tagAuditiva = indicadorRepository.save(
-                new IndicadorReutilizavel("Deficiência Auditiva", "Perda auditiva"));
+        // Isola a coleção de alunos dentro da transação de teste (revertida ao final de cada teste)
+        alunoRepository.deleteAll();
+
+        IndicadorReutilizavel tagVisual = indicadorRepository
+                .findById(SistemaCatalogoBootstrapRunner.TAG_VISUAL_ID)
+                .orElseGet(() -> indicadorRepository.save(
+                        new IndicadorReutilizavel("Deficiência Visual", "Baixa visão ou cegueira")));
+        IndicadorReutilizavel tagTea = indicadorRepository
+                .findById(SistemaCatalogoBootstrapRunner.TAG_TEA_ID)
+                .orElseGet(() -> indicadorRepository.save(
+                        new IndicadorReutilizavel("Transtorno do Espectro Autista (TEA)", "TEA")));
+        IndicadorReutilizavel tagAuditiva = indicadorRepository
+                .findById(SistemaCatalogoBootstrapRunner.TAG_AUDITIVA_ID)
+                .orElseGet(() -> indicadorRepository.save(
+                        new IndicadorReutilizavel("Deficiência Auditiva", "Perda auditiva")));
 
         alunoJoao = criarAluno("João Conceição", "2026-INF-001", "Tecnologia em Sistemas para Internet",
                 "2026.1", StatusAluno.ATIVO, true, Set.of(tagVisual));

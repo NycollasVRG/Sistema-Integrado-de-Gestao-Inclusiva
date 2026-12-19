@@ -22,15 +22,19 @@ services:
     mem_limit: ${DB_MEM_LIMIT:-512m}
     logging: *default-logging
     environment:
-      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:?MONGO_USER environment variable is required}
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?MONGO_PASSWORD environment variable is required}
-      MONGO_INITDB_DATABASE: ${MONGO_DB:?MONGO_DB environment variable is required}
-      MONGO_REPLICA_SET_KEY: ${MONGO_REPLICA_SET_KEY:?MONGO_REPLICA_SET_KEY environment variable is required}
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-}
+      MONGO_INITDB_DATABASE: ${MONGO_DB:-sigi_clai}
+      MONGO_REPLICA_SET_KEY: ${MONGO_REPLICA_SET_KEY:-}
       TZ: America/Fortaleza
     entrypoint:
       - bash
       - -c
       - |
+        if [ -z "$$MONGO_INITDB_ROOT_USERNAME" ] || [ -z "$$MONGO_INITDB_ROOT_PASSWORD" ] || [ -z "$$MONGO_REPLICA_SET_KEY" ]; then
+          echo "ERRO: Para usar --profile local-db em produção, defina MONGO_USER, MONGO_PASSWORD e MONGO_REPLICA_SET_KEY (Base64 válido) no .env.prd." >&2
+          exit 1
+        fi
         mkdir -p /data/keyfile &&
         printf '%s\n' "$$MONGO_REPLICA_SET_KEY" > /data/keyfile/mongo.key &&
         chmod 400 /data/keyfile/mongo.key &&
@@ -68,10 +72,16 @@ services:
       - no-new-privileges:true
     mem_limit: ${BACKEND_MEM_LIMIT:-1024m}
     logging: *default-logging
+    depends_on:
+      db:
+        condition: service_healthy
+        required: false
     environment:
       TZ: America/Fortaleza
       SPRING_PROFILES_ACTIVE: prd
       SERVER_PORT: 8080
+      TOMCAT_MAX_THREADS: ${TOMCAT_MAX_THREADS:-25}
+      TOMCAT_MIN_SPARE_THREADS: ${TOMCAT_MIN_SPARE_THREADS:-2}
       SPRING_MONGODB_URI: ${SPRING_MONGODB_URI:?SPRING_MONGODB_URI environment variable is required}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET environment variable is required}
       JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-28800000}

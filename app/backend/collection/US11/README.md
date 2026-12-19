@@ -1,6 +1,6 @@
 # US 11 - Autenticação JWT, Perfis RBAC, Revogação de Sessão (Task #50), Criptografia AES-256 (Task #51) e Matriz de Autorização Granular (Task #52)
 
-Este diretório contém as coleções Postman e scripts de teste automatizado para validação dos Critérios de Aceite da **US 11** (**TA11.1, TA11.2, TA11.3, TA11.4 e TA3.2**). A massa de dados (seed) dos usuários e perfis RBAC encontra-se consolidada em [`R__01_seed_us11_rbac.sql`](../../src/main/resources/db/seed/dev/R__01_seed_us11_rbac.sql) e é aplicada automaticamente pelo **Flyway** no perfil `dev`.
+Este diretório contém as coleções Postman e scripts de teste automatizado para validação dos Critérios de Aceite da **US 11** (**TA11.1, TA11.2, TA11.3, TA11.4 e TA3.2**). A massa de dados (seed) dos usuários e perfis RBAC encontra-se consolidada em [`DevSeedRunner.java`](../../src/main/java/com/br/CLAI/config/DevSeedRunner.java) e [`SistemaCatalogoBootstrapRunner.java`](../../src/main/java/com/br/CLAI/config/SistemaCatalogoBootstrapRunner.java), executados automaticamente no perfil `dev` sobre o **MongoDB**.
 
 ---
 
@@ -35,7 +35,7 @@ Este diretório contém as coleções Postman e scripts de teste automatizado pa
 ## 🧪 Como Executar os Scripts de Validação
 
 ### 0. Preparar a Massa de Dados no Banco (Seeds)
-Ao iniciar o backend no perfil padrão (`dev`), o **Flyway** aplica automaticamente `db/migration` e todos os seeds de `src/main/resources/db/seed/dev/` (`R__01_seed_us11_rbac.sql`, `R__02_seed_us02_estudo_caso.sql` e `R__03_seed_us03_planejamento_pedagogico.sql`).
+Ao iniciar o backend no perfil padrão (`dev`), o `MongoIndexInitializer`, o `SistemaCatalogoBootstrapRunner` e o `DevSeedRunner` aplicam automaticamente as coleções, índices e seeds de usuários, alunos, acompanhamentos e vínculos no **MongoDB**.
 
 ### 1. Validação da Task #52 (Matriz de Autorização Granular - TA11.3 e TA3.2)
 ```powershell

@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @MongoIntegrationTest
-@DisplayName("US 10 - Integração JPA/Service: Triagem, Notificações da CLAI e Estudo de Caso (open-in-view=false)")
+@DisplayName("US 10 - Integração MongoDB/Service: Triagem, Notificações da CLAI e Estudo de Caso")
 class IndicacaoPersistenciaIntegrationTest {
 
     @Autowired
@@ -123,7 +123,7 @@ class IndicacaoPersistenciaIntegrationTest {
         assertTrue(notifsCoord.stream().anyMatch(n -> linkEsperado.equals(n.getLinkReferencia())),
                 "Deve existir notificação não lida para COORDENADOR");
 
-        // Leitura fora de transação (valida ausência de LazyInitializationException sob open-in-view=false)
+        // Leitura fora de transação (valida conversão integral e resolução de referências MongoDB)
         IndicacaoResponseDTO carregada = indicacaoService.buscarPorId(criada.id());
         assertEquals(2, carregada.disciplinasObservadas().size());
 
