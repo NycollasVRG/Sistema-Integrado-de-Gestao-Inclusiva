@@ -101,7 +101,8 @@ public class SistemaCatalogoBootstrapRunner implements ApplicationRunner {
         );
 
         for (IndicadorReutilizavel tag : tagsPadrao) {
-            if (!indicadorRepository.existsById(tag.getId())) {
+            if (!indicadorRepository.existsById(tag.getId())
+                    && !indicadorRepository.existsByNomeIgnoreCase(tag.getNome())) {
                 indicadorRepository.save(tag);
             }
         }

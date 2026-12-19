@@ -2,6 +2,7 @@ package com.br.CLAI.repository;
 
 import com.br.CLAI.domain.Aluno;
 import com.br.CLAI.util.BuscaTextualUtils;
+import com.br.CLAI.util.CpfUtils;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -69,11 +70,19 @@ public class AlunoRepositoryImpl implements AlunoRepositoryCustom {
 
         String termoRegex = BuscaTextualUtils.normalizarParaRegex(termo);
         if (!termoRegex.isEmpty()) {
-            criterios.add(new Criteria().orOperator(
-                    Criteria.where("nome_normalizado").regex(termoRegex),
-                    Criteria.where("matricula_normalizada").regex(termoRegex),
-                    Criteria.where("cpf").regex(termoRegex)
-            ));
+            List<Criteria> criteriosTermo = new ArrayList<>();
+            criteriosTermo.add(Criteria.where("nome_normalizado").regex(termoRegex));
+            criteriosTermo.add(Criteria.where("matricula_normalizada").regex(termoRegex));
+            criteriosTermo.add(Criteria.where("cpf").regex(termoRegex));
+
+            String termoTrim = termo != null ? termo.trim() : "";
+            if (termoTrim.matches("[\\d.\\-\\s]+")) {
+                String cpfDigitos = CpfUtils.normalizar(termoTrim);
+                if (cpfDigitos != null && !cpfDigitos.equals(termoTrim)) {
+                    criteriosTermo.add(Criteria.where("cpf").regex(java.util.regex.Pattern.quote(cpfDigitos)));
+                }
+            }
+            criterios.add(new Criteria().orOperator(criteriosTermo.toArray(new Criteria[0])));
         }
 
         String cursoRegex = BuscaTextualUtils.normalizarParaRegex(curso);

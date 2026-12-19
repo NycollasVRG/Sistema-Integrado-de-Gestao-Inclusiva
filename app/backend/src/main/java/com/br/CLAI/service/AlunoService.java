@@ -106,7 +106,11 @@ public class AlunoService {
         return mapper.toResponse(buscarEntidade(id));
     }
 
-    @Transactional
+    /**
+     * Busca ou cria o acompanhamento único do estudante.
+     * Intencionalmente sem {@code @Transactional} para que eventual {@link DataIntegrityViolationException}
+     * em corrida concorrente no índice único do MongoDB não aborte uma transação ativa antes da leitura de fallback.
+     */
     public AcompanhamentoResponseDTO buscarOuCriarAcompanhamento(UUID alunoId) {
         validarAcessoAoEstudante(alunoId);
         Aluno aluno = buscarEntidade(alunoId);
