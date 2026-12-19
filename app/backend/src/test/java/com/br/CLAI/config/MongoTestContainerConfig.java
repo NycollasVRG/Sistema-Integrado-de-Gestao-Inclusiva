@@ -13,7 +13,7 @@ import org.testcontainers.mongodb.MongoDBContainer;
 @TestConfiguration(proxyBeanMethods = false)
 public class MongoTestContainerConfig {
 
-    private static final MongoDBContainer MONGO_CONTAINER = new MongoDBContainer("mongo:7");
+    private static final MongoDBContainer MONGO_CONTAINER = new MongoDBContainer("mongo:7").withReplicaSet();
 
     static {
         MONGO_CONTAINER.start();

@@ -32,7 +32,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 @MongoIntegrationTest
-@DisplayName("US 08 - Integração JPA/Service: Atas, Timeline (TA8.2), Lembretes (TA8.3) e Isolamento de Notificações")
+@DisplayName("US 08 - Integração MongoDB/Service: Atas, Timeline (TA8.2), Lembretes (TA8.3) e Isolamento de Notificações")
 class AtaPersistenciaIntegrationTest {
 
     @Autowired
@@ -86,7 +86,7 @@ class AtaPersistenciaIntegrationTest {
     }
 
     @Test
-    @DisplayName("TA8.1 + TA8.2 + TA8.3 + TA8.4: fluxo ponta a ponta com persistência JPA, Timeline, lembrete idempotente e isolamento de notificações pessoais")
+    @DisplayName("TA8.1 + TA8.2 + TA8.3 + TA8.4: fluxo ponta a ponta com persistência MongoDB, Timeline, lembrete idempotente e isolamento de notificações pessoais")
     void fluxoCompletoDeAtaTimelineLembreteETermoAditivo() {
         LocalDate prazoProximo = LocalDate.now().plusDays(2);
         LocalDate prazoDistante = LocalDate.now().plusDays(15);
