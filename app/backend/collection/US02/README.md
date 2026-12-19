@@ -7,14 +7,14 @@ Esta pasta contém a coleção completa de testes de API e massa de dados para v
 * `SIGI_EstudoDeCaso.postman_collection.json`: Coleção no formato Postman Collection v2.1 com requisições e scripts de asserção automática.
 * `SIGI_Environment.postman_environment.json`: Variáveis de ambiente (`baseUrl`, `alunoId`, `indicadorId1`, `usuarioId`, etc.).
 * `README.md`: Este guia de instruções.
-* *(Seed SQL consolidado em [`R__02_seed_us02_estudo_caso.sql`](../../src/main/resources/db/seed/dev/R__02_seed_us02_estudo_caso.sql)):* Script executado automaticamente pelo **Flyway** no perfil `dev` para carregar alunos e indicadores de teste com os mesmos UUIDs configurados no ambiente.
+* *(Seeds automatizados via [`DevSeedRunner.java`](../../src/main/java/com/br/CLAI/config/DevSeedRunner.java) e [`SistemaCatalogoBootstrapRunner.java`](../../src/main/java/com/br/CLAI/config/SistemaCatalogoBootstrapRunner.java)):* Runners executados automaticamente no perfil `dev` para carregar alunos e indicadores de teste no **MongoDB** com os mesmos UUIDs configurados no ambiente.
 
 ---
 
 ## 🚀 Como Executar os Testes
 
 ### 1. Preparar a Massa de Dados no Banco
-Ao subir a aplicação com o perfil padrão (`dev`), o **Flyway** aplica automaticamente o schema e o seed [`R__02_seed_us02_estudo_caso.sql`](../../src/main/resources/db/seed/dev/R__02_seed_us02_estudo_caso.sql) no PostgreSQL. Caso precise aplicar manualmente em um banco existente, utilize o conteúdo desse arquivo em seu cliente SQL (DBeaver, pgAdmin, etc.).
+Ao subir a aplicação com o perfil padrão (`dev`), o `MongoIndexInitializer`, o `SistemaCatalogoBootstrapRunner` e o `DevSeedRunner` criam automaticamente as coleções, os índices parciais únicos e a massa de dados de teste no **MongoDB**.
 
 ### 2. Iniciar a Aplicação Spring Boot
 Inicie a aplicação localmente:
