@@ -2,14 +2,10 @@ package com.br.CLAI.domain;
 
 import com.br.CLAI.domain.enums.SeveridadeAlerta;
 import com.br.CLAI.domain.enums.TipoAlertaPedagogico;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
+import com.br.CLAI.util.BuscaTextualUtils;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.DocumentReference;
+import org.springframework.data.mongodb.core.mapping.Field;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -17,41 +13,50 @@ import java.util.UUID;
 /**
  * Entidade de alerta pedagógico e indicador de risco acadêmico do Dashboard CLAI (US 05 / Issue #106).
  */
-@Entity
-@Table(name = "alerta_pedagogico", schema = "sigi")
+@Document(collection = "alerta_pedagogico")
 public class AlertaPedagogico extends BaseEntity {
 
-    @ManyToOne
-    @JoinColumn(name = "aluno_id", nullable = false)
+    @DocumentReference
+    @Field("aluno_id")
     private Aluno aluno;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "tipo_alerta", nullable = false, length = 50)
+    @Field("tipo_alerta")
     private TipoAlertaPedagogico tipoAlerta;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "severidade", nullable = false, length = 20)
+    @Field("severidade")
     private SeveridadeAlerta severidade;
 
-    @Column(name = "unidade", length = 100)
+    @Field("unidade")
     private String unidade;
 
-    @Column(name = "curso", length = 100)
+    @Field("unidade_normalizada")
+    private String unidadeNormalizada;
+
+    @Field("curso")
     private String curso;
 
-    @Column(name = "turma", length = 50)
+    @Field("curso_normalizado")
+    private String cursoNormalizado;
+
+    @Field("turma")
     private String turma;
 
-    @Column(name = "descricao", nullable = false, columnDefinition = "TEXT")
+    @Field("turma_normalizada")
+    private String turmaNormalizada;
+
+    @Field("descricao")
     private String descricao;
 
-    @Column(name = "tratado", nullable = false)
+    @Field("descricao_hash")
+    private String descricaoHash;
+
+    @Field("tratado")
     private Boolean tratado = Boolean.FALSE;
 
-    @Column(name = "tratado_por")
+    @Field("tratado_por")
     private UUID tratadoPor;
 
-    @Column(name = "tratado_em")
+    @Field("tratado_em")
     private LocalDateTime tratadoEm;
 
     public AlertaPedagogico() {
@@ -74,6 +79,14 @@ public class AlertaPedagogico extends BaseEntity {
         this.turma = turma;
         this.descricao = descricao;
         this.tratado = Boolean.FALSE;
+        sincronizarCamposNormalizados();
+    }
+
+    public void sincronizarCamposNormalizados() {
+        this.unidadeNormalizada = BuscaTextualUtils.normalizarTexto(this.unidade);
+        this.cursoNormalizado = BuscaTextualUtils.normalizarTexto(this.curso);
+        this.turmaNormalizada = BuscaTextualUtils.normalizarTexto(this.turma);
+        this.descricaoHash = BuscaTextualUtils.sha256Hex(this.descricao);
     }
 
     public Aluno getAluno() {
@@ -106,6 +119,15 @@ public class AlertaPedagogico extends BaseEntity {
 
     public void setUnidade(String unidade) {
         this.unidade = unidade;
+        this.unidadeNormalizada = BuscaTextualUtils.normalizarTexto(unidade);
+    }
+
+    public String getUnidadeNormalizada() {
+        return unidadeNormalizada;
+    }
+
+    public void setUnidadeNormalizada(String unidadeNormalizada) {
+        this.unidadeNormalizada = unidadeNormalizada;
     }
 
     public String getCurso() {
@@ -114,6 +136,15 @@ public class AlertaPedagogico extends BaseEntity {
 
     public void setCurso(String curso) {
         this.curso = curso;
+        this.cursoNormalizado = BuscaTextualUtils.normalizarTexto(curso);
+    }
+
+    public String getCursoNormalizado() {
+        return cursoNormalizado;
+    }
+
+    public void setCursoNormalizado(String cursoNormalizado) {
+        this.cursoNormalizado = cursoNormalizado;
     }
 
     public String getTurma() {
@@ -122,6 +153,15 @@ public class AlertaPedagogico extends BaseEntity {
 
     public void setTurma(String turma) {
         this.turma = turma;
+        this.turmaNormalizada = BuscaTextualUtils.normalizarTexto(turma);
+    }
+
+    public String getTurmaNormalizada() {
+        return turmaNormalizada;
+    }
+
+    public void setTurmaNormalizada(String turmaNormalizada) {
+        this.turmaNormalizada = turmaNormalizada;
     }
 
     public String getDescricao() {
@@ -130,6 +170,15 @@ public class AlertaPedagogico extends BaseEntity {
 
     public void setDescricao(String descricao) {
         this.descricao = descricao;
+        this.descricaoHash = BuscaTextualUtils.sha256Hex(descricao);
+    }
+
+    public String getDescricaoHash() {
+        return descricaoHash;
+    }
+
+    public void setDescricaoHash(String descricaoHash) {
+        this.descricaoHash = descricaoHash;
     }
 
     public Boolean getTratado() {

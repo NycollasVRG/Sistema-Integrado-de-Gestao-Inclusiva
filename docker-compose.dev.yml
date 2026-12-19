@@ -1,32 +1,48 @@
 services:
   # ============================================================================
-  # Serviço 1: Banco de Dados Relacional (PostgreSQL 16) - DEV
+  # Serviço 1: Banco de Dados NoSQL (MongoDB 7 - Replica Set rs0) - DEV
   # ============================================================================
   db:
-    image: postgres:16-alpine
+    image: mongo:7
     container_name: sigi-db-dev
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-sigi_clai}
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-sigi}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-sigi}
+      MONGO_INITDB_DATABASE: ${MONGO_DB:-sigi_clai}
+      MONGO_REPLICA_SET_KEY: ${MONGO_REPLICA_SET_KEY:-c2lnaWNsYWlkZXZyczBrZXlmaWxlMjAyNmlmcGJkZXZrZXk9}
       TZ: America/Fortaleza
+    entrypoint:
+      - bash
+      - -c
+      - |
+        mkdir -p /data/keyfile &&
+        printf '%s\n' "$$MONGO_REPLICA_SET_KEY" > /data/keyfile/mongo.key &&
+        chmod 400 /data/keyfile/mongo.key &&
+        chown 999:999 /data/keyfile/mongo.key &&
+        exec docker-entrypoint.sh mongod --replSet rs0 --keyFile /data/keyfile/mongo.key --bind_ip_all
     ports:
-      - "${DB_PORT:-5432}:5432"
+      - "${MONGO_PORT:-27017}:27017"
     volumes:
-      # Persistência dos dados de desenvolvimento (schema e seeds gerenciados pelo Flyway)
-      - postgres_dev_data:/var/lib/postgresql/data
+      - mongo_dev_data:/data/db
     networks:
       - sigi-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-sigi_clai}"]
+      test:
+        - CMD-SHELL
+        - |
+          mongosh --quiet -u "$${MONGO_INITDB_ROOT_USERNAME}" -p "$${MONGO_INITDB_ROOT_PASSWORD}" --authenticationDatabase admin --eval "
+            try { if (rs.hello().isWritablePrimary) quit(0); } catch (e) {}
+            try { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'db:27017' }] }); } catch (e) {}
+            quit(rs.hello().isWritablePrimary ? 0 : 1);
+          "
       interval: 10s
       timeout: 5s
-      retries: 5
-      start_period: 10s
+      retries: 10
+      start_period: 15s
 
   # ============================================================================
-  # Serviço 2: Backend API (Java 21 + Spring Boot) - DEV
+  # Serviço 2: Backend API (Java 21 + Spring Boot 4.1.1 + MongoDB) - DEV
   # ============================================================================
   backend:
     build:
@@ -41,13 +57,7 @@ services:
       TZ: America/Fortaleza
       SPRING_PROFILES_ACTIVE: dev
       SERVER_PORT: 8080
-      DB_HOST: db
-      DB_PORT: 5432
-      POSTGRES_DB: ${POSTGRES_DB:-sigi_clai}
-      DB_SCHEMA: ${DB_SCHEMA:-sigi}
-      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-sigi_clai}
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      SPRING_MONGODB_URI: ${SPRING_MONGODB_URI:-mongodb://${MONGO_USER:-sigi}:${MONGO_PASSWORD:-sigi}@db:27017/${MONGO_DB:-sigi_clai}?authSource=admin&replicaSet=rs0}
       JWT_SECRET: ${JWT_SECRET:-sigi-clai-dev-jwt-secret-key-2026-ifpb-change-in-prod}
       JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-28800000}
       LOGIN_MAX_FAILED_ATTEMPTS: ${LOGIN_MAX_FAILED_ATTEMPTS:-5}
@@ -109,8 +119,8 @@ services:
       start_period: 10s
 
 volumes:
-  postgres_dev_data:
-    name: sigi_postgres_dev_data
+  mongo_dev_data:
+    name: sigi_mongo_dev_data
   attachments_dev_data:
     name: sigi_attachments_dev_data
 

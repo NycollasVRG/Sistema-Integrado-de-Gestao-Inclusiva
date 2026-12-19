@@ -22,8 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
+import com.br.CLAI.config.MongoIntegrationTest;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -32,9 +31,8 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest
-@ActiveProfiles("test")
-@DisplayName("US 08 - Integração JPA/Service: Atas, Timeline (TA8.2), Lembretes (TA8.3) e Isolamento de Notificações")
+@MongoIntegrationTest
+@DisplayName("US 08 - Integração MongoDB/Service: Atas, Timeline (TA8.2), Lembretes (TA8.3) e Isolamento de Notificações")
 class AtaPersistenciaIntegrationTest {
 
     @Autowired
@@ -64,17 +62,17 @@ class AtaPersistenciaIntegrationTest {
     void setUp() {
         String sufixo = UUID.randomUUID().toString().substring(0, 8);
 
-        psicopedagogo = usuarioRepository.saveAndFlush(new Usuario(
+        psicopedagogo = usuarioRepository.save(new Usuario(
                 "Psico " + sufixo, "psico." + sufixo + "@sigi.ifpb.edu.br", "hash",
                 Role.CLAI_PSICOPEDAGOGO, NivelRestricao.RESTRICAO_MODERADA, true
         ));
 
-        professorResponsavel = usuarioRepository.saveAndFlush(new Usuario(
+        professorResponsavel = usuarioRepository.save(new Usuario(
                 "Prof Resp " + sufixo, "prof.resp." + sufixo + "@sigi.ifpb.edu.br", "hash",
                 Role.PROFESSOR, NivelRestricao.ACESSO_FUNCIONAL, false
         ));
 
-        outroProfessor = usuarioRepository.saveAndFlush(new Usuario(
+        outroProfessor = usuarioRepository.save(new Usuario(
                 "Outro Prof " + sufixo, "prof.outro." + sufixo + "@sigi.ifpb.edu.br", "hash",
                 Role.PROFESSOR, NivelRestricao.ACESSO_FUNCIONAL, false
         ));
@@ -84,11 +82,11 @@ class AtaPersistenciaIntegrationTest {
         aluno.setTurma("2026.1");
         aluno.setStatus(StatusAluno.ATIVO);
         aluno.setAtivo(Boolean.TRUE);
-        aluno = alunoRepository.saveAndFlush(aluno);
+        aluno = alunoRepository.save(aluno);
     }
 
     @Test
-    @DisplayName("TA8.1 + TA8.2 + TA8.3 + TA8.4: fluxo ponta a ponta com persistência JPA, Timeline, lembrete idempotente e isolamento de notificações pessoais")
+    @DisplayName("TA8.1 + TA8.2 + TA8.3 + TA8.4: fluxo ponta a ponta com persistência MongoDB, Timeline, lembrete idempotente e isolamento de notificações pessoais")
     void fluxoCompletoDeAtaTimelineLembreteETermoAditivo() {
         LocalDate prazoProximo = LocalDate.now().plusDays(2);
         LocalDate prazoDistante = LocalDate.now().plusDays(15);

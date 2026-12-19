@@ -7,14 +7,14 @@ Esta pasta contém a coleção completa de testes de API e massa de dados para v
 * `SIGI_PlanejamentoPedagogico.postman_collection.json`: Coleção no formato Postman Collection v2.1 com as pastas `1. PEA` e `2. PEI`, requisições e scripts de asserção automática.
 * `SIGI_Environment.postman_environment.json`: Variáveis de ambiente (`baseUrl`, `alunoId`, `acompanhamentoId`, `usuarioId`, etc.).
 * `README.md`: Este guia de instruções.
-* *(Seed SQL consolidado em [`R__03_seed_us03_planejamento_pedagogico.sql`](../../src/main/resources/db/seed/dev/R__03_seed_us03_planejamento_pedagogico.sql)):* Script executado automaticamente pelo **Flyway** no perfil `dev` para carregar alunos e acompanhamentos de teste com os mesmos UUIDs configurados no ambiente.
+* *(Seeds automatizados via [`DevSeedRunner.java`](../../src/main/java/com/br/CLAI/config/DevSeedRunner.java)):* Runner executado automaticamente no perfil `dev` para carregar alunos e acompanhamentos de teste no **MongoDB** com os mesmos UUIDs configurados no ambiente.
 
 ---
 
 ## 🚀 Como Executar os Testes
 
 ### 1. Preparar a Massa de Dados no Banco
-Ao subir a aplicação com o perfil padrão (`dev`), o **Flyway** aplica automaticamente o schema e o seed [`R__03_seed_us03_planejamento_pedagogico.sql`](../../src/main/resources/db/seed/dev/R__03_seed_us03_planejamento_pedagogico.sql) no PostgreSQL. Caso precise aplicar manualmente em um banco existente, utilize o conteúdo desse arquivo em seu cliente SQL (DBeaver, pgAdmin, etc.).
+Ao subir a aplicação com o perfil padrão (`dev`), o `MongoIndexInitializer`, o `SistemaCatalogoBootstrapRunner` e o `DevSeedRunner` criam automaticamente as coleções, índices e acompanhamentos de teste no **MongoDB**.
 
 > **Atenção:** o acompanhamento é a ponte entre o Aluno e o PEI/PEA. Como o sistema ainda não possui endpoint REST para criar `Acompanhamento`, essa linha é inserida diretamente pelo seed.
 
@@ -110,22 +110,19 @@ Para concluir o TA3.1 integralmente será necessário: modelar tabelas de `turma
 
 O teste automatizado 2.16/2.17/2.18 cobre o comportamento via API. Para conferir diretamente no banco após a execução:
 
-```sql
--- 1. O PEI excluído continua fisicamente na tabela, marcado como inativo:
-SELECT id, deleted, atualizado_em, atualizado_por
-FROM sigi.pei
-WHERE id = '<peiId>';
+```javascript
+// 1. O PEI excluído continua fisicamente na coleção, marcado como inativo (soft delete):
+db.pei.findOne({ _id: UUID('<peiId>') }, { _id: 1, deleted: 1, atualizado_em: 1, atualizado_por: 1 })
+// Esperado: 1 documento retornado com deleted: true
 
--- Esperado: 1 linha retornada com deleted = TRUE
+// 2. Nenhuma coleção relacionada foi apagada em cascata:
+db.aluno.countDocuments({ deleted: false })          // alunos preservados
+db.acompanhamento.countDocuments({ deleted: false }) // acompanhamentos preservados
+db.pea.countDocuments({ deleted: false })            // PEAs preservados
 
--- 2. Nenhuma tabela relacionada foi apagada em cascata:
-SELECT COUNT(*) FROM sigi.aluno     WHERE deleted = FALSE;  -- alunos preservados
-SELECT COUNT(*) FROM sigi.acompanhamento WHERE deleted = FALSE;  -- acompanhamentos preservados
-SELECT COUNT(*) FROM sigi.pea       WHERE deleted = FALSE;  -- PEAs preservados
-
--- 3. A exclusão NÃO é física:
-SELECT COUNT(*) FROM sigi.pei WHERE id = '<peiId>';
--- Esperado: 1 (o registro existe, apenas com deleted = TRUE)
+// 3. A exclusão NÃO é física:
+db.pei.countDocuments({ _id: UUID('<peiId>') })
+// Esperado: 1 (o documento existe fisicamente, apenas com deleted: true)
 ```
 
 Substitua `<peiId>` pelo valor da variável de ambiente `peiId` (visível na aba *Environment* do Postman após a execução).

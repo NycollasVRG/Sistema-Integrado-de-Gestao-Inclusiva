@@ -11,10 +11,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import com.br.CLAI.config.MongoIntegrationTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -34,8 +33,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
-@ActiveProfiles("test")
+@MongoIntegrationTest
 @DisplayName("CRUD de Cargos (/api/cargos) - ADMIN e COORDENADOR podem criar e gerir")
 class CargoControllerTest {
 
@@ -73,7 +71,7 @@ class CargoControllerTest {
         Usuario usuario = new Usuario("Usuario " + role.name(), username, "hash", role, nivel, authSaude);
         usuario.setAcessoAtivo(true);
         usuario.setTokenVersion(1);
-        usuario = usuarioRepository.saveAndFlush(usuario);
+        usuario = usuarioRepository.save(usuario);
         return jwtService.gerarToken(usuario);
     }
 
@@ -186,7 +184,7 @@ class CargoControllerTest {
     @Test
     @DisplayName("Demais perfis recebem 403 em criação/edição/exclusão e anônimo recebe 401")
     void deveBloquearEscritaParaPerfisSemPermissaoEAnonimo() throws Exception {
-        Cargo cargoExistente = cargoRepository.saveAndFlush(new Cargo(
+        Cargo cargoExistente = cargoRepository.save(new Cargo(
                 "CARGO_RBAC_" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(),
                 "Cargo Teste RBAC",
                 "Descrição",
@@ -248,7 +246,7 @@ class CargoControllerTest {
         String sufixo = UUID.randomUUID().toString().substring(0, 6).toUpperCase();
         String codigoSistema = "SYS_COORD_" + sufixo;
 
-        Cargo cargoSistema = cargoRepository.saveAndFlush(new Cargo(
+        Cargo cargoSistema = cargoRepository.save(new Cargo(
                 codigoSistema,
                 "Coordenador Estrutural",
                 "Cargo base do sistema",

@@ -9,10 +9,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import com.br.CLAI.config.MongoIntegrationTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -31,8 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
-@ActiveProfiles("test")
+@MongoIntegrationTest
 @DisplayName("CRUD de Usuários (/api/usuarios) - ADMIN e COORDENADOR podem criar e gerir")
 class UsuarioControllerTest {
 
@@ -80,7 +78,7 @@ class UsuarioControllerTest {
         Usuario usuario = new Usuario("Usuario " + role.name(), username, "hash", role, nivel, authSaude);
         usuario.setAcessoAtivo(true);
         usuario.setTokenVersion(1);
-        return usuarioRepository.saveAndFlush(usuario);
+        return usuarioRepository.save(usuario);
     }
 
     @Test
@@ -335,7 +333,7 @@ class UsuarioControllerTest {
         String username = "sistema." + sufixo + ".professor";
         Usuario sistema = criarUsuario(username, Role.PROFESSOR, NivelRestricao.ACESSO_FUNCIONAL, false);
         sistema.setSistema(true);
-        sistema = usuarioRepository.saveAndFlush(sistema);
+        sistema = usuarioRepository.save(sistema);
 
         mockMvc.perform(patch("/api/usuarios/" + sistema.getId() + "/status")
                         .header("Authorization", "Bearer " + tokenCoordenador)

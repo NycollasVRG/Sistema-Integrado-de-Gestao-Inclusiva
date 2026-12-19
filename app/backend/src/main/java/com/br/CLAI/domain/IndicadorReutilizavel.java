@@ -1,25 +1,34 @@
 package com.br.CLAI.domain;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Table;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.Field;
 
-@Entity
-@Table(name = "indicador_reutilizavel", schema = "sigi")
+import java.util.Locale;
+
+@Document(collection = "indicador_reutilizavel")
 public class IndicadorReutilizavel extends BaseEntity {
 
-    @Column(name = "nome", nullable = false, unique = true, length = 100)
+    @Field("nome")
     private String nome;
 
-    @Column(name = "descricao", columnDefinition = "TEXT")
+    @Field("nome_normalizado")
+    private String nomeNormalizado;
+
+    @Field("descricao")
     private String descricao;
 
     public IndicadorReutilizavel() {
     }
 
     public IndicadorReutilizavel(String nome, String descricao) {
-        this.nome = nome;
+        setNome(nome);
         this.descricao = descricao;
+    }
+
+    public void sincronizarCamposNormalizados() {
+        this.nomeNormalizado = this.nome != null
+                ? this.nome.trim().toLowerCase(Locale.ROOT)
+                : null;
     }
 
     public String getNome() {
@@ -28,6 +37,15 @@ public class IndicadorReutilizavel extends BaseEntity {
 
     public void setNome(String nome) {
         this.nome = nome;
+        sincronizarCamposNormalizados();
+    }
+
+    public String getNomeNormalizado() {
+        return nomeNormalizado;
+    }
+
+    public void setNomeNormalizado(String nomeNormalizado) {
+        this.nomeNormalizado = nomeNormalizado;
     }
 
     public String getDescricao() {

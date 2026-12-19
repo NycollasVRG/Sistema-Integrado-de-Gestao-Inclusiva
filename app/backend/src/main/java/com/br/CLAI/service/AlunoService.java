@@ -106,7 +106,11 @@ public class AlunoService {
         return mapper.toResponse(buscarEntidade(id));
     }
 
-    @Transactional
+    /**
+     * Busca ou cria o acompanhamento único do estudante.
+     * Intencionalmente sem {@code @Transactional} para que eventual {@link DataIntegrityViolationException}
+     * em corrida concorrente no índice único do MongoDB não aborte uma transação ativa antes da leitura de fallback.
+     */
     public AcompanhamentoResponseDTO buscarOuCriarAcompanhamento(UUID alunoId) {
         validarAcessoAoEstudante(alunoId);
         Aluno aluno = buscarEntidade(alunoId);
@@ -122,7 +126,7 @@ public class AlunoService {
             Acompanhamento novo = new Acompanhamento(aluno, LocalDate.now());
             novo.setCriadoPor(aluno.getCriadoPor());
             novo.setAtualizadoPor(aluno.getAtualizadoPor());
-            Acompanhamento salvo = acompanhamentoRepository.saveAndFlush(novo);
+            Acompanhamento salvo = acompanhamentoRepository.save(novo);
             return new AcompanhamentoResponseDTO(salvo.getId(), salvo.getAluno().getId(), salvo.getDataInicio());
         } catch (DataIntegrityViolationException ex) {
             List<Acompanhamento> recuperados = acompanhamentoRepository.findByAlunoId(alunoId);
@@ -137,10 +141,10 @@ public class AlunoService {
     @Transactional(readOnly = true)
     public Page<AlunoResponseDTO> listar(String termo, String curso, String turma, String tag,
                                          Boolean ativo, Pageable pageable) {
-        String termoNorm = BuscaTextualUtils.normalizarParaLike(termo);
-        String cursoNorm = BuscaTextualUtils.normalizarParaLike(curso);
-        String turmaNorm = BuscaTextualUtils.normalizarParaLike(turma);
-        String tagNorm = BuscaTextualUtils.normalizarParaLike(tag);
+        String termoNorm = BuscaTextualUtils.normalizarTexto(termo);
+        String cursoNorm = BuscaTextualUtils.normalizarTexto(curso);
+        String turmaNorm = BuscaTextualUtils.normalizarTexto(turma);
+        String tagNorm = BuscaTextualUtils.normalizarTexto(tag);
         Boolean ativoFiltro = ativo != null ? ativo : Boolean.TRUE;
 
         if (acessoEstudanteService != null) {
@@ -234,16 +238,18 @@ public class AlunoService {
         return tags;
     }
 
-    /** saveAndFlush força a violação do UNIQUE aqui dentro, cobrindo a corrida entre duas requisições. */
+    /** Persiste o aluno tratando violações de índice único (matrícula/CPF) em cenários concorrentes. */
     private Aluno salvar(Aluno aluno) {
         try {
-            return alunoRepository.saveAndFlush(aluno);
+            return alunoRepository.save(aluno);
         } catch (DataIntegrityViolationException e) {
             String msg = e.getMostSpecificCause() != null ? e.getMostSpecificCause().getMessage() : e.getMessage();
             if (msg != null && msg.toLowerCase(Locale.ROOT).contains("cpf")) {
                 throw new ConflitoException(MSG_CPF_DUPLICADO);
             }
-            if (msg == null || msg.toLowerCase(Locale.ROOT).contains("matricula") || msg.toLowerCase(Locale.ROOT).contains("unique")) {
+            if (msg == null || msg.toLowerCase(Locale.ROOT).contains("matricula")
+                    || msg.toLowerCase(Locale.ROOT).contains("unique")
+                    || msg.toLowerCase(Locale.ROOT).contains("duplicate")) {
                 throw new ConflitoException(MSG_MATRICULA_DUPLICADA);
             }
             throw e;

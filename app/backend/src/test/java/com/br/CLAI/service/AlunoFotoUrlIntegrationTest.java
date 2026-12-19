@@ -12,8 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
+import com.br.CLAI.config.MongoIntegrationTest;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -22,8 +21,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest
-@ActiveProfiles("test")
+@MongoIntegrationTest
 @Transactional
 @DisplayName("TA9.1 - Persistência e validação de fotoUrl no cadastro e edição de aluno")
 class AlunoFotoUrlIntegrationTest {
@@ -42,7 +40,7 @@ class AlunoFotoUrlIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        IndicadorReutilizavel tag = indicadorRepository.saveAndFlush(
+        IndicadorReutilizavel tag = indicadorRepository.save(
                 new IndicadorReutilizavel("Deficiência Visual - Foto Teste", "Descrição teste"));
         tagId = tag.getId();
         usuarioId = UUID.randomUUID();

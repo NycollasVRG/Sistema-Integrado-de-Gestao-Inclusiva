@@ -19,7 +19,7 @@ public class IndicadorReutilizavelService {
 
     @Transactional(readOnly = true)
     public List<IndicadorRespostaDTO> listar() {
-        // O @SoftDelete herdado de BaseEntity oculta registros excluídos.
+        // O SoftDeleteMongoRepository oculta automaticamente documentos com deleted=true.
         return repository.findAll(Sort.by(Sort.Direction.ASC, "nome"))
                 .stream()
                 .map(indicador -> new IndicadorRespostaDTO(

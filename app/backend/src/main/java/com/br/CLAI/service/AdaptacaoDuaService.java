@@ -25,7 +25,7 @@ import java.util.regex.Pattern;
 /**
  * Adaptação DUA de provas via IA (US 07 / Issue #108).
  * Nota arquitetural: {@code adaptarProva} NÃO mantém {@code @Transactional} aberto durante a chamada
- * HTTP externa ao Gemini para evitar esgotamento do pool HikariCP sob latência ou timeout da IA.
+ * HTTP externa ao Gemini para evitar manter sessões/transações MongoDB abertas sob latência ou timeout da IA.
  */
 @Service
 public class AdaptacaoDuaService {
@@ -72,7 +72,7 @@ public class AdaptacaoDuaService {
             acessoEstudanteService.validarAcessoAoEstudante(dto.alunoId());
         }
 
-        // AlunoRepository.findById carrega tagsDificuldade via @EntityGraph dentro da transação curta do repositório
+        // AlunoRepository.findById carrega tagsDificuldade via @DocumentReference fora de transação longa
         Aluno aluno = alunoRepository.findById(dto.alunoId())
                 .orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado com o ID fornecido."));
 

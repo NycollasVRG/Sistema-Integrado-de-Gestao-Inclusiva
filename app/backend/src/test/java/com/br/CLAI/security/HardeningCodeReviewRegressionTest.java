@@ -21,13 +21,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import com.br.CLAI.config.MongoIntegrationTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -51,8 +50,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
-@ActiveProfiles("test")
+@MongoIntegrationTest
 @DisplayName("Suíte de Regressão do Code Review Backend — RBAC, Fluxos de Negócio, Segurança e @SoftDelete")
 class HardeningCodeReviewRegressionTest {
 
@@ -115,7 +113,7 @@ class HardeningCodeReviewRegressionTest {
         tokenPsicopedagoga = jwtService.gerarToken(psicopedagoga);
         tokenProfessor = jwtService.gerarToken(professor);
 
-        indicador = indicadorRepository.saveAndFlush(
+        indicador = indicadorRepository.save(
                 new IndicadorReutilizavel("TAG_HARD_" + sufixo, "Tag para regressão")
         );
 
@@ -124,21 +122,21 @@ class HardeningCodeReviewRegressionTest {
         aluno.setTurma("P6");
         aluno.setStatus(StatusAluno.ATIVO);
         aluno.setAtivo(true);
-        aluno = alunoRepository.saveAndFlush(aluno);
+        aluno = alunoRepository.save(aluno);
 
         acompanhamento = new Acompanhamento(aluno, LocalDate.now());
         acompanhamento.setCriadoPor(coordenador.getId());
         acompanhamento.setAtualizadoPor(coordenador.getId());
-        acompanhamento = acompanhamentoRepository.saveAndFlush(acompanhamento);
+        acompanhamento = acompanhamentoRepository.save(acompanhamento);
 
-        vinculoRepository.saveAndFlush(new VinculoEstudanteProfissional(professor, aluno, null, "Docente vinculado"));
+        vinculoRepository.save(new VinculoEstudanteProfissional(professor, aluno, null, "Docente vinculado"));
     }
 
     private Usuario criarUsuario(String nome, String username, Role role, NivelRestricao nivel, boolean saude) {
         Usuario u = new Usuario(nome, username, passwordEncoder.encode("SenhaForte@2026"), role, nivel, saude);
         u.setAcessoAtivo(true);
         u.setTokenVersion(1);
-        return usuarioRepository.saveAndFlush(u);
+        return usuarioRepository.save(u);
     }
 
     @Test
@@ -147,13 +145,13 @@ class HardeningCodeReviewRegressionTest {
         Pei pei = new Pei(acompanhamento, "2026.1", "Histórico", "Necessidades", "Habilidades", "Dificuldades", "Adaptações");
         pei.setCriadoPor(psicopedagoga.getId());
         pei.setAtualizadoPor(psicopedagoga.getId());
-        pei = peiRepository.saveAndFlush(pei);
+        pei = peiRepository.save(pei);
 
         Pea pea = new Pea(acompanhamento, pei, professor.getId(), "Algoritmos", "2026.1", professor.getNome(),
                 "Objetivo Geral", "Específicos", "Conteúdos", "Metodologia", "Avaliação", "Básica", "Complementar");
         pea.setCriadoPor(professor.getId());
         pea.setAtualizadoPor(professor.getId());
-        peaRepository.saveAndFlush(pea);
+        peaRepository.save(pea);
 
         // 1. Professor pode visualizar o PEI (200 OK)
         mockMvc.perform(get("/api/peis/{id}", pei.getId())

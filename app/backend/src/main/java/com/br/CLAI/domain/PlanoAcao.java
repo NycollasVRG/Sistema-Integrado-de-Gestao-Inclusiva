@@ -1,98 +1,104 @@
 package com.br.CLAI.domain;
 
-import jakarta.persistence.*;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.DocumentReference;
+import org.springframework.data.mongodb.core.mapping.Field;
 
 import java.time.LocalDate;
+import java.util.UUID;
 
-@Entity
-@Table(name = "plano_acao", schema = "sigi")
+@Document(collection = "plano_acao")
 public class PlanoAcao extends BaseEntity {
 
-    @ManyToOne
-    @JoinColumn(name = "acompanhamento_id", nullable = false)
+    @DocumentReference
+    @Field("acompanhamento_id")
     private Acompanhamento acompanhamento;
 
-    // Cabeçalho do Anexo II — Dados do(a) estudante e período
-    @Column(name = "periodo_letivo", length = 30)
+    @Field("aluno_id")
+    private UUID alunoId;
+
+    @Field("periodo_letivo")
     private String periodoLetivo;
 
-    @Column(name = "periodo_ingresso", length = 30)
+    @Field("periodo_ingresso")
     private String periodoIngresso;
 
-    @Column(name = "data_nascimento")
+    @Field("data_nascimento")
     private LocalDate dataNascimento;
 
-    @Column(name = "telefone_estudante", length = 30)
+    @Field("telefone_estudante")
     private String telefoneEstudante;
 
-    @Column(name = "email_estudante", length = 255)
+    @Field("email_estudante")
     private String emailEstudante;
 
-    // Dados do responsável
-    @Column(name = "nome_responsavel", length = 255)
+    @Field("nome_responsavel")
     private String nomeResponsavel;
 
-    @Column(name = "grau_parentesco_responsavel", length = 100)
+    @Field("grau_parentesco_responsavel")
     private String grauParentescoResponsavel;
 
-    @Column(name = "telefone_responsavel", length = 30)
+    @Field("telefone_responsavel")
     private String telefoneResponsavel;
 
-    @Column(name = "email_responsavel", length = 255)
+    @Field("email_responsavel")
     private String emailResponsavel;
 
-    // Triagem clínica e rede de apoio (LGPD: restrito a RESTRICAO_MODERADA+ e omitido no Dossiê EXTERNO)
-    @Column(name = "possui_comorbidade")
+    @Field("possui_comorbidade")
     private Boolean possuiComorbidade;
 
-    @Column(name = "comorbidade_detalhes", columnDefinition = "TEXT")
+    @Field("comorbidade_detalhes")
     private String comorbidadeDetalhes;
 
-    @Column(name = "usa_medicacao_continua")
+    @Field("usa_medicacao_continua")
     private Boolean usaMedicacaoContinua;
 
-    @Column(name = "medicacao_detalhes", columnDefinition = "TEXT")
+    @Field("medicacao_detalhes")
     private String medicacaoDetalhes;
 
-    @Column(name = "frequenta_servicos_apoio")
+    @Field("frequenta_servicos_apoio")
     private Boolean frequentaServicosApoio;
 
-    @Column(name = "servicos_apoio_detalhes", columnDefinition = "TEXT")
+    @Field("servicos_apoio_detalhes")
     private String servicosApoioDetalhes;
 
-    @Column(name = "apresentou_documentos_comprobatorios")
+    @Field("apresentou_documentos_comprobatorios")
     private Boolean apresentouDocumentosComprobatorios;
 
-    @Column(name = "documentos_comprobatorios_detalhes", columnDefinition = "TEXT")
+    @Field("documentos_comprobatorios_detalhes")
     private String documentosComprobatoriosDetalhes;
 
-    // 4 blocos descritivos do Anexo II
-    @Column(name = "identificacao_necessidades_especificas", columnDefinition = "TEXT")
+    @Field("identificacao_necessidades_especificas")
     private String identificacaoNecessidadesEspecificas;
 
-    @Column(name = "relato_percurso_educacional", columnDefinition = "TEXT")
+    @Field("relato_percurso_educacional")
     private String relatoPercursoEducacional;
 
-    @Column(name = "demandas_identificadas", columnDefinition = "TEXT")
+    @Field("demandas_identificadas")
     private String demandasIdentificadas;
 
-    @Column(name = "propostas_intervencao", columnDefinition = "TEXT")
+    @Field("propostas_intervencao")
     private String propostasIntervencao;
 
-    // Rodapé — Assinatura do(a) coordenador(a) da CLAI e data
-    @Column(name = "assinatura_coordenador_clai", length = 255)
+    @Field("assinatura_coordenador_clai")
     private String assinaturaCoordenadorClai;
 
-    @Column(name = "data_assinatura")
+    @Field("data_assinatura")
     private LocalDate dataAssinatura;
 
     public PlanoAcao() {
     }
 
     public PlanoAcao(Acompanhamento acompanhamento, String demandasIdentificadas, String propostasIntervencao) {
-        this.acompanhamento = acompanhamento;
+        setAcompanhamento(acompanhamento);
         this.demandasIdentificadas = demandasIdentificadas;
         this.propostasIntervencao = propostasIntervencao;
+    }
+
+    public void sincronizarAlunoId() {
+        if (this.acompanhamento != null && this.acompanhamento.getAluno() != null) {
+            this.alunoId = this.acompanhamento.getAluno().getId();
+        }
     }
 
     public Acompanhamento getAcompanhamento() {
@@ -101,6 +107,15 @@ public class PlanoAcao extends BaseEntity {
 
     public void setAcompanhamento(Acompanhamento acompanhamento) {
         this.acompanhamento = acompanhamento;
+        sincronizarAlunoId();
+    }
+
+    public UUID getAlunoId() {
+        return alunoId;
+    }
+
+    public void setAlunoId(UUID alunoId) {
+        this.alunoId = alunoId;
     }
 
     public String getPeriodoLetivo() {
